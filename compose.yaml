@@ -1,0 +1,43 @@
+# Docker never rotates json-file logs by default.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  app:
+    build: .
+    image: kingswalk
+    # Localhost only: no auth.
+    ports:
+      - "127.0.0.1:8020:8020"
+    environment:
+      DATABASE_URL: postgresql://kingswalk:${POSTGRES_PASSWORD:-kingswalk}@db:5432/kingswalk
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  db:
+    # pgvector image so the document search later needs no image swap.
+    image: pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa
+    environment:
+      POSTGRES_USER: kingswalk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kingswalk}
+      POSTGRES_DB: kingswalk
+    ports:
+      - "127.0.0.1:5436:5432"
+    volumes:
+      - kingswalk-pg:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "kingswalk", "-d", "kingswalk"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  kingswalk-pg:
