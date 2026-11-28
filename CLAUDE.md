@@ -1,0 +1,27 @@
+# KingsWalk
+
+A plant alarm pipeline with a triage agent, on the Tennessee Eastman Process. Read `personal_notes/` (untracked)
+first every session, if present.
+
+## Docs
+`docs/` describes shipped work only; each unit's PR adds its own part.
+- `docs/STATUS.md`: living state. Rewrite in place.
+- `docs/SPEC.md`: what has been built, as a contract. Change it in the same commit as any deviation.
+- `docs/DECISIONS.md`: append-only log of what was decided and why.
+
+## Run
+- Stack: `docker compose up --build --wait` (API 127.0.0.1:8020, Postgres 127.0.0.1:5436).
+- Tests need the db up (`docker compose up -d --wait db`): `.venv\Scripts\python -m pytest tests -q` (Python 3.14 venv).
+- Deps: edit `requirements*.in`, then `pip-compile --allow-unsafe --generate-hashes --strip-extras` to the matching
+  `.txt` (prod first, then dev).
+
+## Rules
+1. **One unit = one branch + one PR**, green CI, docs updated. The user merges on GitHub; never merge yourself.
+   Docs and README changes ride the current unit's PR, never their own.
+2. **Third-party data is fetched, not committed,** unless its licence allows it. Run `robots-verdict` before writing
+   any fetcher for a new site.
+3. **Pin versions** (`pin-versions` skill): images by digest, actions by SHA, model weights by revision, hashed locks.
+4. **Tests pass offline and without a GPU.** Use `127.0.0.1`, never `localhost`, in URLs on Windows.
+5. **No paid model APIs.**
+6. Text files are LF (`.gitattributes`); for multi-anchor edits use the Edit tool or the `safe-edit` skill, never
+   heredoc replacement scripts.
