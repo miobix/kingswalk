@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pyreadr
@@ -84,6 +85,22 @@ def splits(path: Path | None = None) -> dict:
 
 def split_id() -> str:
     return SPLITS_SHA256[:12]
+
+
+def load_runs(path: Path, filters=None) -> tuple[np.ndarray, np.ndarray]:
+    """Run ids and signals as (runs, samples, 52), sorted by run and sample whatever the file's row order."""
+    t = pq.read_table(path, columns=KEYS + SIGNALS, filters=filters)
+    keys = [t.column(k).to_numpy() for k in KEYS]
+    order = np.lexsort(keys[::-1])
+    x = np.column_stack([t.column(s).to_numpy() for s in SIGNALS])[order]
+    return np.unique(keys[1]), x.reshape(-1, len(np.unique(keys[2])), len(SIGNALS))
+
+
+def split_runs(split: str, name: str, out_dir: Path, fault: int | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Run ids and signals of one source's runs in a split, optionally one fault only."""
+    ((first, last),) = [(a, b) for n, a, b in splits()[split] if n == name]
+    filt = [("simulationRun", ">=", first), ("simulationRun", "<=", last)]
+    return load_runs(out_dir / f"{name}.parquet", filt + ([("faultNumber", "=", fault)] if fault else []))
 
 
 def read_split(split: str, out_dir: Path, columns: list[str] | None = None) -> pa.Table:
