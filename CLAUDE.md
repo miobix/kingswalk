@@ -14,6 +14,8 @@ first every session, if present.
 - Tests need the db up (`docker compose up -d --wait db`): `.venv\Scripts\python -m pytest tests -q` (Python 3.14 venv).
 - Simulator: `docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --fault 4:160`
   (JSON lines). Record runs come from the image only; a change to its output must update `sim/golden.sha256`.
+- Benchmark data: Rieth `.RData` files downloaded by hand into `data/raw/` (`docs/DATA.md`), then
+  `.venv\Scripts\python -m kingswalk.rieth` (Parquet in `data/local/rieth/`). `data/splits.json` is hash-pinned.
 - Deps: edit `requirements*.in`, then `pip-compile --allow-unsafe --generate-hashes --strip-extras` to the matching
   `.txt` (prod first, then dev).
 
@@ -27,3 +29,5 @@ first every session, if present.
 5. **No paid model APIs.**
 6. Text files are LF (`.gitattributes`); for multi-anchor edits use the Edit tool or the `safe-edit` skill, never
    heredoc replacement scripts.
+7. **README.md says what KingsWalk does and how to run it; it never lists or headlines design pattern names.** Patterns
+   appear only where the design needs them (code, design docs). Check every PR with the README grep in `ship-unit`.

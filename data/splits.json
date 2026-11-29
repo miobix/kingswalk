@@ -1,0 +1,81 @@
+{
+ "train": [
+  [
+   "faultfree_training",
+   1,
+   400
+  ],
+  [
+   "faulty_training",
+   1,
+   400
+  ]
+ ],
+ "calibration": [
+  [
+   "faultfree_training",
+   401,
+   500
+  ]
+ ],
+ "tune": [
+  [
+   "faultfree_testing",
+   1,
+   20
+  ],
+  [
+   "faulty_testing",
+   1,
+   20
+  ]
+ ],
+ "confirm": [
+  [
+   "faultfree_testing",
+   21,
+   40
+  ],
+  [
+   "faulty_testing",
+   21,
+   40
+  ]
+ ],
+ "benchmark": [
+  [
+   "faultfree_testing",
+   1,
+   100
+  ],
+  [
+   "faulty_testing",
+   1,
+   100
+  ]
+ ],
+ "free": [
+  [
+   "faultfree_testing",
+   101,
+   400
+  ],
+  [
+   "faulty_testing",
+   101,
+   400
+  ]
+ ],
+ "held_out": [
+  [
+   "faultfree_testing",
+   401,
+   500
+  ],
+  [
+   "faulty_testing",
+   401,
+   500
+  ]
+ ]
+}

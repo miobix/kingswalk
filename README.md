@@ -17,8 +17,18 @@ py -3.14 -m venv .venv
 .venv\Scripts\python -m pytest tests -q
 ```
 
+Benchmark data (Rieth et al. 2017, about 1.4 GB) is downloaded by hand; `docs/DATA.md` has the link and checksums:
+```
+.venv\Scripts\python -m kingswalk.rieth
+```
+
 ## Docs
-`docs/STATUS.md` (current state), `docs/SPEC.md` (what has been built), `docs/DECISIONS.md` (why).
+`docs/STATUS.md` (current state), `docs/SPEC.md` (what has been built), `docs/DECISIONS.md` (why), `docs/DATA.md`
+(data sources, terms, citations).
+
+## Data
+Uses the Tennessee Eastman Process (Downs and Vogel, 1993), the Braatz group's closed-loop simulator code, and the
+Rieth et al. (2017) simulation runs (public domain dedication). Full citations in `docs/DATA.md`.
 
 ## Licence
 MIT.
