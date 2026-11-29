@@ -37,3 +37,34 @@
   IDV 1, 4 and 6; record shape and `active_faults`; pacing; bad fault arguments rejected. They compile with gfortran
   when no binary is given, skip without one locally and fail in CI.
 - **Done when:** CI green, including the golden checksum.
+
+## 2. Unit 2: TEP benchmark data
+- **Source:** Rieth et al. (2017), Harvard Dataverse DOI 10.7910/DVN/6C3JR1, v1.0: four `.RData` files, fault-free
+  and faulty (IDV 1-20), training (500 runs x 500 samples, fault after sample 20) and testing (500 runs x 960
+  samples, fault after sample 160), 52 signals each. Downloaded by hand in a browser into `data/raw/` (git-ignored);
+  see `docs/DATA.md`.
+- **Loader:** `python -m kingswalk.rieth [--raw data/raw] [--out data/local/rieth]` reads each file with `pyreadr`,
+  checks its md5 against the recorded value (equal to Dataverse's own checksums), checks columns
+  (`faultNumber, simulationRun, sample, xmeas_1..41, xmv_1..11`), row count and the exact sets of faults, runs and
+  samples, then writes one Parquet file per source (keys as int16, the source md5 in the schema metadata).
+- **Idempotent, never overwrites:** a Parquet file already built from the same md5 is skipped; one built from a
+  different source raises instead of being replaced. Writes go to a temp file and are renamed into place.
+- **Splits:** `data/splits.json`, committed and pinned by sha256 in `kingswalk/rieth.py`; `splits()` refuses a changed
+  file and `split_id()` (first 12 hex digits) names the split in every result. `read_split(name, out_dir)` reads a
+  split's runs by Parquet filter. Run-disjoint: a run number keeps its fault-free and faulty twins in the same split.
+
+  | Split | Runs (fault-free and faulty) | Used for |
+  |---|---|---|
+  | train | training 1-400 | fitting |
+  | calibration | fault-free training 401-500 | thresholds (normal data only) |
+  | tune / confirm | testing 1-20 / 21-40 | iteration / scored once per gate |
+  | benchmark | testing 1-100 (contains tune and confirm) | published-comparison replication |
+  | free | testing 101-400 | replays, load tests, demos; never scored |
+  | held_out | testing 401-500 | cycle ends only |
+- **Verified on the full data:** counts as described; in all 20 faults x 500 runs of both files, the faulty run equals
+  the fault-free run with the same `simulationRun` up to the onset, and sample 21 (training) or 161 (testing) is the
+  first that can differ. False-alarm rates are measured on fault-free runs only.
+- **Tests:** conversion, idempotence, refusal of a changed source or a wrong md5, wrong counts leave no output, splits
+  fixed and run-disjoint, `read_split` filters by run. They use small synthetic `.RData` files, so they need no
+  download.
+- **Done when:** counts match the dataset's description; splits committed; CI green.

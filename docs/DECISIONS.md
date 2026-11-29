@@ -28,3 +28,19 @@
   checks a golden checksum of the image's output; the determinism tests in pytest prove only that one binary is
   stable.
 - **One image** for the API and the simulator (different commands) until a service needs its own.
+
+## 2026-11-29 Unit 2: TEP benchmark data
+- **Fetched by hand, not by code.** Dataverse serves a bot challenge to scripted downloads, so the files come from a
+  browser download; the loader starts from `data/raw/`. The dataset is a public domain dedication, but at 1.4 GB the
+  files are not committed; md5 checks make every copy provably the same.
+- **Parquet via `pyreadr` and `pyarrow`**, one file per source: column reads and run filters without R, and the
+  source md5 travels in the file's metadata so a rebuild can tell whether it is stale.
+- **Refuse, never clobber:** a Parquet file built from a different source is an error, not an overwrite.
+- **Splits pinned by hash.** Every later number names its split, so the split file cannot change silently; changing it
+  means a new hash and a logged decision. The split table was accepted as above before this PR.
+- **Shared seeds within a file pair (measured):** the faulty run r repeats fault-free run r up to the onset, for every
+  fault and run. Hence twins always share a split, and **false alarms are counted on fault-free runs only**: pooling
+  the pre-onset part of faulty runs would count the same normal data up to 21 times.
+- **Late visibility noted:** for random-variation faults the first sample that differs can lag the onset (fault 18 up
+  to 96 samples in the testing file), so post-onset detection rates include samples where nothing has moved yet.
+- Faulty training runs 401-500 are in no split; calibration uses normal data only.
