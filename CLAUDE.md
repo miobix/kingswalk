@@ -12,6 +12,8 @@ first every session, if present.
 ## Run
 - Stack: `docker compose up --build --wait` (API 127.0.0.1:8020, Postgres 127.0.0.1:5436).
 - Tests need the db up (`docker compose up -d --wait db`): `.venv\Scripts\python -m pytest tests -q` (Python 3.14 venv).
+- Simulator: `docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --fault 4:160`
+  (JSON lines). Record runs come from the image only; a change to its output must update `sim/golden.sha256`.
 - Deps: edit `requirements*.in`, then `pip-compile --allow-unsafe --generate-hashes --strip-extras` to the matching
   `.txt` (prod first, then dev).
 

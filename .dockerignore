@@ -2,5 +2,6 @@
 *
 !requirements.txt
 !kingswalk/
+!sim/
 **/__pycache__/
 **/*.pyc
