@@ -17,10 +17,34 @@ py -3.14 -m venv .venv
 .venv\Scripts\python -m pytest tests -q
 ```
 
-Benchmark data (Rieth et al. 2017, about 1.4 GB) is downloaded by hand; `docs/DATA.md` has the link and checksums:
+Benchmark data (Rieth et al. 2017, about 1.4 GB) is downloaded by hand; `docs/DATA.md` has the link and checksums.
+Then convert it, and rerun the detection benchmark and the simulator comparison:
 ```
 .venv\Scripts\python -m kingswalk.rieth
+.venv\Scripts\python -m kingswalk.detect
+docker compose run --rm -T -v "${PWD}\data\local\sim:/out" app python -m kingswalk.shift generate --out /out
+.venv\Scripts\python -m kingswalk.shift check
 ```
+
+## Detection so far
+Fault detection on 100 benchmark runs per fault at a 1% false-alarm rate, against the published numbers of Raszka et
+al. (mean over the 17 detectable faults):
+
+| Detector | Detection rate | Published | Median delay |
+|---|---|---|---|
+| Mahalanobis + naive difference, fused | 97.2% | 96.9% | 21 min |
+| Mahalanobis distance | 95.0% | 94.9% | 21 min |
+| PCA (12 components, SPE) | 72.2% | 70.0% | 39 min |
+| Naive 90-minute difference | 70.3% | 69.4% | 27 min |
+
+Some faults hide in normal noise for hours, so part of every "slow detection" is the data, not the detector. Each
+faulty run is scored three ways: from the fault's start, from the first sample that differs from the same run without
+the fault, and from the first sample where a signal leaves its normal noise.
+
+![Fault 18: identical to normal operation, then a tiny difference, then past normal noise two hours in](docs/img/fault18_visibility.png)
+
+Our own simulator's runs match the published dataset (largest per-signal mean difference 0.02 standard deviations),
+so the detector fitted on it is used unchanged on live data.
 
 ## Docs
 `docs/STATUS.md` (current state), `docs/SPEC.md` (what has been built), `docs/DECISIONS.md` (why), `docs/DATA.md`

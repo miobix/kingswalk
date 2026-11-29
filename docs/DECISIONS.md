@@ -44,3 +44,30 @@
 - **Late visibility noted:** for random-variation faults the first sample that differs can lag the onset (fault 18 up
   to 96 samples in the testing file), so post-onset detection rates include samples where nothing has moved yet.
 - Faulty training runs 401-500 are in no split; calibration uses normal data only.
+
+## 2026-11-29 Unit 3: detection benchmark
+- **Visibility before scoring.** A faulty run repeats its fault-free twin up to the onset, and for slow faults for a
+  while after it. Detection rate and delay counted from the onset alone would blame the detector for samples no
+  method can flag, so both are also scored from the first differing sample (a hard limit) and from the first sample
+  past 1σ noise (a reference point). The onset-based numbers stay primary because they are what the published work
+  reports. Checked at 2σ: the conclusions hold for 19 of 20 faults; fault 15 is threshold-sensitive (past 1σ in
+  every run, past 2σ in almost none) and is reported with that caveat.
+- **"Past noise" is not a ceiling.** It is checked per signal, and Mahalanobis alarms before any single signal leaves
+  1σ in about half the runs of faults 10, 16 and 20, so that delay is signed.
+- **Replication of Raszka et al. passes** (17 detectable faults, within 3 points): naive difference 70.3% (69.4%),
+  PCA-SPE 72.2% (70.0%), MD 95.0% (94.9%); fusion 97.2% (96.9%). Differences from their protocol come from our fixed
+  splits: calibration on fault-free training runs (theirs: test runs 301-400), false alarms on benchmark runs 1-100,
+  detection on faulty runs 1-100 (theirs 1-25), naive residual covariance from the train split.
+- **Dynamic MD is 4.3 points above the paper** (96.7% vs 92.4%); the whole gap is fault 5, which theirs "failed on"
+  and ours detects fully (as does static MD). Likely an implementation detail the paper does not give.
+- **False-alarm rates 0.95-1.15%.** Splitting the calibration runs in halves moves them by about 0.15 points
+  (threshold noise from 100 runs); the naive difference also shifts slightly from the 25 h training file to the 48 h
+  testing file. Inside the accepted 0.5-2%; changing it would mean changing the fixed splits.
+- **Ledoit-Wolf in numpy** instead of adding scikit-learn: compared once with scikit-learn 1.8.0 (maximum difference
+  0 on the real matrices) and pinned by a test. On this data its shrinkage is about 0.0002.
+- **Shift check passed; the live detector stays the Rieth-fitted one.** Our simulator's runs match Rieth's (largest
+  standardized mean difference 0.02, spread ratio 0.99-1.03); fusion raises 0.85% false alarms on them and no
+  detectable fault moves more than 2 points. No recalibration, so live thresholds equal the published ones. Five runs
+  per fault only rule out shifts near 10 points; the comparison is repeated on the streaming units' larger volume.
+- **Figures from a script** (`scripts/figures.py`, matplotlib as a dev-only dependency) so README images regenerate
+  from the committed table.

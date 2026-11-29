@@ -16,6 +16,9 @@ first every session, if present.
   (JSON lines). Record runs come from the image only; a change to its output must update `sim/golden.sha256`.
 - Benchmark data: Rieth `.RData` files downloaded by hand into `data/raw/` (`docs/DATA.md`), then
   `.venv\Scripts\python -m kingswalk.rieth` (Parquet in `data/local/rieth/`). `data/splits.json` is hash-pinned.
+- Detection: `python -m kingswalk.detect` -> `results/detection.json`; `kingswalk.visibility` rebuilds the pinned
+  `data/visibility.csv`; shift check per README (generate in the image, check on the host); `scripts/figures.py`
+  redraws `docs/img/` (`PYTHONPATH=.`). Results files refuse to be overwritten by a different run.
 - Deps: edit `requirements*.in`, then `pip-compile --allow-unsafe --generate-hashes --strip-extras` to the matching
   `.txt` (prod first, then dev).
 

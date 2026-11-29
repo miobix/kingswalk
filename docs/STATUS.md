@@ -1,9 +1,10 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 2 (TEP benchmark data) on branch `unit-2-benchmark-data`.
+**Phase:** unit 3 (detection benchmark) on branch `unit-3-detection`.
 
-Built: the Rieth et al. benchmark loader (`python -m kingswalk.rieth`: md5-checked `.RData` to Parquet, counts
-verified) and the fixed, hash-pinned run splits in `data/splits.json`. Before that, unit 1's Braatz TEP simulator in
-the image, and unit 0's FastAPI `/health`, Postgres in Compose, pins and CI.
+Built: the detection benchmark (`python -m kingswalk.detect`: PCA, DPCA, Mahalanobis, naive difference and fusion
+with conformal thresholds, scored from onset, first difference and past noise; Raszka et al. replicated), the
+per-run visibility table, and the simulator-vs-Rieth shift check (passed; the Rieth-fitted detector is kept). Before
+that, unit 2's Rieth loader and fixed splits, unit 1's simulator in the image, and unit 0's API, Postgres and CI.
 
-**Next unit:** the detection benchmark on these splits.
+**Next unit:** fault classification and its evaluation set.

@@ -68,3 +68,34 @@
   fixed and run-disjoint, `read_split` filters by run. They use small synthetic `.RData` files, so they need no
   download.
 - **Done when:** counts match the dataset's description; splits committed; CI green.
+
+## 3. Unit 3: detection benchmark
+- **Visibility table:** `python -m kingswalk.visibility` -> `data/visibility.csv` (committed, sha256-pinned in
+  `kingswalk/visibility.py`). Per faulty run of both Rieth files: `first_visible`, the first sample that differs from
+  the fault-free twin with the same `simulationRun`, and `first_past_noise`, the first sample whose largest gap to the
+  twin reaches 1σ (σ per signal over the calibration split). Building raises if any run differs before its onset;
+  a rebuild that differs from the committed file is refused.
+- **Detectors** (`kingswalk/detect.py`, numpy only), after Raszka et al.: signals standardized on the train split's
+  fault-free runs; PCA (12 components) and DPCA (lags 0-2, 156 variables, 41 components) with SPE and T²;
+  full-covariance Mahalanobis (MD), static and dynamic (lag 2, Ledoit-Wolf, checked against scikit-learn 1.8.0 in a
+  test); naive 30-sample difference aggregated by MD (Ledoit-Wolf, fitted on the train split); fusion MD + naive by
+  Tippett's rule (max of -log p).
+- **Thresholds:** marginal conformal p-values, alarm at p <= 1%, from the calibration split (fault-free training runs
+  401-500, 50-sample burn-in). Fusion takes p-values against runs 401-450 and its threshold from 451-500.
+- **Scoring** (`python -m kingswalk.detect` -> `results/detection.json`, with the split id and the table hash):
+  - false-alarm rate on the benchmark's fault-free runs only (samples 51-960);
+  - detection rate on samples 161-960 of faulty benchmark runs 1-100; means over 20 faults and over the 17
+    detectable ones (3, 9 and 15 excluded);
+  - delay = samples from onset to the first of 3 consecutive alarms;
+  - the same rate and delay from `first_visible` (a hard limit: earlier samples are identical to normal data) and
+    from `first_past_noise` (a reference point, not a limit: a multivariate score can alarm before any single
+    signal leaves 1σ, so this delay is signed).
+- **Shift check:** `python -m kingswalk.shift generate --out DIR` runs in the image and writes 100 fault-free runs
+  (seeds 1-100) and 5 runs per detectable fault (seeds 1-5, fault after sample 160, 960 samples) in the Rieth schema;
+  `python -m kingswalk.shift check` scores them with the Rieth-fitted detectors -> `results/shift.json`. Pass:
+  false-alarm rate within 0.5-2%, every detectable fault within 10 points of the benchmark, and per-signal
+  standardized mean differences reported above 0.5.
+- **Tests:** conformal p-values, the consecutive-alarm rule, Ledoit-Wolf (pinned to scikit-learn's numbers),
+  detectors holding the alarm level and catching a shift on synthetic data, the visibility logic and table pin.
+- **Done when:** the Raszka replication is within 3 points for the naive difference, PCA-SPE and MD (or the gap is
+  explained) and the shift check is decided.
