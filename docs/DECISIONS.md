@@ -98,3 +98,30 @@
 - **Shift check passed:** on our simulator's runs top-1 is 0.965 at W = 40 (tune 0.979), 0.976 at W = 20, 0.929 at
   W = 10; no misses.
 - **`write_once`** replaces three copies of the refuse-to-overwrite block in the result writers.
+
+## 2026-11-30 Unit 5: gate G1, specialist alone vs the local LLM
+- **Model check at unit start:** Qwen3.5-4B w4a16 stays. The one new 8 GB candidate on Hugging Face (Nemotron-3.5
+  Bolt E4B, 4 GB) ships as GGUF only, on a Gemma 4 E4B base, and scores mixed against Qwen3.5-4B on its own card.
+  Served: 4.42 GiB weights, 10,142 KV tokens.
+- **W = 10, not the shipped W = 40.** At W = 40 the specialist misses 7 of 340 tune cases, so L+S could gain at most
+  2.1 points and the 3-point bar could never be met. W = 10 is the first answer, 30 minutes after the alarm. Decided
+  before any confirm read.
+- **Evidence:** signals ranked by RMS z rather than mean |z|, so random-variation faults (sd up, mean flat) show; mean,
+  sd and change are the specialist's own features, so L does not see less than S.
+- **Faults 16-20 reported apart.** Their only description is "Unknown"; if L guesses there, its top-1 is capped near
+  12/17 + 5/17 x 1/17 = 0.72. The decision (L+S vs S) is unaffected.
+- **Token cap 1,500,** raised from 600 after a synthetic smoke prompt ran out before its Answer line, before any case.
+- **Tune, prompt p1:** S 0.918, L 0.150 (86 no-answers), L+S 0.715 (39); L+S - S = -0.203, 0 wins, 69 losses. Every
+  no-answer is the reply running out of tokens mid-reasoning; no reader misses. Blind triage of 20 failures (labelled
+  before reading the automatic rule): 5 no-answer, 15 reasoning, 0 reader; the rule agrees 20/20 (optimistic, same
+  author). L+S overrides a correct specialist 37 times, mostly towards 6, 14 and 1, and fixes none of its 28 errors.
+- **Tune, prompt p2** (one change: "reason in at most 150 words"): no-answers 1 and 0, but L 0.118 and L+S 0.665
+  (0 wins, 86 losses); shorter reasoning overrides the specialist more. Without the 29 cases read while shaping
+  prompts: S 0.923, L 0.125, L+S 0.685.
+- **p1 went to confirm** (best tune L+S); iterations stopped at 1 of 3, because L+S fixed none of the specialist's
+  errors under either prompt, so no prompt could reach +3 points.
+- **Confirm (read once):** S 0.921 (named 0.908, 16-20 0.950), L 0.141 (0.200 / 0.000, 65 no-answers, floor 0.059),
+  L+S 0.685 (0.783 / 0.450, 36 no-answers). L+S - S = -0.235, 0 wins, 80 losses, sign test p 2e-24: **explanation
+  claim.** L+S fixes none of the specialist's 27 errors and drops 80 of its 313 right answers. L alone answers 14
+  (the sticking valve) 101 times. Replicates Kim 2026 (an LLM adds nothing over its TEP specialist), with L's number
+  capped by the five unnamed faults.

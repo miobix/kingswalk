@@ -127,3 +127,27 @@
   synthetic data.
 - **Done when:** the eval set discriminates (no fault reported-only on the primary windows), floors and scores are
   committed, and the shift check is decided.
+
+## 5. Unit 5: gate G1, specialist alone vs the local LLM
+- **Question:** does a local small LLM add anything over the specialist it is given? Decided once, on confirm, by a
+  rule fixed before any score.
+- **Cases:** the unit 4 eval set at alarm-anchored W = 10 (30 minutes after the alarm, the system's first answer):
+  17 observable faults x 20 runs = 340 on tune and 340 on confirm, no detector misses.
+- **Arms** (`kingswalk/g1.py`, same cases and evidence): **S**, the W = 10 specialist's top-1; **L**, the LLM given a
+  process description, the alarm, the 8 of 52 signals with the largest RMS z in the window (mean z, sd, change over
+  the window) and the 17 faults with their Downs and Vogel descriptions; **L+S**, as L plus the specialist's label and
+  probability. Faults 16-20 are described only as "Unknown", so every arm also reports top-1 on named faults (1-14)
+  and on 16-20.
+- **LLM:** Qwen3.5-4B w4a16 (RedHatAI, pinned revision) on vLLM (`docker compose --profile gpu up -d vllm`,
+  127.0.0.1:8021, 8,192 context); temperature 0, thinking off, at most 1,500 tokens. One reader for every arm: the
+  first fault number on the last `Answer:` line; none is a no-answer and counts as wrong.
+- **Decision rule:** accuracy claim if L+S beats S by at least 3 points of top-1 and wins more cases than it loses
+  with a two-sided sign test p < 0.05; otherwise the explanation claim (the fault class shown is the specialist's,
+  and the LLM is judged on what the specialist cannot give).
+- **Run** (`python -m kingswalk.g1 [--half confirm] [--prompt p1]` -> `results/g1-<half>-<prompt>.json`): per arm
+  top-1, named and unknown top-1, no-answers, distinct answers, per-fault top-1; wins, losses, p and the claim; every
+  reply's text. At most 3 prompt iterations on tune; confirm read once. `results/g1-looked-tune.json` lists the tune
+  cases read while shaping prompts.
+- **Tests:** reader probes (each fault's gold in 8 phrasings a model might use reads back as gold), no-answer cases,
+  the sign test, the decision rule, and the prompt's contents.
+- **Done when:** the gate is decided on confirm and logged.
