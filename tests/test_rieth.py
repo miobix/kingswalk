@@ -66,6 +66,15 @@ def test_splits_fixed_and_run_disjoint():
     assert len(rieth.split_id()) == 12
 
 
+def test_write_once_refuses_different_bytes(tmp_path):
+    p = tmp_path / "out" / "r.json"
+    digest = rieth.write_once(p, b"a")
+    assert rieth.write_once(p, b"a") == digest == rieth.hashlib.sha256(b"a").hexdigest()
+    with pytest.raises(FileExistsError):
+        rieth.write_once(p, b"b")
+    assert p.read_bytes() == b"a"
+
+
 def test_changed_splits_file_rejected(tmp_path):
     p = tmp_path / "splits.json"
     p.write_text("{}")

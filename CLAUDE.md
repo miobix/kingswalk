@@ -19,6 +19,8 @@ first every session, if present.
 - Detection: `python -m kingswalk.detect` -> `results/detection.json`; `kingswalk.visibility` rebuilds the pinned
   `data/visibility.csv`; shift check per README (generate in the image, check on the host); `scripts/figures.py`
   redraws `docs/img/` (`PYTHONPATH=.`). Results files refuse to be overwritten by a different run.
+- Specialist: `python -m kingswalk.evalset audit [--anchor onset]` (about 3 min) and `python -m kingswalk.specialist`
+  (tune; `--half confirm` is a logged decision read) -> `results/`.
 - Deps: edit `requirements*.in`, then `pip-compile --allow-unsafe --generate-hashes --strip-extras` to the matching
   `.txt` (prod first, then dev).
 

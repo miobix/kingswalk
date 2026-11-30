@@ -71,3 +71,30 @@
   per fault only rule out shifts near 10 points; the comparison is repeated on the streaming units' larger volume.
 - **Figures from a script** (`scripts/figures.py`, matplotlib as a dev-only dependency) so README images regenerate
   from the committed table.
+
+## 2026-11-30 Unit 4: fault specialist and its eval set
+- **Windows start at the alarm, not the onset.** A plant only knows when the alarm fired. Onset-anchored windows are
+  reported beside, because published work uses them; they are much weaker for slow faults (W = 10: 129 of 340 tune
+  windows hold no sample past noise and are near chance).
+- **17 classes.** Faults 3, 9 and 15 look like normal data; as classes they would become a hidden "no fault" label.
+  They alarm in 4-8 of 20 tune runs and are then called 8, 10 or 13.
+- **The fusion detector is the alarm source** (best of unit 3, and the one the shift check ran). It alarms in time on
+  every train and tune case: no misses at any W.
+- **Loudest signal is a baseline, not a floor.** Its tune top-1 is 0.55-0.67 and five faults (4, 6, 7, 17, 18) score
+  1.00 on it, so the 0.30 floor rule would have left 5-6 faults. A rule that reads the case is a baseline the
+  specialist must beat, with per-fault margins; only rules that ignore the case (most common class, random) are
+  floors. Most common class is judged overall, since per fault it scores 1.00 on the one fault it always answers.
+- **Model family from a spike on tune** (defaults, fixed seeds, throwaway environment); rule set before it ran: ship
+  the simplest family within 3 points of the best, and a new dependency must beat numpy logistic regression by more
+  than 3 points. Tune top-1 at W = 10 / 20 / 40: numpy logistic regression 0.918 / 0.965 / 0.979, scikit-learn
+  HistGradientBoosting 0.968 / 0.991 / 0.994, MiniRocket (aeon) 0.826 / 0.947 / 0.988. Numpy logistic regression
+  ships (1.5 points behind the best, no new dependency); scikit-learn's logistic regression on the same features lands
+  within one case of it.
+- **W = 40 by tune top-1**, as the rule says; it means an answer 2 hours of plant time after the alarm, so W = 10 and
+  20 are reported beside for earlier answers.
+- **Results (confirm, read once):** top-1 / top-3 0.985 / 1.000 at W = 40 (loudest-signal baseline 0.676), 0.968 /
+  1.000 at W = 20, 0.921 / 0.988 at W = 10. Tune and confirm agree within 0.7 points at every W. The remaining errors
+  are among the slow faults 8, 10, 11, 13 and 16.
+- **Shift check passed:** on our simulator's runs top-1 is 0.965 at W = 40 (tune 0.979), 0.976 at W = 20, 0.929 at
+  W = 10; no misses.
+- **`write_once`** replaces three copies of the refuse-to-overwrite block in the result writers.

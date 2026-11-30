@@ -2,13 +2,12 @@
 and their fusion, conformal thresholds on the calibration split, scored from onset, first visible and past-noise."""
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
 
-from kingswalk.rieth import split_id, split_runs
+from kingswalk.rieth import split_id, split_runs, write_once
 from kingswalk.visibility import TABLE_SHA256, load
 
 ALPHA = 0.01
@@ -21,7 +20,7 @@ FUSED = {"MD+Naive-D30": ("MD", "Naive-D30")}
 
 
 def ledoit_wolf(x: np.ndarray) -> np.ndarray:
-    """Ledoit-Wolf shrunk covariance of rows of x (same estimator as scikit-learn's LedoitWolf)."""
+    """Ledoit-Wolf shrunk covariance of rows of x; equals scikit-learn 1.8.0's LedoitWolf (pinned in test_detect)."""
     x = x - x.mean(axis=0)
     n, p = x.shape
     x2 = x**2
@@ -195,11 +194,8 @@ def main(argv: list[str] | None = None) -> None:
     a = p.parse_args(argv)
     res = evaluate(a.rieth)
     data = (json.dumps(res, indent=1) + "\n").encode()
-    a.out.parent.mkdir(parents=True, exist_ok=True)
-    if a.out.exists() and a.out.read_bytes() != data:
-        raise FileExistsError(f"{a.out} differs from this run; remove it first (and log why)")
-    a.out.write_bytes(data)
-    print(f"{'method':14} {'FAR%':>6} {'TPR17%':>7} {'TPR20%':>7} {'delay(min)':>10}   sha256 {hashlib.sha256(data).hexdigest()[:12]}")
+    digest = write_once(a.out, data)
+    print(f"{'method':14} {'FAR%':>6} {'TPR17%':>7} {'TPR20%':>7} {'delay(min)':>10}   sha256 {digest[:12]}")
     for name, m in sorted(res["methods"].items(), key=lambda kv: -kv[1]["tpr_17"]):
         d = m["median_delay_17"]
         print(f"{name:14} {m['far'] * 100:6.2f} {m['tpr_17'] * 100:7.1f} {m['tpr_20'] * 100:7.1f} "

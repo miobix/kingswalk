@@ -11,7 +11,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from kingswalk import sim
-from kingswalk.rieth import KEYS, SIGNALS, load_runs, split_id, split_runs
+from kingswalk.rieth import KEYS, SIGNALS, load_runs, split_id, split_runs, write_once
 
 SAMPLES, ONSET = 960, 160
 FREE_SEEDS = range(1, 101)
@@ -89,9 +89,7 @@ def main(argv: list[str] | None = None) -> None:
         return generate(a.out, a.workers)
     res = check(a.rieth, a.ours)
     data = (json.dumps(res, indent=1) + "\n").encode()
-    if a.out.exists() and a.out.read_bytes() != data:
-        raise FileExistsError(f"{a.out} differs from this run; remove it first (and log why)")
-    a.out.write_bytes(data)
+    write_once(a.out, data)
     print("pass" if res["pass"] else "FAIL", f"(primary {PRIMARY}); max |SMD| {res['max_abs_smd']:.2f};",
           f"{len(res['signals_smd_over_limit'])} signals over {SMD_LIMIT}")
     for m, v in sorted(res["methods"].items()):
