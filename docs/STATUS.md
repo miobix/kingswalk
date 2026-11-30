@@ -1,10 +1,10 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 3 (detection benchmark) on branch `unit-3-detection`.
+**Phase:** unit 4 (fault specialist and its eval set) on branch `unit-4-specialist`.
 
-Built: the detection benchmark (`python -m kingswalk.detect`: PCA, DPCA, Mahalanobis, naive difference and fusion
-with conformal thresholds, scored from onset, first difference and past noise; Raszka et al. replicated), the
-per-run visibility table, and the simulator-vs-Rieth shift check (passed; the Rieth-fitted detector is kept). Before
-that, unit 2's Rieth loader and fixed splits, unit 1's simulator in the image, and unit 0's API, Postgres and CI.
+Built: the eval set (`python -m kingswalk.evalset audit`: alarm-anchored windows on the fusion detector, misses,
+floors, loudest-signal baseline, visibility oracle) and the specialist (`python -m kingswalk.specialist`: numpy
+logistic regression, W = 40; confirm top-1 0.985, shift check passed). Before that, unit 3's detection benchmark,
+unit 2's Rieth loader and fixed splits, unit 1's simulator in the image, and unit 0's API, Postgres and CI.
 
-**Next unit:** fault classification and its evaluation set.
+**Next unit:** the specialist alone vs the local LLM (gate G1).

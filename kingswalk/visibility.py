@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pyarrow.parquet as pq
 
-from kingswalk.rieth import SIGNALS, load_runs, splits
+from kingswalk.rieth import SIGNALS, load_runs, splits, write_once
 
 TABLE_FILE = Path(__file__).resolve().parent.parent / "data" / "visibility.csv"
 TABLE_SHA256 = "baad32d9bd4c14866429bfb105768801da8f43ca729d7ce748f6e64c4f4541de"
@@ -80,10 +80,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--k", type=float, default=NOISE_K, help="noise multiple; the committed table uses the default")
     a = p.parse_args(argv)
     data = to_csv(build(a.rieth, a.k))
-    if a.out.exists() and a.out.read_bytes() != data:
-        raise FileExistsError(f"{a.out} differs from this build; remove it first (and log why)")
-    a.out.write_bytes(data)
-    print(a.out, hashlib.sha256(data).hexdigest())
+    print(a.out, write_once(a.out, data))
 
 
 if __name__ == "__main__":

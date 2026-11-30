@@ -24,6 +24,8 @@ Then convert it, and rerun the detection benchmark and the simulator comparison:
 .venv\Scripts\python -m kingswalk.detect
 docker compose run --rm -T -v "${PWD}\data\local\sim:/out" app python -m kingswalk.shift generate --out /out
 .venv\Scripts\python -m kingswalk.shift check
+.venv\Scripts\python -m kingswalk.evalset audit
+.venv\Scripts\python -m kingswalk.specialist
 ```
 
 ## Detection so far
@@ -45,6 +47,20 @@ the fault, and from the first sample where a signal leaves its normal noise.
 
 Our own simulator's runs match the published dataset (largest per-signal mean difference 0.02 standard deviations),
 so the detector fitted on it is used unchanged on live data.
+
+## Naming the fault
+After an alarm, a small classifier names which of the 17 observable faults is happening, from the signals in the
+window that starts at the alarm. Scored once on 340 held-back runs (20 per fault):
+
+| Window after the alarm | Right first guess | Right in top 3 | Loudest-signal rule |
+|---|---|---|---|
+| 2 hours (shipped) | 98.5% | 100% | 67.6% |
+| 1 hour | 96.8% | 100% | 61.8% |
+| 30 minutes | 92.1% | 98.8% | 55.0% |
+
+The loudest-signal rule names the fault most often linked, in training, to the signal that moved most; the classifier
+has to beat it. A logistic regression in numpy matched gradient boosting and a time-series convolution model within
+2 points at 2 hours, so it ships without new dependencies. It scores 96.5% on our own simulator's runs.
 
 ## Docs
 `docs/STATUS.md` (current state), `docs/SPEC.md` (what has been built), `docs/DECISIONS.md` (why), `docs/DATA.md`

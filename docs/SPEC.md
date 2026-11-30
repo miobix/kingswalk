@@ -99,3 +99,31 @@
   detectors holding the alarm level and catching a shift on synthetic data, the visibility logic and table pin.
 - **Done when:** the Raszka replication is within 3 points for the naive difference, PCA-SPE and MD (or the gap is
   explained) and the shift check is decided.
+
+## 4. Unit 4: fault specialist and its eval set
+- **Task:** after an alarm, name the fault among the 17 observable ones (faults 3, 9 and 15 are not classes; their
+  runs are reported apart, with how often they alarm and what the specialist calls them).
+- **Cases** (`kingswalk/evalset.py`): one per faulty run of the train, tune and confirm splits. The window is the W
+  samples starting at the first fusion alarm (unit 3's MD + naive difference, Rieth-fitted, 1%, 3 in a row) at or
+  after the onset, in z units of the train split's fault-free runs. Secondary: the W samples after the onset. A run
+  with no alarm before its last W samples gets no case and is counted as a miss per fault. W is 10, 20 or 40 samples
+  (30 min, 1 h, 2 h).
+- **Audit** (`python -m kingswalk.evalset audit [--anchor onset]` -> `results/evalset-audit-<anchor>-w<W>.json`):
+  cases and misses per fault and split, a check that tune and confirm share no run, blind guess floors (most common
+  class, judged overall; random among the 17), the loudest-signal baseline (signal with the largest mean |z| in the
+  window, mapped to the fault it most often tops in train), and an oracle from the visibility table (share of a
+  fault's train windows holding a sample past noise; under 0.5 flags the fault). A floor above 0.30 top-1 makes a
+  fault reported-only.
+- **Specialist** (`kingswalk/specialist.py`, numpy only): multinomial logistic regression (L2 1e-3, bias unpenalised,
+  3,000 Nesterov steps from zero, so deterministic) on each signal's mean, standard deviation and slope over the
+  window (156 features). Shipped: alarm-anchored, W = 40, chosen on tune.
+- **Scoring** (`python -m kingswalk.specialist [--half confirm]` -> `results/specialist-<half>.json`): every anchor
+  and W, with top-1, top-3, macro-F1, per-fault top-1 and top-3, distinct labels, the margin over the loudest-signal
+  baseline overall and per fault, top-1 split by whether the window holds a sample past noise, misses and faults 3,
+  9, 15. Confirm is read once per decision.
+- **Shift check** (tune run): the Rieth-trained specialist on our simulator's faulty runs (unit 3's 5 per fault,
+  windows from the same fusion alarms). Pass: top-1 within 10 points of tune.
+- **Tests:** window cutting and misses, the loudest-signal mapping, scoring, features, determinism and separation on
+  synthetic data.
+- **Done when:** the eval set discriminates (no fault reported-only on the primary windows), floors and scores are
+  committed, and the shift check is decided.

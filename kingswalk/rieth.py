@@ -75,6 +75,15 @@ def convert(name: str, raw_dir: Path, out_dir: Path) -> tuple[Path, str]:
     return out, digest
 
 
+def write_once(path: Path, data: bytes) -> str:
+    """Write a result file unless it already holds different bytes; returns the sha256."""
+    if path.exists() and path.read_bytes() != data:
+        raise FileExistsError(f"{path} differs from this run; remove it first (and log why)")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return hashlib.sha256(data).hexdigest()
+
+
 def splits(path: Path | None = None) -> dict:
     path = path or SPLITS_FILE
     data = path.read_bytes()
