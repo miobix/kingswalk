@@ -188,3 +188,32 @@
   code fresh; against a real broker (required in CI, skipped locally without one): 3 plants x 30 samples arrive in
   order, each plant in one partition, a second group reads all, a finished group reads nothing.
 - **Done when:** the 52 signals stream at 1x and 100x through the broker from the image, and the evolution test passes.
+
+## 8. Unit 7: event log and reliable consumption
+- **Event log** (Postgres `event_log`, key `(plant_id, run_id, sample)`): every sensor sample, inserted with
+  `ON CONFLICT DO NOTHING`, so a redelivered or duplicated message changes nothing. Tables are created by code on
+  connect (`kingswalk/db.py`, under an advisory lock so replicas starting together do not race).
+- **Ingest consumer** (`python -m kingswalk.ingest run`, the `ingest` service in compose, group `ingest`): reads
+  `sensor.samples` and its retry topics in batches of up to 500, writes a batch in one transaction, then commits the
+  offsets of exactly the messages handled (at-least-once). Stops cleanly on SIGTERM. Healthy while the loop turns
+  (heartbeat file, 30 s).
+- **Failure routing:**
+  - Permanent (undecodable bytes; empty plant or run id, sample < 1, not 41 + 11 signals): straight to
+    `sensor.samples.dlq`.
+  - A row Postgres refuses (the batch falls back to one savepoint per row to find it): `sensor.samples.retry.1`, `.2`,
+    `.3` with 5 s, 30 s and 120 s backoff, then the dead-letter topic. A retry message not yet due rewinds and pauses
+    its partition until it is; other partitions keep flowing.
+  - Database unreachable: nothing is routed; the batch waits with capped backoff (1 s doubling to 30 s, one log line
+    per attempt) and offsets stay uncommitted.
+  - Copies to retry or dead-letter topics are flushed before the source offset is committed. Headers: `x-error`,
+    `x-attempt`, `x-origin` (the source topic).
+- **Topics:** retry topics 1 partition, 1 day; dead-letter 1 partition, 30 days; created by code with the main topic.
+- **Replay** (`python -m kingswalk.ingest replay [--by NAME]`): sends every dead-lettered message back to its
+  origin as a fresh message (attempt count restarts) and records each in `dlq_replay` (DLQ partition and offset,
+  target topic, error, who, when); group `sensor.samples.dlq-replay`, so a second replay sends nothing again.
+- **Tests:** valid rows and four kinds of poison; a database outage outlasted with reconnects; against Kafka and
+  Postgres: 40 samples sent twice and re-read by a second group leave 40 rows with nothing routed; poison reaches the
+  dead-letter topic once with its reason; rows refused by an injected constraint go through three retries with the
+  backoff respected, reach the dead-letter topic, and after the constraint is dropped a replay restores all of them.
+- **Done when:** poison messages reach the dead-letter topic, replay restores them, duplicates are harmless; the CI
+  compose job checks that 50 streamed samples land in the event log exactly once.

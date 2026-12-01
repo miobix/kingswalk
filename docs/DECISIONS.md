@@ -189,3 +189,30 @@
   6 min. Topics are per-test in the integration test so leftover messages cannot leak in.
 - CI: `buf breaking` is skipped while the base branch has no schema (this PR); it first runs for real on the next PR
   that touches `proto/`. The buf action does not comment on PRs (the workflow token is read-only).
+
+## 2026-12-01 Unit 7: event log and reliable consumption
+- **At-least-once plus an idempotent insert** instead of exactly-once (Kafka transactions): the sink is Postgres, not
+  Kafka, so transactions would not cover the write; a primary key on `(plant_id, run_id, sample)` with
+  `ON CONFLICT DO NOTHING` makes redelivery free.
+- **Three failure classes, three routes.** Permanent failures skip the retry topics (retrying bytes that cannot decode
+  only delays the dead letter). Row-level database errors take the retry topics. A database outage blocks instead of
+  routing: otherwise a Postgres restart would drain the whole topic into the dead-letter topic.
+- **One consumer for the main and retry topics**, with pause and seek for retry messages not yet due, rather than one
+  consumer per retry level. **Retry topics have 1 partition** (the design had "as source"): retry volume is small and
+  one partition keeps due order equal to offset order.
+- **Replay sends a fresh message** (no headers), so a replayed message gets the full retry budget again, and each
+  replay is recorded in `dlq_replay`.
+- **No migration tool yet:** `CREATE TABLE IF NOT EXISTS` on connect is enough until a table changes shape.
+- **No database backup service yet.** The event log is regenerable (simulator runs are seeded; Rieth runs are
+  public); `dlq_replay` is an audit of operator actions and is the only data that exists nowhere else, small and
+  low-stakes for now. Revisit with the first table whose loss would cost real work (alarms and triage).
+- **Checked by hand on the stack:** Postgres stopped while 10 samples streamed: 4 warnings with growing backoff, all
+  10 stored after restart, nothing routed. `docker compose stop ingest` exits in 2 s with a final count line.
+- **Mutation checks on the tests:** removing `ON CONFLICT DO NOTHING` fails the duplicates test; skipping the retry
+  backoff fails the retry test (the backoff in the test is 1.5 s because fetch latency alone exceeds 200 ms per hop).
+- Tests use a consumer group per test topic, so they never join a running `ingest` service (found when the shared
+  group name made a test wait out a rebalance).
+- **Ingest healthcheck is a heartbeat file** touched once per consume loop (unhealthy after 30 s without a turn),
+  so `compose up --wait` has something to wait for and a hung loop or a long database outage shows as unhealthy.
+- **`--idle` counts from partition assignment** (30 s cap if none comes): on a cold CI broker the group took longer
+  than the 3 s test idle to assign four just-created topics, and the first test read nothing.

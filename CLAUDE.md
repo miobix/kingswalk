@@ -17,6 +17,8 @@ first every session, if present.
 - Kafka (127.0.0.1:19092 host, `kafka:9092` in compose): `... kingswalk.sim ... --kafka kafka:9092` publishes to
   `sensor.samples`; `python -m kingswalk.stream --group G` reads it back. Schema in `proto/`; after editing it,
   regenerate `kingswalk/v1/` (command in README; a test fails if stale). Fields are only added (`buf breaking` in CI).
+- Ingest: the `ingest` service (`python -m kingswalk.ingest run`) writes `sensor.samples` into `event_log`;
+  `replay` sends dead-lettered messages back. Tests that consume use their own group, never `ingest`.
 - Benchmark data: Rieth `.RData` files downloaded by hand into `data/raw/` (`docs/DATA.md`), then
   `.venv\Scripts\python -m kingswalk.rieth` (Parquet in `data/local/rieth/`). `data/splits.json` is hash-pinned.
 - Detection: `python -m kingswalk.detect` -> `results/detection.json`; `kingswalk.visibility` rebuilds the pinned

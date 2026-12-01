@@ -1,0 +1,40 @@
+"""Postgres: connection and schema."""
+
+import os
+
+import psycopg
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS event_log (
+    plant_id text NOT NULL,
+    run_id text NOT NULL,
+    sample bigint NOT NULL,
+    time_ms bigint NOT NULL,
+    xmeas double precision[] NOT NULL,
+    xmv double precision[] NOT NULL,
+    active_faults integer[] NOT NULL,
+    ingested_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (plant_id, run_id, sample)
+);
+CREATE TABLE IF NOT EXISTS dlq_replay (
+    id bigserial PRIMARY KEY,
+    source_partition integer NOT NULL,
+    source_offset bigint NOT NULL,
+    to_topic text NOT NULL,
+    error text,
+    replayed_by text NOT NULL,
+    replayed_at timestamptz NOT NULL DEFAULT now()
+);
+"""
+
+
+def database_url() -> str:
+    return os.environ.get("DATABASE_URL", "postgresql://kingswalk:kingswalk@127.0.0.1:5436/kingswalk")
+
+
+def connect(url: str | None = None) -> psycopg.Connection:
+    conn = psycopg.connect(url or database_url(), connect_timeout=5, autocommit=True)
+    with conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(6020)")  # replicas starting together would race on CREATE
+        conn.execute(SCHEMA)
+    return conn
