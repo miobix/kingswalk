@@ -157,3 +157,17 @@
   passes and a changed simulator is refused. `scripts/figures.py` overwrites PNGs, which git tracks.
 - **First-run paths:** `docker compose up --build --wait` from a fresh build is healthy on the existing volume; CI
   runs the tests against an empty Postgres each time. Config drift: no persisted config yet.
+
+## 2026-12-01 Held-out lock and a sealed split
+- Held-out is scored at every cycle end (four reads), so it stays a test only while nothing is changed because of it.
+  Rule: no change may cite a held-out number; a problem it shows is fixed and measured on tune or confirm and logged
+  as seen on held-out; if held-out ever drives a change it is declared burned here. The cycle 1 read changed nothing.
+- **Sealed split** (user): testing runs 301-400, fault-free and faulty, move out of free into `sealed`, read once at
+  the final evaluation, so one clean final test survives even if held-out is burned. Free keeps 101-300 for replays.
+  Nothing had read 301-400 by split; `data/visibility.csv` and the visibility-lag figure describe all 500 testing runs
+  (how long each fault hides), as they always did for held-out; descriptive, never scored.
+- Code: `held_out` and `sealed` refuse a tree with uncommitted changes (the commit-first step done by hand at the
+  cycle 1 read).
+- **Split id `6c95dcc846ea` -> `40da7813f965`.** Both assign identical runs to every split except free (101-400 ->
+  101-300) and the new sealed one, so results tagged with either are comparable. Existing results keep the old id; a
+  byte-identical regeneration check compares every field except `split_id`.

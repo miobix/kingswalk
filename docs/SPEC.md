@@ -59,8 +59,12 @@
   | calibration | fault-free training 401-500 | thresholds (normal data only) |
   | tune / confirm | testing 1-20 / 21-40 | iteration / scored once per gate |
   | benchmark | testing 1-100 (contains tune and confirm) | published-comparison replication |
-  | free | testing 101-400 | replays, load tests, demos; never scored |
+  | free | testing 101-300 (101-400 until 2026-12-01) | replays, load tests, demos; never scored |
+  | sealed | testing 301-400 | read once, at the final evaluation |
   | held_out | testing 401-500 | cycle ends only |
+
+  `held_out` and `sealed` are locked (`rieth.LOCKED`): `split_runs` and `read_split` refuse them from a tree with
+  uncommitted changes, so every read names its commit.
 - **Verified on the full data:** counts as described; in all 20 faults x 500 runs of both files, the faulty run equals
   the fault-free run with the same `simulationRun` up to the onset, and sample 21 (training) or 161 (testing) is the
   first that can differ. False-alarm rates are measured on fault-free runs only.
@@ -158,4 +162,7 @@
   `python -m kingswalk.g1 --half held_out --prompt p1` -> `results/<name>-held_out[-p1].json`. Same code, fits and
   thresholds as the development reads; `evalset.build` loads only the splits a run asks for, so development runs
   never touch held-out data. Development results regenerate byte-identical.
+- **Lock:** no change may cite a held-out number. A problem it shows is fixed and measured on tune or confirm and
+  logged as seen on held-out; if held-out ever drives a change, it is declared burned in DECISIONS, and the sealed
+  split remains the one clean final test.
 - **Done when:** all three are scored once and logged, with no change to any decision.
