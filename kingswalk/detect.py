@@ -149,17 +149,17 @@ def _median(x: np.ndarray) -> float | None:
     return float(np.median(x)) if len(x) else None
 
 
-def evaluate(rieth_dir: Path) -> dict:
+def evaluate(rieth_dir: Path, split: str = "benchmark") -> dict:
     det = Detectors().fit(split_runs("train", "faultfree_training", rieth_dir)[1])
     cal = Calibrated(det.scores(split_runs("calibration", "faultfree_training", rieth_dir)[1]))
-    free = cal.alarms(det.scores(split_runs("benchmark", "faultfree_testing", rieth_dir)[1]))
+    free = cal.alarms(det.scores(split_runs(split, "faultfree_testing", rieth_dir)[1]))
     vis = {(r["faultNumber"], r["simulationRun"]): r for r in load() if r["file"] == "testing"}
     methods = {m: {"far": float(a[:, BURN_IN:].mean()),
                    "runs_over_alpha": float((a[:, BURN_IN:].mean(axis=1) > ALPHA).mean()), "faults": {}}
                for m, a in free.items()}
     pooled = {m: [] for m in methods}
     for f in range(1, 21):
-        runs, x = split_runs("benchmark", "faulty_testing", rieth_dir, f)
+        runs, x = split_runs(split, "faulty_testing", rieth_dir, f)
         alarms = cal.alarms(det.scores(x))
         fv = np.array([vis[f, r]["first_visible"] for r in runs.tolist()])
         fm = np.array([vis[f, r]["first_past_noise"] for r in runs.tolist()])
@@ -183,16 +183,20 @@ def evaluate(rieth_dir: Path) -> dict:
         m["tpr_20"] = float(np.mean(list(tpr.values())))
         m["tpr_17"] = float(np.mean([v for f, v in tpr.items() if f not in UNOBSERVABLE]))
         m["median_delay_17"] = _median(np.concatenate(pooled[name]))
-    return {"split_id": split_id(), "visibility_sha256": TABLE_SHA256, "alpha": ALPHA, "burn_in": BURN_IN,
+    return {"split_id": split_id(), **({"split": split} if split != "benchmark" else {}),
+            "visibility_sha256": TABLE_SHA256, "alpha": ALPHA, "burn_in": BURN_IN,
             "consecutive": CONSECUTIVE, "sample_minutes": 3, "methods": methods}
 
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="python -m kingswalk.detect", description=__doc__)
     p.add_argument("--rieth", type=Path, default=Path("data/local/rieth"))
-    p.add_argument("--out", type=Path, default=Path("results/detection.json"))
+    p.add_argument("--split", choices=["benchmark", "held_out"], default="benchmark",
+                   help="held_out is read at cycle ends only; log the read in DECISIONS")
+    p.add_argument("--out", type=Path)
     a = p.parse_args(argv)
-    res = evaluate(a.rieth)
+    a.out = a.out or Path("results/detection.json" if a.split == "benchmark" else f"results/detection-{a.split}.json")
+    res = evaluate(a.rieth, a.split)
     data = (json.dumps(res, indent=1) + "\n").encode()
     digest = write_once(a.out, data)
     print(f"{'method':14} {'FAR%':>6} {'TPR17%':>7} {'TPR20%':>7} {'delay(min)':>10}   sha256 {digest[:12]}")
