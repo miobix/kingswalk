@@ -82,6 +82,20 @@ docker compose --profile gpu up -d --wait vllm
 .venv\Scripts\python -m kingswalk.g1
 ```
 
+## Held-out check
+100 runs per fault (1,700 cases) were locked away during development and scored once, after the numbers above were
+final:
+
+| What | Development read | Held-out |
+|---|---|---|
+| Fused detector: detection rate / false alarms / median delay | 97.2% / 1.1% / 21 min | 97.2% / 1.1% / 24 min |
+| Classifier, 2 hours after the alarm | 98.5% | 96.8% |
+| Classifier, 30 minutes after the alarm | 92.1% | 90.7% |
+| LLM given the classifier's answer | 68.5% | 69.6% (fixed 1 mistake, overrode 360 right answers) |
+| LLM alone | 14.1% | 16.6% |
+
+Rerun with `--split held_out` (detect) or `--half held_out` (specialist, g1).
+
 ## Docs
 `docs/STATUS.md` (current state), `docs/SPEC.md` (what has been built), `docs/DECISIONS.md` (why), `docs/DATA.md`
 (data sources, terms, citations).

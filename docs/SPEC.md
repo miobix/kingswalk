@@ -151,3 +151,11 @@
 - **Tests:** reader probes (each fault's gold in 8 phrasings a model might use reads back as gold), no-answer cases,
   the sign test, the decision rule, and the prompt's contents.
 - **Done when:** the gate is decided on confirm and logged.
+
+## 6. Cycle 1 close: held-out run
+- **Held-out split** (testing runs 401-500, never read during development): `python -m kingswalk.detect --split
+  held_out` -> `results/detection-held_out.json`; `python -m kingswalk.specialist --half held_out` and
+  `python -m kingswalk.g1 --half held_out --prompt p1` -> `results/<name>-held_out[-p1].json`. Same code, fits and
+  thresholds as the development reads; `evalset.build` loads only the splits a run asks for, so development runs
+  never touch held-out data. Development results regenerate byte-identical.
+- **Done when:** all three are scored once and logged, with no change to any decision.
