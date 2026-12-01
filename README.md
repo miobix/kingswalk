@@ -39,6 +39,13 @@ docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --
 editing the schema, regenerate the Python code with
 `.venv\Scripts\python -m grpc_tools.protoc -I proto --python_out=. --pyi_out=. kingswalk/v1/sensor.proto`.
 
+The `ingest` service stores every sample in Postgres (table `event_log`). A sample sent twice is stored once.
+Messages it cannot store are set aside with the reason; after fixing the cause, send
+them back with:
+```
+docker compose run --rm -T app python -m kingswalk.ingest replay --bootstrap kafka:9092
+```
+
 ## Detection so far
 Fault detection on 100 benchmark runs per fault at a 1% false-alarm rate, against the published numbers of Raszka et
 al. (mean over the 17 detectable faults):

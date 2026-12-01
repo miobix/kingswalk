@@ -35,9 +35,9 @@ def publish(records: Iterable[dict], send: Send) -> int:
     return n
 
 
-def ensure_topic(bootstrap: str, topic: str = TOPIC) -> None:
+def ensure_topic(bootstrap: str, topic: str = TOPIC, partitions: int = PARTITIONS, retention_ms: int = RETENTION_MS) -> None:
     admin = AdminClient({"bootstrap.servers": bootstrap})
-    new = NewTopic(topic, PARTITIONS, 1, config={"retention.ms": str(RETENTION_MS)})
+    new = NewTopic(topic, partitions, 1, config={"retention.ms": str(retention_ms)})
     try:
         admin.create_topics([new])[topic].result(30)
     except Exception as e:
@@ -57,10 +57,10 @@ class Producer:
         if err:
             self._errors.append(str(err))
 
-    def send(self, key: bytes, value: bytes) -> None:
+    def send(self, key: bytes | None, value: bytes, topic: str | None = None, headers: dict | None = None) -> None:
         while True:
             try:
-                self._p.produce(self.topic, value, key, on_delivery=self._on_delivery)
+                self._p.produce(topic or self.topic, value, key, headers=headers, on_delivery=self._on_delivery)
                 break
             except BufferError:
                 self._p.poll(1)
@@ -68,8 +68,9 @@ class Producer:
 
     def flush(self, timeout: float = 60) -> None:
         left = self._p.flush(timeout)
-        if left or self._errors:
-            raise RuntimeError(f"{left} undelivered, errors: {self._errors[:3]}")
+        errors, self._errors = self._errors, []
+        if left or errors:
+            raise RuntimeError(f"{left} undelivered, errors: {errors[:3]}")
 
 
 def consume(bootstrap: str, group: str, max_messages: int = 0, idle_s: float = 10,

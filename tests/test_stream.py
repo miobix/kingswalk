@@ -1,25 +1,15 @@
-import os
 import subprocess
 import sys
 from pathlib import Path
-from uuid import uuid4
 
-import pytest
-from confluent_kafka.admin import AdminClient
 from google.protobuf import descriptor_pb2, descriptor_pool, message_factory
 
 from kingswalk import stream
 from kingswalk.v1 import sensor_pb2
 from kingswalk.v1.sensor_pb2 import SensorSample
+from conftest import BOOTSTRAP, record
 
 ROOT = Path(__file__).resolve().parent.parent
-BOOTSTRAP = os.getenv("KINGSWALK_KAFKA", "127.0.0.1:19092")
-
-
-def record(plant="p1", sample=1, faults=()):
-    return {"plant_id": plant, "run_id": "r1", "sample": sample, "time_ms": sample * 180_000,
-            "xmeas": [0.1 * i + sample for i in range(41)], "xmv": [-1.5 * i for i in range(11)],
-            "active_faults": list(faults)}
 
 
 def test_round_trip_is_exact():
@@ -67,21 +57,6 @@ def test_generated_code_matches_proto(tmp_path):
     for name in ("sensor_pb2.py", "sensor_pb2.pyi"):
         fresh = (tmp_path / "kingswalk/v1" / name).read_text()
         assert fresh == (ROOT / "kingswalk/v1" / name).read_text(), f"regenerate {name} (see README)"
-
-
-@pytest.fixture
-def topic():
-    try:
-        AdminClient({"bootstrap.servers": BOOTSTRAP}).list_topics(timeout=3)
-    except Exception:
-        if os.getenv("CI"):
-            pytest.fail(f"no Kafka at {BOOTSTRAP} in CI")
-        pytest.skip(f"no Kafka at {BOOTSTRAP}")
-    name = f"test.samples.{uuid4().hex[:8]}"
-    stream.ensure_topic(BOOTSTRAP, name)
-    stream.ensure_topic(BOOTSTRAP, name)  # second call is a no-op
-    yield name
-    AdminClient({"bootstrap.servers": BOOTSTRAP}).delete_topics([name])
 
 
 def test_broker_orders_per_plant_and_groups_keep_offsets(topic):

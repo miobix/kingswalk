@@ -1,12 +1,7 @@
-import os
-
 import psycopg
 from fastapi import FastAPI, HTTPException
 
-
-def database_url() -> str:
-    return os.environ.get("DATABASE_URL", "postgresql://kingswalk:kingswalk@127.0.0.1:5436/kingswalk")
-
+from kingswalk.db import database_url
 
 app = FastAPI(title="KingsWalk")
 

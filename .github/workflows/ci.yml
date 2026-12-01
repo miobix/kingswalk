@@ -87,3 +87,10 @@ jobs:
       # The simulator streams through the broker and a consumer group reads every sample back.
       - run: docker compose run --rm -T app python -m kingswalk.sim --seed 42 --samples 50 --plant-id ci --kafka kafka:9092
       - run: test "$(docker compose run --rm -T app python -m kingswalk.stream --bootstrap kafka:9092 --group ci --idle 5 | wc -l)" = 50
+      # The ingest service lands every streamed sample in the event log exactly once.
+      - run: |
+          for i in $(seq 30); do
+            n=$(docker compose exec -T db psql -U kingswalk -tAc "SELECT count(*) FROM event_log WHERE plant_id = 'ci'" || true)
+            [ "$n" = 50 ] && exit 0; sleep 2
+          done
+          echo "event_log has '$n' rows for plant ci, expected 50"; docker compose logs ingest; exit 1
