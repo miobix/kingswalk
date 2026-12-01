@@ -8,7 +8,7 @@ chemical-plant simulation). Work in progress, built in units; `docs/STATUS.md` s
 docker compose up --build --wait
 curl http://127.0.0.1:8020/health
 ```
-The API listens on 127.0.0.1:8020 and Postgres on 127.0.0.1:5436 (localhost only, no auth).
+The API listens on 127.0.0.1:8020, Postgres on 127.0.0.1:5436 and Kafka on 127.0.0.1:19092 (localhost only, no auth).
 
 Tests need the database up (`docker compose up -d --wait db`):
 ```
@@ -27,6 +27,17 @@ docker compose run --rm -T -v "${PWD}\data\local\sim:/out" app python -m kingswa
 .venv\Scripts\python -m kingswalk.evalset audit
 .venv\Scripts\python -m kingswalk.specialist
 ```
+
+## Streaming
+The simulator can publish to the Kafka broker in the stack (`127.0.0.1:19092` from the host), one process per plant,
+and a consumer group reads the samples back:
+```
+docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --fault 4:160 --speed 100 --plant-id p1 --kafka kafka:9092
+.venv\Scripts\python -m kingswalk.stream --group demo
+```
+`--speed 100` sends a 3-minute sample every 1.8 s. Messages are protobuf (`proto/kingswalk/v1/sensor.proto`); after
+editing the schema, regenerate the Python code with
+`.venv\Scripts\python -m grpc_tools.protoc -I proto --python_out=. --pyi_out=. kingswalk/v1/sensor.proto`.
 
 ## Detection so far
 Fault detection on 100 benchmark runs per fault at a 1% false-alarm rate, against the published numbers of Raszka et

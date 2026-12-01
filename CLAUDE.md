@@ -14,6 +14,9 @@ first every session, if present.
 - Tests need the db up (`docker compose up -d --wait db`): `.venv\Scripts\python -m pytest tests -q` (Python 3.14 venv).
 - Simulator: `docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --fault 4:160`
   (JSON lines). Record runs come from the image only; a change to its output must update `sim/golden.sha256`.
+- Kafka (127.0.0.1:19092 host, `kafka:9092` in compose): `... kingswalk.sim ... --kafka kafka:9092` publishes to
+  `sensor.samples`; `python -m kingswalk.stream --group G` reads it back. Schema in `proto/`; after editing it,
+  regenerate `kingswalk/v1/` (command in README; a test fails if stale). Fields are only added (`buf breaking` in CI).
 - Benchmark data: Rieth `.RData` files downloaded by hand into `data/raw/` (`docs/DATA.md`), then
   `.venv\Scripts\python -m kingswalk.rieth` (Parquet in `data/local/rieth/`). `data/splits.json` is hash-pinned.
 - Detection: `python -m kingswalk.detect` -> `results/detection.json`; `kingswalk.visibility` rebuilds the pinned

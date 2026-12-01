@@ -171,3 +171,19 @@
 - **Split id `6c95dcc846ea` -> `40da7813f965`.** Both assign identical runs to every split except free (101-400 ->
   101-300) and the new sealed one, so results tagged with either are comparable. Existing results keep the old id; a
   byte-identical regeneration check compares every field except `split_id`.
+
+## 2026-12-01 Unit 6: Kafka and the sensor schema
+- **Kafka 4.4.0, KRaft, one node** (`apache/kafka`, pinned by digest). Picked over Redpanda (BSL licence), RabbitMQ
+  (no log replay) and a Postgres queue (no fan-out to several consumer groups). Auto topic creation is off so a
+  first write can never create a 1-partition topic with default retention.
+- **Protobuf without a schema registry.** The schema lives in the repo and CI enforces additive change (`buf breaking`
+  WIRE_JSON against the base branch); messages carry no registry id. A registry earns its place when producers live
+  outside this repo.
+- **Generated code committed**, produced by `grpcio-tools` (a dev dependency, needed for gRPC later anyway); the
+  runtime only needs `protobuf`. A test regenerates and compares, so the committed copy cannot drift from the proto.
+- **Client: `confluent-kafka` 2.16.2** (librdkafka, wheels for Python 3.14). Idempotent producer on; consumer stores
+  offsets only after the message is handed on (at-least-once; idempotent writes come with the ingest consumer).
+- **Producer is the simulator itself** (`--kafka`), one process per plant; stdout output and the golden hash are
+  unchanged.
+- **Measured:** 20 samples at 100x took 38 s through the broker from the image (36 s expected); 2 samples at 1x took
+  6 min. Topics are per-test in the integration test so leftover messages cannot leak in.
