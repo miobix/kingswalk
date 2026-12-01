@@ -62,6 +62,26 @@ The loudest-signal rule names the fault most often linked, in training, to the s
 has to beat it. A logistic regression in numpy matched gradient boosting and a time-series convolution model within
 2 points at 2 hours, so it ships without new dependencies. It scores 96.5% on our own simulator's runs.
 
+## Does a local LLM help?
+Before building on a language model, the same 340 held-back runs (30 minutes after the alarm) went to a small local
+LLM (Qwen3.5-4B on vLLM) with the alarm, the signals that moved most and the fault list, once alone and once also
+given the classifier's answer:
+
+| Who names the fault | Right first guess |
+|---|---|
+| Classifier alone | 92.1% |
+| LLM given the classifier's answer | 68.5% |
+| LLM alone | 14.1% (random: 5.9%) |
+
+Given the classifier's answer, the LLM never fixed one of its 27 mistakes and overrode 80 of its right answers, so
+the fault the system shows is the classifier's; the LLM is kept for explaining, not naming. Five of the 17 faults
+are described only as "unknown" in the original process paper, which caps the LLM alone. To rerun (needs an NVIDIA
+GPU with 8 GB):
+```
+docker compose --profile gpu up -d --wait vllm
+.venv\Scripts\python -m kingswalk.g1
+```
+
 ## Docs
 `docs/STATUS.md` (current state), `docs/SPEC.md` (what has been built), `docs/DECISIONS.md` (why), `docs/DATA.md`
 (data sources, terms, citations).

@@ -39,5 +39,40 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  vllm:
+    profiles: [gpu]
+    image: vllm/vllm-openai:v0.34.0@sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1
+    command:
+      - RedHatAI/Qwen3.5-4B-quantized.w4a16
+      - --revision=7a613872f394578b0b52b683ff4ac47516b4bcaf
+      - --served-model-name=llm
+      - --language-model-only
+      - --reasoning-parser=qwen3
+      - --max-model-len=8192
+      # 8 GB card shared with the desktop (about 1.3 GB in use).
+      - --gpu-memory-utilization=0.78
+      # One linear-attention state block per running sequence; evals send one request at a time.
+      - --max-num-seqs=4
+    ports:
+      - "127.0.0.1:8021:8000"
+    volumes:
+      - kingswalk-hf:/root/.cache/huggingface
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      start_period: 600s
+      retries: 6
+    logging: *logging
+
 volumes:
   kingswalk-pg:
+  kingswalk-hf:
