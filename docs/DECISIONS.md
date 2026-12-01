@@ -187,3 +187,5 @@
   unchanged.
 - **Measured:** 20 samples at 100x took 38 s through the broker from the image (36 s expected); 2 samples at 1x took
   6 min. Topics are per-test in the integration test so leftover messages cannot leak in.
+- CI: `buf breaking` is skipped while the base branch has no schema (this PR); it first runs for real on the next PR
+  that touches `proto/`. The buf action does not comment on PRs (the workflow token is read-only).
