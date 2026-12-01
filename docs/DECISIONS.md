@@ -138,3 +138,22 @@
   test p 1.5e-106. **Explanation claim stands.**
 - No decision changes. Gate rule clarified: a confirm read uses the prompt with the best tune score on the arm the
   gate decides, fixed before confirm (it was decided at the time in unit 5).
+
+## 2026-12-01 Hardening pass (cycle 1)
+- **Logs** (all three services; app and db cover 2 days, vllm both of its runs): app 6,066 of 6,070 lines are the
+  Docker healthcheck's `GET /health` every 30 s, bounded by rotation (10 MB x 3 on every service). db: only
+  checkpoints, one start, no errors. vllm: 5,442 completions, 0 non-200; 2 `EngineDeadError` tracebacks, both inside
+  `docker compose stop` (abort shutdown, timeout 0 s), not during serving. Exit 137 after a clean "shutdown complete":
+  a leftover child is killed, nothing is lost. No restarts mid-log.
+- **Growth:** Postgres 7.7 MB, no user tables yet, no stray test databases. Volumes: pg 66 MB, HF cache 5.5 GB (one
+  pinned model). `data/local` 1.5 GB (rebuildable from downloads), `results/` 14 MB, write-once.
+- **Backups:** nothing to back up; every byte is rebuildable (downloads, pinned splits, deterministic simulator,
+  committed results). Add the nightly `pg_dump` service when the first table holds data that exists nowhere else.
+- **Pins:** images by digest (gcc, python, pgvector, vLLM), actions by SHA, both locks hashed and installed with
+  `--require-hashes`, model weights by revision. Nothing floating.
+- **State after errors:** `/health` opens one connection per call with a 3 s timeout; no pool, sessions or loops yet.
+- **Silent overwrite:** one found and fixed. `shift generate` replaced the simulator Parquet files unconditionally; it
+  now goes through `write_once`. Regenerating in the rebuilt image gave byte-identical files, so a matching rerun
+  passes and a changed simulator is refused. `scripts/figures.py` overwrites PNGs, which git tracks.
+- **First-run paths:** `docker compose up --build --wait` from a fresh build is healthy on the existing volume; CI
+  runs the tests against an empty Postgres each time. Config drift: no persisted config yet.
