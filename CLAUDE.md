@@ -23,6 +23,8 @@ first every session, if present.
   (tune; `--half confirm` is a logged decision read) -> `results/`.
 - G1: `docker compose --profile gpu up -d --wait vllm` (127.0.0.1:8021), then `python -m kingswalk.g1 [--prompt p1]`
   (about 40 min per half; confirm is a decision read). Stop vLLM after.
+- Held-out (cycle ends only, logged): `detect --split held_out`, `specialist --half held_out`, `g1 --half held_out
+  --prompt p1` (about 4.5 h).
 - Deps: edit `requirements*.in`, then `pip-compile --allow-unsafe --generate-hashes --strip-extras` to the matching
   `.txt` (prod first, then dev).
 

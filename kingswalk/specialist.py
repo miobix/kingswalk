@@ -100,7 +100,7 @@ def sim_cases(built: dict, ours: Path) -> dict:
 
 
 def evaluate(rieth: Path, half: str, ours: Path | None) -> dict:
-    built = evalset.build(rieth)
+    built = evalset.build(rieth, splits=("train", half))
     sim = sim_cases(built, ours) if ours else None
     configs, shift = {}, {}
     for anchor in ("alarm", "onset"):
@@ -123,8 +123,8 @@ def evaluate(rieth: Path, half: str, ours: Path | None) -> dict:
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="python -m kingswalk.specialist", description=__doc__)
-    p.add_argument("--half", choices=["tune", "confirm"], default="tune",
-                   help="confirm is read once per decision; log every read in DECISIONS")
+    p.add_argument("--half", choices=["tune", "confirm", "held_out"], default="tune",
+                   help="confirm is read once per decision, held_out at cycle ends; log every read in DECISIONS")
     p.add_argument("--rieth", type=Path, default=Path("data/local/rieth"))
     p.add_argument("--ours", type=Path, default=Path("data/local/sim"), help="our simulator's runs (shift check)")
     p.add_argument("--out", type=Path, default=Path("results"))

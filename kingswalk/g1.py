@@ -148,7 +148,7 @@ def arm_score(y: np.ndarray, pred: np.ndarray) -> dict:
 
 
 def run(rieth: Path, half: str, version: str, ask_fn=ask) -> dict:
-    built = evalset.build(rieth)
+    built = evalset.build(rieth, max(evalset.W_GRID), ("train", half))
     tr, te = evalset.cases(built, "train", W), evalset.cases(built, half, W)
     model = Specialist().fit(tr["X"], tr["y"])
     P = model.proba(te["X"])
@@ -179,8 +179,8 @@ def run(rieth: Path, half: str, version: str, ask_fn=ask) -> dict:
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="python -m kingswalk.g1", description=__doc__)
-    p.add_argument("--half", choices=["tune", "confirm"], default="tune",
-                   help="confirm is read once for G1; log the read in DECISIONS")
+    p.add_argument("--half", choices=["tune", "confirm", "held_out"], default="tune",
+                   help="confirm is read once for G1, held_out at cycle ends; log the read in DECISIONS")
     p.add_argument("--prompt", choices=list(PROMPTS), default=list(PROMPTS)[-1])
     p.add_argument("--rieth", type=Path, default=Path("data/local/rieth"))
     p.add_argument("--out", type=Path, default=Path("results"))

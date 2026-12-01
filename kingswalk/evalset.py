@@ -14,7 +14,9 @@ from kingswalk.visibility import TABLE_SHA256, load
 ALARM = "MD+Naive-D30"
 OBSERVABLE = [f for f in range(1, 21) if f not in UNOBSERVABLE]
 W_GRID = (10, 20, 40)
-SPLITS = {"train": ("faulty_training", 20), "tune": ("faulty_testing", 160), "confirm": ("faulty_testing", 160)}
+SPLITS = {"train": ("faulty_training", 20), "tune": ("faulty_testing", 160), "confirm": ("faulty_testing", 160),
+          "held_out": ("faulty_testing", 160)}
+DEV = ("train", "tune", "confirm")
 FLOOR_LIMIT = 0.30
 ORACLE_MIN = 0.5
 BLIND = ("most_common", "random")
@@ -49,11 +51,12 @@ def concat(parts: list[dict]) -> dict:
     return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
 
 
-def build(rieth_dir: Path, wmax: int = max(W_GRID)) -> dict:
+def build(rieth_dir: Path, wmax: int = max(W_GRID), splits=DEV) -> dict:
     """Per split: fault, run, first alarm and wmax-sample z windows (alarm- and onset-anchored), all 20 faults."""
     det, cal = fitted(rieth_dir)
     out: dict = {"_fitted": (det, cal)}
-    for split, (name, onset) in SPLITS.items():
+    for split in splits:
+        name, onset = SPLITS[split]
         out[split] = concat([windows(det, cal, f, *split_runs(split, name, rieth_dir, f), onset, wmax)
                              for f in range(1, 21)])
     return out
@@ -121,7 +124,7 @@ def oracle(train: dict, w: int) -> dict[int, float]:
 
 
 def audit(built: dict, w: int, anchor: str = "alarm") -> dict:
-    sets = {s: cases(built, s, w, anchor) for s in SPLITS}
+    sets = {s: cases(built, s, w, anchor) for s in DEV}
     keys = {s: {(int(f), int(r)) for f, r in zip(c["y"], c["run"])} for s, c in sets.items()}
     assert not keys["tune"] & keys["confirm"], "tune and confirm share runs"
     tr, tu = sets["train"], sets["tune"]
@@ -138,7 +141,7 @@ def audit(built: dict, w: int, anchor: str = "alarm") -> dict:
         if orc.get(f, 0) < ORACLE_MIN:
             why.append(f"oracle {orc.get(f, 0):.2f}")
         verdict[f] = {"verdict": "reported-only" if why else "discriminating", "why": why}
-    apart = {s: cases(built, s, w, anchor, sorted(UNOBSERVABLE)) for s in SPLITS}
+    apart = {s: cases(built, s, w, anchor, sorted(UNOBSERVABLE)) for s in DEV}
     return {"split_id": split_id(), "visibility_sha256": TABLE_SHA256, "alarm_detector": ALARM, "anchor": anchor,
             "w": w, "sample_minutes": 3,
             "cases": {s: {f: {"runs": c["runs"][f], "cases": c["runs"][f] - c["misses"][f], "misses": c["misses"][f]}

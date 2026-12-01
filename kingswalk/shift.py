@@ -37,7 +37,9 @@ def generate(out: Path, workers: int) -> None:
             rows = np.vstack(list(pool.map(_run, js)))
             cols = {k: rows[:, i].astype(np.int16) for i, k in enumerate(KEYS)}
             cols |= {s: rows[:, 3 + i] for i, s in enumerate(SIGNALS)}
-            pq.write_table(pa.table(cols), out / f"{name}.parquet")
+            buf = pa.BufferOutputStream()
+            pq.write_table(pa.table(cols), buf)
+            write_once(out / f"{name}.parquet", buf.getvalue().to_pybytes())
             print(name, len(js), "runs", flush=True)
 
 
