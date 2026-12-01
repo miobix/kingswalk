@@ -212,3 +212,7 @@
   backoff fails the retry test (the backoff in the test is 1.5 s because fetch latency alone exceeds 200 ms per hop).
 - Tests use a consumer group per test topic, so they never join a running `ingest` service (found when the shared
   group name made a test wait out a rebalance).
+- **Ingest healthcheck is a heartbeat file** touched once per consume loop (unhealthy after 30 s without a turn),
+  so `compose up --wait` has something to wait for and a hung loop or a long database outage shows as unhealthy.
+- **`--idle` counts from partition assignment** (30 s cap if none comes): on a cold CI broker the group took longer
+  than the 3 s test idle to assign four just-created topics, and the first test read nothing.

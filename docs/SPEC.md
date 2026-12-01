@@ -195,7 +195,8 @@
   connect (`kingswalk/db.py`, under an advisory lock so replicas starting together do not race).
 - **Ingest consumer** (`python -m kingswalk.ingest run`, the `ingest` service in compose, group `ingest`): reads
   `sensor.samples` and its retry topics in batches of up to 500, writes a batch in one transaction, then commits the
-  offsets of exactly the messages handled (at-least-once). Stops cleanly on SIGTERM.
+  offsets of exactly the messages handled (at-least-once). Stops cleanly on SIGTERM. Healthy while the loop turns
+  (heartbeat file, 30 s).
 - **Failure routing:**
   - Permanent (undecodable bytes; empty plant or run id, sample < 1, not 41 + 11 signals): straight to
     `sensor.samples.dlq`.

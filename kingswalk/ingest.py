@@ -6,6 +6,7 @@ import logging
 import signal
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 import psycopg
 from confluent_kafka import Consumer, KafkaException, Message, TopicPartition
@@ -17,6 +18,7 @@ log = logging.getLogger("kingswalk.ingest")
 
 DELAYS_S = (5.0, 30.0, 120.0)
 DAY_MS = 24 * 3600 * 1000
+HEARTBEAT = Path("/tmp/ingest.alive")  # compose healthcheck: touched every loop, at most ~1 s apart while healthy
 INSERT = ("INSERT INTO event_log (plant_id, run_id, sample, time_ms, xmeas, xmv, active_faults) "
           "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING")
 DB_DOWN = (psycopg.OperationalError, psycopg.InterfaceError)
@@ -131,17 +133,21 @@ class Ingest:
             self.counts["stored"] += len(rows) - len(failed)
         self.producer.flush()  # routed copies are durable before the source offsets are committed
 
-    def run(self, idle_s: float = 0, stop: Callable[[], bool] = lambda: False) -> dict:
-        """Consumes until stop() or, if idle_s > 0, until nothing arrived for idle_s and no retry is pending."""
+    def run(self, idle_s: float = 0, stop: Callable[[], bool] = lambda: False, heartbeat: Path | None = None) -> dict:
+        """Consumes until stop() or, if idle_s > 0, until nothing arrived for idle_s after partitions were assigned
+        (30 s if none ever are) and no retry is pending. Touches heartbeat once per loop."""
         ensure_topics(self.bootstrap, self.base)
         c = Consumer({"bootstrap.servers": self.bootstrap, "group.id": self.group,
                       "auto.offset.reset": "earliest", "enable.auto.commit": False})
-        c.subscribe([self.base, *self.retry])
+        assigned_at: list[float] = []
+        c.subscribe([self.base, *self.retry], on_assign=lambda _c, parts: assigned_at.append(time.monotonic()))
         paused: dict[tuple[str, int], float] = {}
         last = report = time.monotonic()
         try:
             while not stop():
                 now = time.monotonic()
+                if heartbeat:
+                    heartbeat.touch()
                 for key in [k for k, t in paused.items() if t <= now]:
                     del paused[key]
                     try:
@@ -153,7 +159,8 @@ class Ingest:
                     report = now
                 msgs = c.consume(500, 1.0)
                 if not msgs:
-                    if idle_s and not paused and time.monotonic() - last > idle_s:
+                    since = max([last, *assigned_at[-1:]])
+                    if idle_s and not paused and time.monotonic() - since > (idle_s if assigned_at else 30):
                         break
                     continue
                 last = time.monotonic()
@@ -229,7 +236,7 @@ def main(argv: list[str] | None = None) -> None:
         return
     stopping = []
     signal.signal(signal.SIGTERM, lambda *_: stopping.append(1))
-    Ingest(a.bootstrap).run(a.idle, stop=lambda: bool(stopping))
+    Ingest(a.bootstrap).run(a.idle, stop=lambda: bool(stopping), heartbeat=HEARTBEAT)
 
 
 if __name__ == "__main__":

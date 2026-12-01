@@ -40,19 +40,23 @@ services:
     logging: *logging
 
   ingest:
+    build: .
     image: kingswalk
     command: ["python", "-m", "kingswalk.ingest", "run", "--bootstrap", "kafka:9092"]
     environment:
       DATABASE_URL: postgresql://kingswalk:${POSTGRES_PASSWORD:-kingswalk}@db:5432/kingswalk
     depends_on:
-      app:
-        condition: service_started  # builds the shared image
       db:
         condition: service_healthy
       kafka:
         condition: service_healthy
+    # Healthy while the consume loop turns; it stops turning while Postgres is down.
     healthcheck:
-      disable: true
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/ingest.alive') > 30)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     restart: unless-stopped
     logging: *logging
 
