@@ -63,7 +63,15 @@ jobs:
         with:
           version: 1.75.0
           format: false
+          breaking: false
+          pr_comment: false
           push: false
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          git fetch -q --depth=1 origin "$BASE:base"
+          if git cat-file -e base:proto 2>/dev/null; then buf breaking --against ".git#branch=base"; else echo "base has no schema yet"; fi
 
   # Builds the image and brings the whole stack up healthy.
   compose:
