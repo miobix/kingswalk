@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package kingswalk.v1;
+
+// One 180 s sample of one plant. Fields are only added, never renumbered or retyped.
+message SensorSample {
+  // Virtual plant id; also the Kafka key, so one plant stays ordered in one partition.
+  string plant_id = 1;
+  string run_id = 2;
+  // Index since run start, from 1.
+  uint32 sample = 3;
+  // Simulated time since run start.
+  int64 time_ms = 4;
+  // XMEAS(1-41).
+  repeated double xmeas = 5;
+  // XMV(1-11).
+  repeated double xmv = 6;
+  // Ground truth for scoring; the detector must not read it.
+  repeated uint32 active_faults = 7;
+}

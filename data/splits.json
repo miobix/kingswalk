@@ -58,11 +58,23 @@
   [
    "faultfree_testing",
    101,
-   400
+   300
   ],
   [
    "faulty_testing",
    101,
+   300
+  ]
+ ],
+ "sealed": [
+  [
+   "faultfree_testing",
+   301,
+   400
+  ],
+  [
+   "faulty_testing",
+   301,
    400
   ]
  ],

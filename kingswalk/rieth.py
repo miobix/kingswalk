@@ -1,9 +1,11 @@
 """Rieth et al. 2017 TEP runs: .RData (browser download) to Parquet, md5 and counts checked; fixed splits."""
 
 import argparse
+import functools
 import hashlib
 import json
 import os
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +14,7 @@ import pyarrow.parquet as pq
 import pyreadr
 
 SPLITS_FILE = Path(__file__).resolve().parent.parent / "data" / "splits.json"
-SPLITS_SHA256 = "6c95dcc846ea4de7f4969037287b6bb1eee1082b5865a6c89ce77a4673b771c9"
+SPLITS_SHA256 = "40da7813f96532940fbd9d6c00c516798f35b198fdcd63e622cc8f2010edc81d"
 
 # name: (file, faults, runs, samples per run), as described by the dataset.
 FILES = {
@@ -105,14 +107,30 @@ def load_runs(path: Path, filters=None) -> tuple[np.ndarray, np.ndarray]:
     return np.unique(keys[1]), x.reshape(-1, len(np.unique(keys[2])), len(SIGNALS))
 
 
+LOCKED = {"held_out": "at a cycle end", "sealed": "once, at the final evaluation"}
+
+
+@functools.cache
+def unlocked(split: str) -> None:
+    """Locked splits are read only from committed code, so each read names the exact commit it scored (EVAL-PLAN §7)."""
+    if split not in LOCKED:
+        return
+    dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True,
+                           check=True, cwd=SPLITS_FILE.parent).stdout
+    if dirty.strip():
+        raise SystemExit(f"{split} is read only from a committed tree, {LOCKED[split]}: commit first, log the read")
+
+
 def split_runs(split: str, name: str, out_dir: Path, fault: int | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Run ids and signals of one source's runs in a split, optionally one fault only."""
+    unlocked(split)
     ((first, last),) = [(a, b) for n, a, b in splits()[split] if n == name]
     filt = [("simulationRun", ">=", first), ("simulationRun", "<=", last)]
     return load_runs(out_dir / f"{name}.parquet", filt + ([("faultNumber", "=", fault)] if fault else []))
 
 
 def read_split(split: str, out_dir: Path, columns: list[str] | None = None) -> pa.Table:
+    unlocked(split)
     parts = []
     for name, first, last in splits()[split]:
         filt = [("simulationRun", ">=", first), ("simulationRun", "<=", last)]

@@ -62,8 +62,19 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--speed", type=float, default=0, help="times real time; 0 = unpaced")
     p.add_argument("--plant-id", default="p1")
     p.add_argument("--run-id")
+    p.add_argument("--kafka", metavar="BOOTSTRAP", help="publish to sensor.samples instead of printing JSON lines")
     a = p.parse_args(argv)
-    for r in records(a.seed, a.samples, a.fault, a.speed, a.plant_id, a.run_id):
+    rs = records(a.seed, a.samples, a.fault, a.speed, a.plant_id, a.run_id)
+    if a.kafka:
+        from kingswalk import stream
+
+        stream.ensure_topic(a.kafka)
+        producer = stream.Producer(a.kafka)
+        n = stream.publish(rs, producer.send)
+        producer.flush()
+        print(f"published {n} samples for {a.plant_id}", file=sys.stderr)
+        return
+    for r in rs:
         sys.stdout.write(json.dumps(r) + "\n")
         if a.speed:
             sys.stdout.flush()

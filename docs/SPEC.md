@@ -59,8 +59,12 @@
   | calibration | fault-free training 401-500 | thresholds (normal data only) |
   | tune / confirm | testing 1-20 / 21-40 | iteration / scored once per gate |
   | benchmark | testing 1-100 (contains tune and confirm) | published-comparison replication |
-  | free | testing 101-400 | replays, load tests, demos; never scored |
+  | free | testing 101-300 (101-400 until 2026-12-01) | replays, load tests, demos; never scored |
+  | sealed | testing 301-400 | read once, at the final evaluation |
   | held_out | testing 401-500 | cycle ends only |
+
+  `held_out` and `sealed` are locked (`rieth.LOCKED`): `split_runs` and `read_split` refuse them from a tree with
+  uncommitted changes, so every read names its commit.
 - **Verified on the full data:** counts as described; in all 20 faults x 500 runs of both files, the faulty run equals
   the fault-free run with the same `simulationRun` up to the onset, and sample 21 (training) or 161 (testing) is the
   first that can differ. False-alarm rates are measured on fault-free runs only.
@@ -158,4 +162,29 @@
   `python -m kingswalk.g1 --half held_out --prompt p1` -> `results/<name>-held_out[-p1].json`. Same code, fits and
   thresholds as the development reads; `evalset.build` loads only the splits a run asks for, so development runs
   never touch held-out data. Development results regenerate byte-identical.
+- **Lock:** no change may cite a held-out number. A problem it shows is fixed and measured on tune or confirm and
+  logged as seen on held-out; if held-out ever drives a change, it is declared burned in DECISIONS, and the sealed
+  split remains the one clean final test.
 - **Done when:** all three are scored once and logged, with no change to any decision.
+
+## 7. Unit 6: Kafka and the sensor schema
+- **Broker:** Apache Kafka 4.4.0 in KRaft mode (no ZooKeeper), one node in compose; containers use `kafka:9092`, the
+  host `127.0.0.1:19092`. Topics are never auto-created: code creates them with their partitions and retention.
+- **Topic `sensor.samples`:** 12 partitions, 7 days retention, key = plant id, so one plant's samples stay in order in
+  one partition.
+- **Schema** (`proto/kingswalk/v1/sensor.proto`): `SensorSample {plant_id, run_id, sample, time_ms, xmeas[41],
+  xmv[11], active_faults}`, the simulator's JSON record field for field. Python code is generated into
+  `kingswalk/v1/` with `grpcio-tools` and committed; a test regenerates it and fails on any difference. Versioning
+  rule: fields are only added, never renumbered or retyped (`buf lint` and `buf breaking` against the base branch in
+  CI); a new major version gets a new package (`kingswalk.v2`) and a new topic.
+- **Producer:** `python -m kingswalk.sim ... --kafka BOOTSTRAP` publishes instead of printing; one process per plant
+  (replicas = virtual plants), paced by `--speed`. Idempotent producer (`enable.idempotence`): a broker restart is
+  retried without duplicates or reordering; the run fails if any message is undelivered.
+- **Consumer:** `python -m kingswalk.stream --group G` reads the topic as a consumer group and prints JSON lines with
+  the partition. Offsets are stored only after a message is handed on (at-least-once); a group resumes where it
+  stopped, another group reads everything independently.
+- **Tests:** exact round trip, keys per plant, schema evolution both ways (a consumer on the current schema reads a
+  message with an added field and passes it on; a newer consumer reads an old message with the default), generated
+  code fresh; against a real broker (required in CI, skipped locally without one): 3 plants x 30 samples arrive in
+  order, each plant in one partition, a second group reads all, a finished group reads nothing.
+- **Done when:** the 52 signals stream at 1x and 100x through the broker from the image, and the evolution test passes.

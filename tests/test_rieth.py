@@ -58,11 +58,13 @@ def test_convert_rejects_wrong_counts(small, monkeypatch):
 def test_splits_fixed_and_run_disjoint():
     sp = rieth.splits()
     runs = {s: {(n, r) for n, a, b in parts for r in range(a, b + 1)} for s, parts in sp.items()}
-    disjoint = ["train", "calibration", "tune", "confirm", "free", "held_out"]
+    disjoint = ["train", "calibration", "tune", "confirm", "free", "sealed", "held_out"]
     for a, b in itertools.combinations(disjoint, 2):
         assert not runs[a] & runs[b], (a, b)
     assert runs["tune"] | runs["confirm"] <= runs["benchmark"]
-    assert not runs["benchmark"] & (runs["free"] | runs["held_out"])
+    assert not runs["benchmark"] & (runs["free"] | runs["sealed"] | runs["held_out"])
+    assert {r for n, r in runs["sealed"]} == set(range(301, 401))
+    assert set(rieth.LOCKED) == {"held_out", "sealed"}
     assert len(rieth.split_id()) == 12
 
 
@@ -91,3 +93,12 @@ def test_read_split_filters_runs(small, monkeypatch, tmp_path):
     monkeypatch.setattr(rieth, "SPLITS_SHA256", rieth.hashlib.sha256(p.read_bytes()).hexdigest())
     t = rieth.read_split("x", out)
     assert sorted(set(t.column("simulationRun").to_pylist())) == [2, 3] and t.num_rows == 12
+
+
+@pytest.mark.parametrize("split", ["held_out", "sealed"])
+def test_locked_splits_refuse_uncommitted_code(monkeypatch, tmp_path, split):
+    rieth.unlocked.cache_clear()
+    monkeypatch.setattr(rieth.subprocess, "run", lambda *a, **k: rieth.subprocess.CompletedProcess(a, 0, " M x.py\n"))
+    with pytest.raises(SystemExit, match="committed tree"):
+        rieth.split_runs(split, "faulty_testing", tmp_path)
+    rieth.unlocked.cache_clear()
