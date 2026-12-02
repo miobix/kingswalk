@@ -55,7 +55,8 @@ The `detector` service watches every plant's samples and raises two kinds of ala
   samples in a row.
 
 An alarm that keeps coming back is raised once, until 20 samples (1 hour) pass without it, even if the detector
-restarts in between. The detector settings are in `data/detector.npz` (rebuild with
+restarts in between. Samples already seen (same plant, run and sample number) are skipped, so sending the same
+run again raises nothing; to replay a run, give it a new `--plant-id` or `--run-id`. The detector settings are in `data/detector.npz` (rebuild with
 `python -m kingswalk.detect --export data/detector.npz` from the benchmark data). A plant can be shelved for a
 while; its alarms are still stored, marked as shelved:
 ```
