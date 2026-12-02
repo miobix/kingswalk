@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package kingswalk.v1;
+
+// One raised alarm. Fields are only added, never renumbered or retyped.
+message Alarm {
+  enum Priority {
+    PRIORITY_UNSPECIFIED = 0;
+    PRIORITY_LOW = 1;
+    PRIORITY_MEDIUM = 2;
+    PRIORITY_HIGH = 3;
+  }
+  // plant_id/run_id/onset_sample/source: the idempotency key.
+  string alarm_id = 1;
+  // Also the Kafka key.
+  string plant_id = 2;
+  string run_id = 3;
+  // First of the consecutive samples over threshold.
+  uint32 onset_sample = 4;
+  // The sample that completed the run and raised the alarm.
+  uint32 raised_sample = 5;
+  Priority priority = 6;
+  // Top contributing signals at the raising sample, as XMEAS(n) / XMV(n).
+  repeated string signals = 7;
+  // Fused statistic at the raising sample and the threshold it crossed.
+  double statistic = 8;
+  double threshold = 9;
+  // Raised while the plant was shelved: recorded, not annunciated.
+  bool shelved = 10;
+  // What raised it: "detector" (multivariate, MEDIUM) or "pretrip" (a shutdown variable near its limit, HIGH).
+  string source = 11;
+}

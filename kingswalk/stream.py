@@ -15,6 +15,7 @@ from kingswalk.v1.sensor_pb2 import SensorSample
 TOPIC = "sensor.samples"
 PARTITIONS = 12
 RETENTION_MS = 7 * 24 * 3600 * 1000
+TOPICS = {TOPIC: (PARTITIONS, RETENTION_MS), "alarms": (6, 30 * 24 * 3600 * 1000)}
 
 Send = Callable[[bytes, bytes], None]
 
@@ -35,7 +36,11 @@ def publish(records: Iterable[dict], send: Send) -> int:
     return n
 
 
-def ensure_topic(bootstrap: str, topic: str = TOPIC, partitions: int = PARTITIONS, retention_ms: int = RETENTION_MS) -> None:
+def ensure_topic(bootstrap: str, topic: str = TOPIC, partitions: int | None = None,
+                 retention_ms: int | None = None) -> None:
+    """Creates the topic if absent; partitions and retention default to TOPICS, else those of sensor.samples."""
+    default = TOPICS.get(topic, TOPICS[TOPIC])
+    partitions, retention_ms = partitions or default[0], retention_ms or default[1]
     admin = AdminClient({"bootstrap.servers": bootstrap})
     new = NewTopic(topic, partitions, 1, config={"retention.ms": str(retention_ms)})
     try:

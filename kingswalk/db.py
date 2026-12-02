@@ -16,6 +16,20 @@ CREATE TABLE IF NOT EXISTS event_log (
     ingested_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (plant_id, run_id, sample)
 );
+CREATE TABLE IF NOT EXISTS alarm (
+    alarm_id text PRIMARY KEY,
+    plant_id text NOT NULL,
+    run_id text NOT NULL,
+    source text NOT NULL,
+    onset_sample bigint NOT NULL,
+    raised_sample bigint NOT NULL,
+    priority text NOT NULL,
+    signals text[] NOT NULL,
+    statistic double precision NOT NULL,
+    threshold double precision NOT NULL,
+    shelved boolean NOT NULL,
+    stored_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS dlq_replay (
     id bigserial PRIMARY KEY,
     source_partition integer NOT NULL,

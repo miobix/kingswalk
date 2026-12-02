@@ -1,0 +1,204 @@
+{
+ "seeds": [
+  1,
+  20
+ ],
+ "samples": 960,
+ "onset": 160,
+ "warning_samples": 10,
+ "consecutive": 3,
+ "burn_in": 50,
+ "detector_sha256": "98a435db4c9f2823a574d67fc89f582f3d0381b7a016297ecdd6035d8f2f952a",
+ "trips_per_fault": {
+  "6": 20,
+  "12": 3,
+  "13": 1,
+  "18": 20
+ },
+ "by_t": {
+  "0.3": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 44,
+   "warned_fraction": 1.0,
+   "min_warning_h": 3.7,
+   "median_warning_h": 4.275,
+   "alarmed_without_trip": {
+    "1": 20,
+    "7": 20,
+    "8": 18,
+    "12": 17,
+    "13": 19
+   }
+  },
+  "0.35": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 44,
+   "warned_fraction": 1.0,
+   "min_warning_h": 3.4,
+   "median_warning_h": 4.225,
+   "alarmed_without_trip": {
+    "1": 18,
+    "7": 20,
+    "8": 18,
+    "12": 17,
+    "13": 19
+   }
+  },
+  "0.4": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 44,
+   "warned_fraction": 1.0,
+   "min_warning_h": 3.0,
+   "median_warning_h": 4.175000000000001,
+   "alarmed_without_trip": {
+    "1": 5,
+    "7": 20,
+    "8": 14,
+    "12": 16,
+    "13": 19
+   }
+  },
+  "0.45": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 42,
+   "warned_fraction": 0.9545454545454546,
+   "min_warning_h": 0.3,
+   "median_warning_h": 3.75,
+   "alarmed_without_trip": {
+    "7": 14,
+    "8": 10,
+    "12": 16,
+    "13": 19
+   }
+  },
+  "0.5": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 41,
+   "warned_fraction": 0.9318181818181818,
+   "min_warning_h": 0.3,
+   "median_warning_h": 3.125,
+   "alarmed_without_trip": {
+    "7": 4,
+    "8": 7,
+    "12": 16,
+    "13": 18
+   }
+  },
+  "0.55": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 40,
+   "warned_fraction": 0.9090909090909091,
+   "min_warning_h": 0.25,
+   "median_warning_h": 2.825,
+   "alarmed_without_trip": {
+    "8": 1,
+    "12": 15,
+    "13": 16
+   }
+  },
+  "0.6": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 38,
+   "warned_fraction": 0.8636363636363636,
+   "min_warning_h": 0.2,
+   "median_warning_h": 1.725,
+   "alarmed_without_trip": {
+    "8": 1,
+    "12": 14,
+    "13": 14
+   }
+  },
+  "0.65": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 38,
+   "warned_fraction": 0.8636363636363636,
+   "min_warning_h": 0.2,
+   "median_warning_h": 1.2,
+   "alarmed_without_trip": {
+    "8": 1,
+    "12": 11,
+    "13": 12
+   }
+  },
+  "0.7": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 37,
+   "warned_fraction": 0.8409090909090909,
+   "min_warning_h": 0.1,
+   "median_warning_h": 0.85,
+   "alarmed_without_trip": {
+    "12": 10,
+    "13": 9
+   }
+  },
+  "0.75": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 30,
+   "warned_fraction": 0.6818181818181818,
+   "min_warning_h": 0.05,
+   "median_warning_h": 0.6,
+   "alarmed_without_trip": {
+    "12": 9,
+    "13": 6
+   }
+  },
+  "0.8": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 16,
+   "warned_fraction": 0.36363636363636365,
+   "min_warning_h": 0.0,
+   "median_warning_h": 0.42500000000000004,
+   "alarmed_without_trip": {
+    "12": 7,
+    "13": 4
+   }
+  },
+  "0.85": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 6,
+   "warned_fraction": 0.13636363636363635,
+   "min_warning_h": -0.05,
+   "median_warning_h": 0.25,
+   "alarmed_without_trip": {
+    "12": 6,
+    "13": 2
+   }
+  },
+  "0.9": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 3,
+   "warned_fraction": 0.06818181818181818,
+   "min_warning_h": -0.05,
+   "median_warning_h": 0.1,
+   "alarmed_without_trip": {
+    "12": 2,
+    "13": 1
+   }
+  },
+  "0.95": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 44,
+   "warned_in_time": 0,
+   "warned_fraction": 0.0,
+   "min_warning_h": -0.1,
+   "median_warning_h": 0.0,
+   "alarmed_without_trip": {
+    "12": 2
+   }
+  }
+ },
+ "chosen_t": 0.45
+}

@@ -13,6 +13,8 @@ from confluent_kafka import Consumer, KafkaException, Message, TopicPartition
 from google.protobuf.message import DecodeError
 
 from kingswalk import db, stream
+from kingswalk.v1.alarm_pb2 import Alarm
+from kingswalk.v1.sensor_pb2 import SensorSample
 
 log = logging.getLogger("kingswalk.ingest")
 
@@ -28,7 +30,7 @@ class Poison(ValueError):
     """A message no retry can fix: it goes straight to the dead-letter topic."""
 
 
-def to_row(value: bytes) -> tuple:
+def sample(value: bytes) -> SensorSample:
     try:
         s = stream.decode(value)
     except DecodeError as e:
@@ -36,7 +38,31 @@ def to_row(value: bytes) -> tuple:
     if not s.plant_id or not s.run_id or s.sample < 1 or len(s.xmeas) != 41 or len(s.xmv) != 11:
         raise Poison(f"invalid sample: plant={s.plant_id!r} run={s.run_id!r} sample={s.sample} "
                      f"xmeas={len(s.xmeas)} xmv={len(s.xmv)}")
+    return s
+
+
+def to_row(value: bytes) -> tuple:
+    s = sample(value)
     return s.plant_id, s.run_id, s.sample, s.time_ms, list(s.xmeas), list(s.xmv), list(s.active_faults)
+
+
+def alarm_row(value: bytes) -> tuple:
+    try:
+        a = Alarm.FromString(value)
+    except DecodeError as e:
+        raise Poison(f"undecodable: {e}") from None
+    if not a.alarm_id or not a.plant_id or not a.run_id or not a.source or a.onset_sample < 1 or not a.priority:
+        raise Poison(f"invalid alarm: id={a.alarm_id!r} source={a.source!r} priority={a.priority}")
+    return (a.alarm_id, a.plant_id, a.run_id, a.source, a.onset_sample, a.raised_sample,
+            Alarm.Priority.Name(a.priority).removeprefix("PRIORITY_").lower(), list(a.signals), a.statistic,
+            a.threshold, a.shelved)
+
+
+ALARM_INSERT = ("INSERT INTO alarm (alarm_id, plant_id, run_id, source, onset_sample, raised_sample, priority, "
+                "signals, statistic, threshold, shelved) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT DO NOTHING")
+SINKS = {stream.TOPIC: (to_row, INSERT), "alarms": (alarm_row, ALARM_INSERT)}
+GROUPS = {stream.TOPIC: "ingest", "alarms": "alarm-projection"}
 
 
 def topics(base: str = stream.TOPIC) -> tuple[list[str], str]:
@@ -57,8 +83,9 @@ def headers(msg: Message) -> dict[str, str]:
 
 class Ingest:
     def __init__(self, bootstrap: str, url: str | None = None, base: str = stream.TOPIC, group: str = "ingest",
-                 delays: tuple[float, ...] = DELAYS_S):
+                 delays: tuple[float, ...] = DELAYS_S, sink: str = stream.TOPIC):
         self.bootstrap, self.url, self.base, self.group, self.delays = bootstrap, url, base, group, delays
+        self.to_row, self.insert = SINKS[sink]
         self.retry, self.dlq = topics(base)
         self.producer = stream.Producer(bootstrap)
         self.conn: psycopg.Connection | None = None
@@ -92,7 +119,7 @@ class Ingest:
                 conn = self.db()
                 try:
                     with conn.transaction():
-                        conn.cursor().executemany(INSERT, [r for _, r in rows])
+                        conn.cursor().executemany(self.insert, [r for _, r in rows])
                     return []
                 except DB_DOWN:
                     raise
@@ -112,7 +139,7 @@ class Ingest:
             for msg, r in rows:
                 try:
                     with conn.transaction():
-                        conn.execute(INSERT, r)
+                        conn.execute(self.insert, r)
                 except DB_DOWN:
                     raise
                 except psycopg.Error as e:
@@ -123,7 +150,7 @@ class Ingest:
         rows = []
         for m in msgs:
             try:
-                rows.append((m, to_row(m.value())))
+                rows.append((m, self.to_row(m.value())))
             except Poison as e:
                 self.route(m, str(e), permanent=True)
         if rows:
@@ -229,14 +256,15 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--bootstrap", default="127.0.0.1:19092")
     p.add_argument("--idle", type=float, default=0, help="run: stop after this many idle seconds (0 = never)")
     p.add_argument("--by", help="replay: who replays (recorded); default the OS user")
+    p.add_argument("--source", choices=sorted(SINKS), default=stream.TOPIC, help="topic to store (and replay)")
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     if a.command == "replay":
-        replay_dlq(a.bootstrap, by=a.by)
+        replay_dlq(a.bootstrap, base=a.source, by=a.by)
         return
     stopping = []
     signal.signal(signal.SIGTERM, lambda *_: stopping.append(1))
-    Ingest(a.bootstrap).run(a.idle, stop=lambda: bool(stopping), heartbeat=HEARTBEAT)
+    Ingest(a.bootstrap, base=a.source, group=GROUPS[a.source], sink=a.source).run(a.idle, stop=lambda: bool(stopping), heartbeat=HEARTBEAT)
 
 
 if __name__ == "__main__":

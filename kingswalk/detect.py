@@ -2,6 +2,7 @@
 and their fusion, conformal thresholds on the calibration split, scored from onset, first visible and past-noise."""
 
 import argparse
+import io
 import json
 from pathlib import Path
 
@@ -188,14 +189,29 @@ def evaluate(rieth_dir: Path, split: str = "benchmark") -> dict:
             "consecutive": CONSECUTIVE, "sample_minutes": 3, "methods": methods}
 
 
+def export(rieth_dir: Path) -> bytes:
+    """The fused detector the streaming service runs: MD and Naive-D30 fits plus the calibration scores it needs."""
+    det = Detectors().fit(split_runs("train", "faultfree_training", rieth_dir)[1])
+    cal = Calibrated(det.scores(split_runs("calibration", "faultfree_training", rieth_dir)[1]))
+    buf = io.BytesIO()
+    np.savez(buf, split_id=np.array(split_id()), mu=det.mu, sd=det.sd, inv=det.inv, mean_r=det.mean_r,
+             inv_r=det.inv_r, first_md=np.sort(cal.first["MD"]), first_naive=np.sort(cal.first["Naive-D30"]),
+             fused=np.sort(cal.fused["MD+Naive-D30"]))
+    return buf.getvalue()
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="python -m kingswalk.detect", description=__doc__)
     p.add_argument("--rieth", type=Path, default=Path("data/local/rieth"))
+    p.add_argument("--export", type=Path, help="write the streaming detector file here instead of scoring")
     p.add_argument("--split", choices=["benchmark", "held_out"], default="benchmark",
                    help="held_out is read at cycle ends only; log the read in DECISIONS")
     p.add_argument("--out", type=Path)
     a = p.parse_args(argv)
-    a.out = a.out or Path("results/detection.json" if a.split == "benchmark" else f"results/detection-{a.split}.json")
+    if a.export:
+        print(f"{a.export} sha256 {write_once(a.export, export(a.rieth))}")
+        return
+    a.out =a.out or Path("results/detection.json" if a.split == "benchmark" else f"results/detection-{a.split}.json")
     res = evaluate(a.rieth, a.split)
     data = (json.dumps(res, indent=1) + "\n").encode()
     digest = write_once(a.out, data)
