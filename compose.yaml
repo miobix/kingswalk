@@ -60,6 +60,59 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  detector:
+    build: .
+    image: kingswalk
+    command: ["python", "-m", "kingswalk.alarms", "run", "--bootstrap", "kafka:9092"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/detector.alive') > 30)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+    logging: *logging
+
+  alarm-projection:
+    build: .
+    image: kingswalk
+    command: ["python", "-m", "kingswalk.ingest", "run", "--bootstrap", "kafka:9092", "--source", "alarms"]
+    environment:
+      DATABASE_URL: postgresql://kingswalk:${POSTGRES_PASSWORD:-kingswalk}@db:5432/kingswalk
+    depends_on:
+      db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/ingest.alive') > 30)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+    logging: *logging
+
+  # Short-lived state only (active alarms, shelving): losing it can repeat an alarm, never lose one.
+  redis:
+    image: redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+
   kafka:
     image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
     environment:

@@ -44,6 +44,13 @@ jobs:
         options: >-
           --health-cmd "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server 127.0.0.1:19092"
           --health-interval 10s --health-timeout 10s --health-start-period 30s --health-retries 10
+      redis:
+        image: redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -94,3 +101,12 @@ jobs:
             [ "$n" = 50 ] && exit 0; sleep 2
           done
           echo "event_log has '$n' rows for plant ci, expected 50"; docker compose logs ingest; exit 1
+      # A fault-6 run raises one detector alarm and, before the trip, one pre-trip alarm, projected into Postgres.
+      - run: docker compose run --rm -T app python -m kingswalk.sim --seed 3 --samples 200 --fault 6:100 --plant-id ci-alarm --kafka kafka:9092
+      - run: |
+          want="101|detector|medium"$'\n'"159|pretrip|high"
+          for i in $(seq 30); do
+            got=$(docker compose exec -T db psql -U kingswalk -tAc "SELECT onset_sample, source, priority FROM alarm WHERE plant_id = 'ci-alarm' ORDER BY onset_sample" || true)
+            [ "$got" = "$want" ] && exit 0; sleep 2
+          done
+          echo "alarms for ci-alarm: '$got'"; docker compose logs detector alarm-projection; exit 1

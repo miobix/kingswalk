@@ -37,7 +37,7 @@ docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --
 ```
 `--speed 100` sends a 3-minute sample every 1.8 s. Messages are protobuf (`proto/kingswalk/v1/sensor.proto`); after
 editing the schema, regenerate the Python code with
-`.venv\Scripts\python -m grpc_tools.protoc -I proto --python_out=. --pyi_out=. kingswalk/v1/sensor.proto`.
+`.venv\Scripts\python -m grpc_tools.protoc -I proto --python_out=. --pyi_out=. kingswalk/v1/sensor.proto kingswalk/v1/alarm.proto`.
 
 The `ingest` service stores every sample in Postgres (table `event_log`). A sample sent twice is stored once.
 Messages it cannot store are set aside with the reason; after fixing the cause, send
@@ -45,6 +45,27 @@ them back with:
 ```
 docker compose run --rm -T app python -m kingswalk.ingest replay --bootstrap kafka:9092
 ```
+
+## Alarms
+The `detector` service watches every plant's samples and raises two kinds of alarm to the `alarms` topic; the
+`alarm-projection` service stores them in Postgres (table `alarm`):
+- **MEDIUM:** the fused detector above (Mahalanobis + naive difference) is over its threshold for 3 samples in a row.
+- **HIGH:** a variable that can shut the plant down (reactor pressure, level or temperature, separator or stripper
+  level, limits from the simulator's own shutdown checks) has covered 45% of the way from normal to its limit for 3
+  samples in a row.
+
+An alarm that keeps coming back is raised once, until 20 samples (1 hour) pass without it, even if the detector
+restarts in between. The detector settings are in `data/detector.npz` (rebuild with
+`python -m kingswalk.detect --export data/detector.npz` from the benchmark data). A plant can be shelved for a
+while; its alarms are still stored, marked as shelved:
+```
+docker compose exec detector python -m kingswalk.alarms shelve p1 --minutes 60
+```
+The 45% was tuned on simulator seeds 1-20 so that no fault-free run alarms and at least 95% of runs that reach a
+shutdown limit get 30 minutes of warning, then checked once on seeds 21-40 (`results/pretrip-*.json`, rerun with
+`docker compose run --rm -T -v ./results:/app/results app python -m kingswalk.alarms pretrip --half tune`). Only
+faults 6 and 18 (and a few runs of 12 and 13) reach a limit, so that is what the number is tested on: single faults,
+not several at once.
 
 ## Detection so far
 Fault detection on 100 benchmark runs per fault at a 1% false-alarm rate, against the published numbers of Raszka et

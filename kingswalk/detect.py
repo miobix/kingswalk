@@ -192,7 +192,10 @@ def evaluate(rieth_dir: Path, split: str = "benchmark") -> dict:
 def export(rieth_dir: Path) -> bytes:
     """The fused detector the streaming service runs: MD and Naive-D30 fits plus the calibration scores it needs."""
     det = Detectors().fit(split_runs("train", "faultfree_training", rieth_dir)[1])
-    cal = Calibrated(det.scores(split_runs("calibration", "faultfree_training", rieth_dir)[1]))
+    return pack(det, Calibrated(det.scores(split_runs("calibration", "faultfree_training", rieth_dir)[1])))
+
+
+def pack(det: Detectors, cal: Calibrated) -> bytes:
     buf = io.BytesIO()
     np.savez(buf, split_id=np.array(split_id()), mu=det.mu, sd=det.sd, inv=det.inv, mean_r=det.mean_r,
              inv_r=det.inv_r, first_md=np.sort(cal.first["MD"]), first_naive=np.sort(cal.first["Naive-D30"]),
