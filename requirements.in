@@ -7,3 +7,4 @@ pyarrow==26.0.1
 numpy==2.5.5
 confluent-kafka==2.16.2
 protobuf==7.36.2
+redis==8.2.0

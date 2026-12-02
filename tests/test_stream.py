@@ -53,8 +53,8 @@ def test_new_consumer_reads_old_producer():
 
 def test_generated_code_matches_proto(tmp_path):
     subprocess.run([sys.executable, "-m", "grpc_tools.protoc", "-I", str(ROOT / "proto"), f"--python_out={tmp_path}",
-                    f"--pyi_out={tmp_path}", "kingswalk/v1/sensor.proto"], check=True, cwd=ROOT)
-    for name in ("sensor_pb2.py", "sensor_pb2.pyi"):
+                    f"--pyi_out={tmp_path}", "kingswalk/v1/sensor.proto", "kingswalk/v1/alarm.proto"], check=True, cwd=ROOT)
+    for name in ("sensor_pb2.py", "sensor_pb2.pyi", "alarm_pb2.py", "alarm_pb2.pyi"):
         fresh = (tmp_path / "kingswalk/v1" / name).read_text()
         assert fresh == (ROOT / "kingswalk/v1" / name).read_text(), f"regenerate {name} (see README)"
 

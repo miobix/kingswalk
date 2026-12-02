@@ -4,6 +4,7 @@ from confluent_kafka import Consumer
 
 from conftest import BOOTSTRAP, record
 from kingswalk import db, ingest, stream
+from kingswalk.v1.alarm_pb2 import Alarm
 
 BACKOFF_S = 1.5
 FAST = (BACKOFF_S,) * 3
@@ -105,3 +106,25 @@ def test_refused_rows_retry_then_dead_letter_then_replay_after_the_fix(topic, db
     assert ingest.replay_dlq(BOOTSTRAP, db_url, topic, by="test", idle_s=3) == 0
     run(topic, db_url)
     assert rows(db_url) == 6 and rows(db_url, "dlq_replay") == 3
+
+
+def alarm(onset=61, source="detector"):
+    return Alarm(alarm_id=f"p1/r1/{onset}/{source}", plant_id="p1", run_id="r1", onset_sample=onset,
+                 raised_sample=onset + 2, priority=Alarm.PRIORITY_MEDIUM, signals=["XMEAS(7)"], statistic=9.5,
+                 threshold=4.6, source=source).SerializeToString()
+
+
+@pytest.mark.parametrize("value", [b"\xff\xff\xff", Alarm(alarm_id="x", plant_id="p1", run_id="r1", onset_sample=3,
+                                                          source="detector").SerializeToString()])
+def test_invalid_alarm_is_refused(value):
+    with pytest.raises(ingest.Poison):
+        ingest.alarm_row(value)
+
+
+def test_alarm_projection_keeps_one_row_per_alarm(topic, db_url):
+    publish(topic, [(b"p1", v) for v in [alarm(), alarm(), alarm(source="pretrip"), b"\xff"]])
+    counts = ingest.Ingest(BOOTSTRAP, db_url, topic, f"{topic}.proj", FAST, sink="alarms").run(idle_s=3)
+    assert counts["dead"] == 1 and rows(db_url, "alarm") == 2
+    with psycopg.connect(db_url) as c:
+        assert c.execute("SELECT priority, signals FROM alarm WHERE source = 'detector'").fetchone() == (
+            "medium", ["XMEAS(7)"])

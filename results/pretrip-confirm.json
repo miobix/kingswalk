@@ -1,0 +1,37 @@
+{
+ "seeds": [
+  21,
+  40
+ ],
+ "samples": 960,
+ "onset": 160,
+ "warning_samples": 10,
+ "consecutive": 3,
+ "burn_in": 50,
+ "detector_sha256": "98a435db4c9f2823a574d67fc89f582f3d0381b7a016297ecdd6035d8f2f952a",
+ "trips_per_fault": {
+  "6": 20,
+  "12": 3,
+  "13": 1,
+  "18": 19
+ },
+ "by_t": {
+  "0.45": {
+   "fault_free_alarms": 0,
+   "tripping_runs": 43,
+   "warned_in_time": 42,
+   "warned_fraction": 0.9767441860465116,
+   "min_warning_h": 0.25,
+   "median_warning_h": 3.55,
+   "alarmed_without_trip": {
+    "7": 15,
+    "8": 7,
+    "12": 17,
+    "13": 17,
+    "18": 1
+   }
+  }
+ },
+ "t": 0.45,
+ "passed": true
+}

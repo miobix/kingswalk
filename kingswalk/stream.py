@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+import time
 from collections.abc import Callable, Iterable, Iterator
 
 from confluent_kafka import Consumer, KafkaError
@@ -15,6 +16,7 @@ from kingswalk.v1.sensor_pb2 import SensorSample
 TOPIC = "sensor.samples"
 PARTITIONS = 12
 RETENTION_MS = 7 * 24 * 3600 * 1000
+TOPICS = {TOPIC: (PARTITIONS, RETENTION_MS), "alarms": (6, 30 * 24 * 3600 * 1000)}
 
 Send = Callable[[bytes, bytes], None]
 
@@ -35,7 +37,12 @@ def publish(records: Iterable[dict], send: Send) -> int:
     return n
 
 
-def ensure_topic(bootstrap: str, topic: str = TOPIC, partitions: int = PARTITIONS, retention_ms: int = RETENTION_MS) -> None:
+def ensure_topic(bootstrap: str, topic: str = TOPIC, partitions: int | None = None,
+                 retention_ms: int | None = None) -> None:
+    """Creates the topic if absent and returns once the broker serves its metadata (a consumer subscribing earlier
+    gets 'unknown topic'). Partitions and retention default to TOPICS, else those of sensor.samples."""
+    default = TOPICS.get(topic, TOPICS[TOPIC])
+    partitions, retention_ms = partitions or default[0], retention_ms or default[1]
     admin = AdminClient({"bootstrap.servers": bootstrap})
     new = NewTopic(topic, partitions, 1, config={"retention.ms": str(retention_ms)})
     try:
@@ -43,6 +50,12 @@ def ensure_topic(bootstrap: str, topic: str = TOPIC, partitions: int = PARTITION
     except Exception as e:
         if e.args[0].code() != KafkaError.TOPIC_ALREADY_EXISTS:
             raise
+    deadline = time.monotonic() + 30
+    while True:
+        t = admin.list_topics(topic, timeout=10).topics.get(topic)
+        if t is not None and t.error is None and t.partitions or time.monotonic() > deadline:
+            return
+        time.sleep(0.2)
 
 
 class Producer:

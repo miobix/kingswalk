@@ -3,5 +3,6 @@
 !requirements.txt
 !kingswalk/
 !sim/
+!data/detector.npz
 **/__pycache__/
 **/*.pyc

@@ -217,3 +217,46 @@
   backoff respected, reach the dead-letter topic, and after the constraint is dropped a replay restores all of them.
 - **Done when:** poison messages reach the dead-letter topic, replay restores them, duplicates are harmless; the CI
   compose job checks that 50 streamed samples land in the event log exactly once.
+
+## 9. Unit 8: streaming detection and alarms
+- **Detector file** (`data/detector.npz`, sha256 pinned in `kingswalk/alarms.py`): the unit 3 fusion (Mahalanobis +
+  naive 30-sample difference) fitted on the train split and calibrated on the calibration split; means, inverse
+  covariances and the sorted calibration scores the conformal p-values need (587 KB, derived from public-domain
+  Rieth runs). Rebuilt byte-identical by `python -m kingswalk.detect --export data/detector.npz`.
+- **Detector service** (`python -m kingswalk.alarms run`, the `detector` service, group `detector`): reads
+  `sensor.samples`, keeps per plant only the last 31 standardized samples, and raises to the `alarms` topic
+  (6 partitions, 30 days, key = plant id). Alarms are flushed before the offsets that raised them are committed.
+  Duplicate or older samples of a plant are skipped; a gap restarts its window. Invalid samples are skipped (ingest
+  dead-letters the same message). Healthy while the loop turns (heartbeat file, 30 s).
+- **Two alarm sources**, each raised after 3 consecutive samples over its threshold, never before sample 51:
+  - `detector`, **MEDIUM**: fused p-value at most 1%. Signals: top 3 contributors of the louder detector.
+  - `pretrip`, **HIGH**: a shutdown variable (XMEAS 7, 8, 9, 12, 15) has used at least **T = 0.45** of its margin
+    from normal (training mean) to its shutdown limit (`sim/teprob.f:702-710`, levels converted with lines 686-693).
+    Signals: the variables over T. LOW is defined but unused.
+- **Repeats:** after a raise, the same plant, run and source raise nothing new until 20 samples pass without a
+  qualifying run. The last sample of each qualifying run is kept in Redis (`kingswalk:active:<plant>:<run>:<source>`,
+  1-day expiry), so a detector that restarts or takes over a plant mid-fault does not raise it again. Counted in
+  samples, so it holds at any replay speed. Without Redis alarms are still raised (repeats possible), with one log
+  line per outage and a 5 s back-off between attempts.
+- **Shelving:** `python -m kingswalk.alarms shelve <plant> --minutes M` (`unshelve` to end it) sets a Redis key
+  with that expiry; alarms raised meanwhile are still emitted and stored, with `shelved = true`.
+- **Contract** (`proto/kingswalk/v1/alarm.proto`): `Alarm` with `alarm_id` = `plant/run/onset/source` (the
+  idempotency key), plant, run, onset and raising sample, priority, signals, statistic and threshold, shelved,
+  source. Fields are only added.
+- **Projection** (`python -m kingswalk.ingest run --source alarms`, the `alarm-projection` service, group
+  `alarm-projection`): the ingest consumer with an alarm sink writes the Postgres `alarm` table keyed on `alarm_id`
+  (`ON CONFLICT DO NOTHING`), with the same retry and dead-letter topics (`alarms.retry.N`, `alarms.dlq`) and replay
+  (`ingest replay --source alarms`).
+- **T, tuned and confirmed** (`python -m kingswalk.alarms pretrip --half tune|confirm`, in the image): our simulator,
+  faults 0-20, 48 h, onset 160. Criterion fixed before computing: the largest T on 0.30-0.95 (step 0.05) with no
+  fault-free alarm and at least 95% of runs that reach a shutdown limit warned at least 30 min ahead. Tune (seeds
+  1-20): T 0.45, 42/44. Confirm (seeds 21-40, once): passed, 0 fault-free alarms, 42/43, median warning 3.6 h,
+  minimum 0.25 h. Faults 6 and 18 give 40 of the 44 tune trips; the claim covers single faults that trip in our
+  simulator, nothing else.
+- **Tests:** the streaming detector gives the batch detector's p-value on every sample and its first alarm on each
+  run (synthetic fit); chatter within 20 samples is one alarm; nothing during burn-in; a restart mid-fault raises
+  nothing new; alarms without Redis; shelved alarms flagged; limits follow teprob; a pressure excursion raises a HIGH
+  pre-trip alarm; against Kafka and Redis, two detector groups reading the same samples raise one alarm per source;
+  the projection keeps one row per alarm and dead-letters an undecodable one.
+- **Done when:** replayed runs raise the expected alarms and repeats are suppressed; the CI compose job checks that a
+  fault-6 run (seed 3, onset 100) projects exactly a detector alarm at onset 101 and a pre-trip alarm at onset 159.
