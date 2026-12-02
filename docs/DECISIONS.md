@@ -216,3 +216,51 @@
   so `compose up --wait` has something to wait for and a hung loop or a long database outage shows as unhealthy.
 - **`--idle` counts from partition assignment** (30 s cap if none comes): on a cold CI broker the group took longer
   than the 3 s test idle to assign four just-created topics, and the first test read nothing.
+
+## 2026-12-02 Unit 8: streaming detection and alarms
+- **Detector file committed** (`data/detector.npz`, hash-pinned): CI has no benchmark data to fit from, the file is
+  under 1 MB and derived from public-domain runs. The export is deterministic (two builds, same sha256).
+- **Priority, measured before freezing (user).** Tune split, first alarm per run:
+  - Rejected: "a shutdown variable among the top-3 contributors = HIGH". HIGH on 241 of 340 observable alarms and on
+    2 of 4 fault-free false alarms; separator and stripper level are top contributors of nearly every alarm.
+  - Rejected: "a shutdown variable beyond 3 sigma = HIGH". An outcome survey on our simulator (faults 0-20 x seeds
+    1-20, 48 h) shows only faults 6 (20/20), 18 (20/20), 12 (3/20) and 13 (1/20) reach a shutdown limit, all through
+    reactor pressure. The rule gave HIGH to faults 11 and 14 (no trips: reactor temperature is held so tightly that
+    3 sigma is a fraction of a degree) and to 2 of 20 fault-6 alarms. The 3 had also been chosen after looking.
+  - Kept: detector alarms MEDIUM; a separate **pre-trip alarm HIGH** on the shutdown variables' margin to their
+    limits. Basis: ISA-18.2's principle that priority follows consequence and time to respond; the shutdown
+    variables and limits come from the simulator's own shutdown checks. MEDIUM vs LOW dropped: the fused score at
+    the raising sample does not separate severity (p <= 0.001 marks nearly all alarms, p <= 0.0001 none).
+- **T = 0.45 is a tuned value, not from a standard.** Criterion recorded before computing: largest T on 0.30-0.95
+  with no fault-free alarm and at least 95% of tripping runs warned at least 30 min (10 samples) ahead; 30 min is
+  the required warning time (user), taken as the top response-time band of typical priority grids, not cited from
+  ISA-18.2. Tune seeds 1-20: 0.45 (0.955; 0.5 fails at 0.932 once the 3-sample debounce counts). Committed, then
+  confirmed once on seeds 21-40: passed (0.977, 0 fault-free alarms). **Claim, narrowly:** 40 of 44 trips are
+  faults 6 and 18, so the number is tested on those two single faults plus four runs of 12 and 13; not on other
+  fault types, multi-fault floods or the benchmark runs.
+- **Repeats counted in samples, Redis as the shared memory.** An alarm stays active until 20 samples pass without a
+  qualifying run; the last such sample is kept in Redis so a restarted detector, or another replica after a
+  rebalance, does not raise it again. A wall-clock TTL alone would mean different windows at 1x and 100x; the 1-day
+  expiry only clears old keys. Shelving is an operator action, so it uses a true wall-clock expiry.
+- **Redis failure degrades, never blocks:** alarms keep flowing (Postgres is the record), repeats may come back, one
+  warning per outage, 5 s between attempts so a down Redis does not cost a timeout per sample.
+- **Shelved alarms are emitted and stored**, flagged, rather than dropped: the record stays complete; hiding them is
+  the console's job.
+- **Projection reuses the ingest consumer** with an alarm sink, so the alarm table gets the retry, dead-letter and
+  replay paths for free; a second compose service (`alarm-projection`), same image.
+- **Not built yet:** alarm clear and acknowledge events (when the console needs alarm state); rebuilding a plant's
+  window from `event_log` after a restart (it refills in 30 samples and Redis covers the repeat).
+- **Still no database backup service.** The alarm table can be rebuilt from the `alarms` topic (30 days) and, beyond
+  that, by replaying seeded simulator runs through the pinned detector; shelving lives in Redis and is short-lived.
+  `dlq_replay` remains the only data that exists nowhere else. Revisit with the triage results, whose LLM calls
+  cost real time to redo.
+- **Redis 8.10.3** (alpine, by digest): 8.12.0 was 8 days old at pinning; the newest tag at least two weeks old.
+- **Topic creation waits for the broker's metadata.** A consumer subscribing right after creating its topics could
+  get "unknown topic" and stop; it showed as a flaky ingest test (3 failures in 5 runs) once the new services added
+  broker load. `ensure_topic` now returns only when the broker serves the topic (4 of 4 runs pass).
+- **Mutation checks on the tests:** dropping the repeat check fails 3 tests. A 29-sample naive lag first survived the
+  first-alarm comparison (the synthetic faults are caught by Mahalanobis alone), so the test now compares the fused
+  p-value of every sample with the batch detector, which catches it.
+- **Checked by hand on the stack:** a fault-6 run streamed twice gives one detector alarm (onset 101) and one
+  pre-trip alarm (onset 159, about 3 h before the trip); a fault-free run gives none; a shelved plant's alarms are
+  stored flagged; with Redis stopped alarms are still raised and the detector logs one warning.

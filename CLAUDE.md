@@ -19,6 +19,10 @@ first every session, if present.
   regenerate `kingswalk/v1/` (command in README; a test fails if stale). Fields are only added (`buf breaking` in CI).
 - Ingest: the `ingest` service (`python -m kingswalk.ingest run`) writes `sensor.samples` into `event_log`;
   `replay` sends dead-lettered messages back. Tests that consume use their own group, never `ingest`.
+- Alarms: the `detector` service (`python -m kingswalk.alarms run`, Redis 127.0.0.1:6380) raises to `alarms`; the
+  `alarm-projection` service (`ingest run --source alarms`) writes the `alarm` table. `data/detector.npz` is
+  hash-pinned (rebuild: `detect --export`). Pre-trip T: `alarms pretrip --half tune|confirm` in the image with
+  `-v ./results:/app/results`; confirm is a logged decision read.
 - Benchmark data: Rieth `.RData` files downloaded by hand into `data/raw/` (`docs/DATA.md`), then
   `.venv\Scripts\python -m kingswalk.rieth` (Parquet in `data/local/rieth/`). `data/splits.json` is hash-pinned.
 - Detection: `python -m kingswalk.detect` -> `results/detection.json`; `kingswalk.visibility` rebuilds the pinned
