@@ -346,6 +346,11 @@
 - **Mutation checks:** no eviction, MEDIUM before HIGH, no contradiction flag, a deadline check of 0 s instead of 1 s,
   a breaker that probes without limit, and no silence end each fail a test. Starting an explanation at every window
   survived (the test compared stored paths only); the test now asserts exactly one LLM call per alarm.
+- **Live coverage** (side-agent note): the flood read only exercised the queue bound (11 `queue full`, 0 evictions,
+  0 breaker opens). Checked by hand on the stack with vLLM stopped: 8 flood alarms followed through the running
+  triage service gave 5 `llm error URLError` sheds, one "circuit open after 5 LLM failures" warning, then 3 `circuit
+  open` sheds. Eviction is shown by the unit test only (forcing it live needs more than 32 explanations queued
+  behind a slow LLM).
 - **Not built:** citations on explanations; explaining the larger windows when their label differs from W 10's;
   `LISTEN/NOTIFY` for `Follow` (the 1 s poll still dominates the system delay).
 - **Still no database backup service:** explanations now cost GPU time to redo (about 3 min for this flood at 1/s),
