@@ -37,7 +37,9 @@ docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --
 ```
 `--speed 100` sends a 3-minute sample every 1.8 s. Messages are protobuf (`proto/kingswalk/v1/sensor.proto`); after
 editing the schema, regenerate the Python code with
-`.venv\Scripts\python -m grpc_tools.protoc -I proto --python_out=. --pyi_out=. kingswalk/v1/sensor.proto kingswalk/v1/alarm.proto`.
+`.venv\Scripts\python -m grpc_tools.protoc -I proto --python_out=. --pyi_out=. kingswalk/v1/sensor.proto kingswalk/v1/alarm.proto`
+and, for the triage service,
+`.venv\Scripts\python -m grpc_tools.protoc -I proto --python_out=. --pyi_out=. --grpc_python_out=. kingswalk/v1/triage.proto`.
 
 The `ingest` service stores every sample in Postgres (table `event_log`). A sample sent twice is stored once.
 Messages it cannot store are set aside with the reason; after fixing the cause, send
@@ -67,6 +69,31 @@ shutdown limit get 30 minutes of warning, then checked once on seeds 21-40 (`res
 `docker compose run --rm -T -v ./results:/app/results app python -m kingswalk.alarms pretrip --half tune`). Only
 faults 6 and 18 (and a few runs of 12 and 13) reach a limit, so that is what the number is tested on: single faults,
 not several at once.
+
+## Triage
+Every alarm that is not shelved is triaged: the `triage-dispatch` service asks the `triage` service (gRPC) about it,
+with a time limit, and the answers land in Postgres (table `triage`). The triage service names the fault with the
+classifier described below, three times as the plant's samples come in: 30 minutes, 1 hour and 2 hours after the
+alarm. A HIGH pre-trip alarm is judged on the samples from the run's first-sign detector alarm, the moment the
+classifier learned from, so it usually gets all three answers at once. Each answer says which samples it used. The
+classifier's settings are in `data/specialist.npz` (rebuild with `python -m kingswalk.specialist --export
+data/specialist.npz` from the benchmark data).
+
+The 420 tune-split benchmark runs were played through the running stack as live plants at 100 times real time
+(29 minutes for 48 plant hours):
+
+| After the alarm | Right first guess (340 runs) | Same answer as offline | Answer stored after, median / 95th pct. |
+|---|---|---|---|
+| 30 minutes | 91.8% | 340 of 340 | 0.6 / 1.0 s |
+| 1 hour | 96.5% | 340 of 340 | 0.8 / 1.1 s |
+| 2 hours | 97.9% | 340 of 340 | 0.6 / 1.0 s |
+
+Every answer was stored before the plant's next sample (1.8 s apart at that speed). To rerun, with the stack up and
+a run id never used before:
+```
+.venv\Scripts\python -m kingswalk.triage_eval replay --tag mytag --speed 100
+.venv\Scripts\python -m kingswalk.triage_eval score --tag mytag --out results\mine.json
+```
 
 ## Detection so far
 Fault detection on 100 benchmark runs per fault at a 1% false-alarm rate, against the published numbers of Raszka et

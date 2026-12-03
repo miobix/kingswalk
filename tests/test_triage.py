@@ -102,6 +102,30 @@ def test_follow_streams_a_result_per_window_as_rows_land(db_url):
     assert (assessed.result.fault_class, assessed.result.window_samples) == (1, 3)
 
 
+def test_follow_waits_for_a_missing_sample_instead_of_skipping_it(db_url):
+    async def go():
+        s, port, stop, task = await served(db_url)
+        async with grpc.aio.insecure_channel(f"127.0.0.1:{port}") as ch:
+            stub = triage_pb2_grpc.TriageServiceStub(ch)
+            x = raw(4, 5)
+            put(db_url, x[:3], 5)
+            put(db_url, x[4:], 9)  # sample 8 is late; 9 is already there
+            call = stub.Follow(FollowRequest(alarm=alarm()), timeout=20)
+            await call.read()
+            await call.read()  # W 3 (samples 5-7)
+            late = asyncio.create_task(asyncio.sleep(2.5))
+            late.add_done_callback(lambda _: put(db_url, x[3:4], 8))
+            t0 = asyncio.get_running_loop().time()
+            r5 = (await call.read()).result
+            waited = asyncio.get_running_loop().time() - t0
+        stop.set()
+        await task
+        return r5, waited
+
+    r5, waited = triage.run_async(go())
+    assert waited >= 2.0 and (r5.window_samples, r5.window_end_sample) == (5, 9)
+
+
 def test_deadline_exceeded_reaches_the_client_and_cancels_the_server(db_url):
     async def go():
         s, port, stop, task = await served(db_url)

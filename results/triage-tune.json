@@ -1,0 +1,127 @@
+{
+ "half": "tune",
+ "split_id": "40da7813f965",
+ "run_id": "u9-tune-100x",
+ "speed": 100.0,
+ "sample_s": 180,
+ "specialist_sha256": "44598ae6440f0bff5303de155982400e2d6fc80de60c5656d33ebd46c161939f",
+ "detector_sha256": "98a435db4c9f2823a574d67fc89f582f3d0381b7a016297ecdd6035d8f2f952a",
+ "scored": "first detector alarm after onset, observable faults; latency from max(window end, raised)",
+ "counts": {
+  "runs": 420,
+  "no_post_onset_alarm": 0,
+  "onset_differs": 0,
+  "pre_onset_detector_alarms": 0,
+  "fault_free_alarms": 4,
+  "apart_alarms": 20,
+  "missing_rows": 3
+ },
+ "incomplete": [
+  [
+   "rieth-f10-r018",
+   "detector",
+   955,
+   0
+  ]
+ ],
+ "by_w": {
+  "w10": {
+   "n": 340,
+   "top1": 0.9176470588235294,
+   "batch_n": 340,
+   "batch_top1": 0.9176470588235294,
+   "specialist_tune_top1": 0.9176470588235294,
+   "matched_onsets": 340,
+   "equal_to_batch": 340,
+   "wall_ms": {
+    "n": 371,
+    "p50": 595.083,
+    "p95": 951.0525,
+    "max": 1025.016
+   },
+   "lag_samples": {
+    "n": 371,
+    "p50": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "pretrip_wall_ms": {
+    "n": 214,
+    "p50": 734.925,
+    "p95": 1667.216,
+    "max": 1988.657
+   }
+  },
+  "w20": {
+   "n": 340,
+   "top1": 0.9647058823529412,
+   "batch_n": 340,
+   "batch_top1": 0.9647058823529412,
+   "specialist_tune_top1": 0.9647058823529412,
+   "matched_onsets": 340,
+   "equal_to_batch": 340,
+   "wall_ms": {
+    "n": 371,
+    "p50": 763.946,
+    "p95": 1128.562,
+    "max": 1181.75
+   },
+   "lag_samples": {
+    "n": 371,
+    "p50": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "pretrip_wall_ms": {
+    "n": 214,
+    "p50": 738.034,
+    "p95": 1676.2835,
+    "max": 1991.618
+   }
+  },
+  "w40": {
+   "n": 340,
+   "top1": 0.9794117647058823,
+   "batch_n": 340,
+   "batch_top1": 0.9794117647058823,
+   "specialist_tune_top1": 0.9794117647058823,
+   "matched_onsets": 340,
+   "equal_to_batch": 340,
+   "wall_ms": {
+    "n": 371,
+    "p50": 636.99,
+    "p95": 997.7475,
+    "max": 1123.341
+   },
+   "lag_samples": {
+    "n": 371,
+    "p50": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "pretrip_wall_ms": {
+    "n": 214,
+    "p50": 725.549,
+    "p95": 1688.61935,
+    "max": 1994.504
+   }
+  }
+ },
+ "pretrip_alarms": {
+  "total": 214,
+  "anchored": 214,
+  "own_onset": 0
+ },
+ "pretrip_top1": {
+  "anchored": {
+   "w10": 0.8644859813084113,
+   "w20": 0.9485981308411215,
+   "w40": 1.0
+  },
+  "own_onset": {
+   "w10": null,
+   "w20": null,
+   "w40": null
+  }
+ }
+}
