@@ -1,0 +1,84 @@
+{
+ "run_id": "flood10-a",
+ "speed": 100,
+ "plants": 100,
+ "samples_per_plant": 480,
+ "onsets": [
+  160,
+  200,
+  240
+ ],
+ "latency": "first: stored minus ingest of max(window end, raised), the system's own delay; from_alarm: first stored row minus ingest of the raising sample, includes waiting for the window; llm: stored minus first specialist row",
+ "counts": {
+  "alarms": 198,
+  "shelved": 0,
+  "no_triage": 0,
+  "unexplained": 0,
+  "explained": 187,
+  "contradicted": 0,
+  "high_alarms_fault6_plants": 30,
+  "high_alarms_other_plants": 65
+ },
+ "shed": {
+  "high": {},
+  "medium": {
+   "queue full": 11
+  }
+ },
+ "high": {
+  "first_ms": {
+   "n": 95,
+   "p50": 677.323,
+   "p95": 1413.8330999999998,
+   "p99": 1779.49506,
+   "max": 1782.363
+  },
+  "from_alarm_ms": {
+   "n": 95,
+   "p50": 677.323,
+   "p95": 1413.8330999999998,
+   "p99": 1779.49506,
+   "max": 1782.363
+  },
+  "llm_ms": {
+   "n": 95,
+   "p50": 2557.204,
+   "p95": 9795.213300000001,
+   "p99": 11741.14678,
+   "max": 11816.406
+  }
+ },
+ "medium": {
+  "first_ms": {
+   "n": 103,
+   "p50": 784.085,
+   "p95": 1105.8643,
+   "p99": 1118.26754,
+   "max": 1121.346
+  },
+  "from_alarm_ms": {
+   "n": 103,
+   "p50": 13253.932,
+   "p95": 14282.7983,
+   "p99": 14295.20154,
+   "max": 14298.28
+  },
+  "llm_ms": {
+   "n": 92,
+   "p50": 25051.124,
+   "p95": 35058.0573,
+   "p99": 40325.02750000001,
+   "max": 43060.533
+  }
+ },
+ "lost": {
+  "samples": 0,
+  "plants_short": [],
+  "alarms_without_triage": 0
+ },
+ "slo": {
+  "high_first_p95_under_10s": true,
+  "high_llm_p95_under_30s": true,
+  "nothing_lost": true
+ }
+}

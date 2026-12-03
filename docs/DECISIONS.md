@@ -311,3 +311,42 @@
   while.
 - **Still no database backup service:** triage rows are rebuilt by replaying the `alarms` topic (the specialist is
   deterministic). Revisit when LLM results arrive, which cost real time to redo.
+
+## 2026-12-03 Unit 10: floods
+- **Live triage gets one LLM call, an explanation** (user): without it the guards would protect nothing. The
+  specialist costs microseconds, and a 100-plant flood with the LLM off kept the HIGH system delay at 1.3 s p95 with
+  none of the guards built (smoke run, specialist only). Rejected: guards around a fake LLM only; deferring the
+  guards to the unit that adds the LLM.
+- **The LLM explains the specialist's fault, never picks one** (side-agent note): in G1 the same model overturned 80 of
+  313 correct specialist answers. The prompt has the specialist's IDV and no fault list. `fault_class` is always the
+  specialist's; a reply naming another IDV is flagged in the stored text and counted. Flood read: 0 of 187.
+- **Guards in the triage service, not the dispatcher** (deviation from unit 9's note): the scarce resource is the
+  LLM, which the service calls; opening a stream costs the dispatcher nothing. Sizes chosen up front, not tuned: 4
+  workers = vLLM `max-num-seqs`; 1 call/s from the capacity estimate (about 1 s per call); queue 32; breaker 5
+  failures / 30 s; per-call timeout 20 s inside the stream deadline, 1 s margin so a shed answer still arrives.
+- **One queue, two lanes, eviction** instead of two bounded queues: a full queue of MEDIUM work must never refuse a
+  HIGH alarm, so a HIGH takes the oldest MEDIUM's place.
+- **Token bucket in Redis with Redis's clock**, so several triage replicas would share one budget against one GPU. Redis down
+  fails open: the worker pool still caps concurrency, and Redis may be lost by design.
+- **Streams end on silence** (user, over an end-of-run marker): `FollowRequest.idle_s`, 10 samples of plant time at
+  the dispatcher's pace. Covers producers that crash, not only clean ends, without changing producers. This settles
+  unit 9's known limit (an alarm past its run held the partition offset until the deadline).
+- **Two latency clocks** (side-agent note): the system delay (unit 9's definition, from the window's last sample)
+  leaves out the wait for the window itself. The flood score reports both: HIGH 1.4 s p95 either way (a pre-trip
+  alarm's window starts at the earlier detector alarm, so it is already full); MEDIUM 1.1 s system delay, 14.3 s from
+  the raising sample. Which clock the 10 s target means is decided with the load test's numbers.
+- **Flood read, settings fixed before running** (100 three-fault simulator plants, seeds 101-200, 100x, vLLM up;
+  numbers in SPEC section 11): every target met, nothing lost, 11 MEDIUM explanations shed (queue full), no HIGH shed,
+  HIGH explanations p95 9.8 s against MEDIUM 35.1 s. A smoke run with the LLM off came first (checks the stack and
+  the scorer); after it the scorer was fixed to report an unmeasured target as not measured, and the alarm-to-answer
+  clock was added. Nothing in the system was changed between the smoke and the read.
+- **Pre-trip threshold on multi-fault plants:** 65 of 95 HIGH alarms came from plants without fault 6. T = 0.45 was
+  tuned on single faults (mostly 6 and 18), and combinations drive more plants towards shutdown limits. Reported,
+  not retuned: whether these runs would trip needs the simulator's shutdown record per plant.
+- **Mutation checks:** no eviction, MEDIUM before HIGH, no contradiction flag, a deadline check of 0 s instead of 1 s,
+  a breaker that probes without limit, and no silence end each fail a test. Starting an explanation at every window
+  survived (the test compared stored paths only); the test now asserts exactly one LLM call per alarm.
+- **Not built:** citations on explanations; explaining the larger windows when their label differs from W 10's;
+  `LISTEN/NOTIFY` for `Follow` (the 1 s poll still dominates the system delay).
+- **Still no database backup service:** explanations now cost GPU time to redo (about 3 min for this flood at 1/s),
+  still small. Revisit when the agent's answers arrive.

@@ -26,6 +26,9 @@ message AssessResponse {
 
 message FollowRequest {
   Alarm alarm = 1;
+  // End the stream when the window has not grown for this many seconds (the run ended or its producer died); 0 =
+  // wait until the deadline.
+  double idle_s = 2;
 }
 
 message FollowResponse {
@@ -39,7 +42,8 @@ message TriageResult {
   double confidence = 3;
   string explanation = 4;
   repeated Citation citations = 5;
-  // What produced it: "specialist" (later also "llm", "agent", "shed").
+  // What produced it: "specialist", "llm" (an explanation of the specialist's fault, never a new one) or "shed" (the
+  // explanation was skipped under load or failure; the reason is in explanation). Later also "agent".
   string path = 6;
   // Samples the answer used, from the alarm's onset, and the last of them: plant-time latency is measured from it.
   uint32 window_samples = 7;

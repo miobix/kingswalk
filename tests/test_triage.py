@@ -193,6 +193,11 @@ def test_dispatch_stores_every_window_skips_shelved_and_commits(db_url, topic):
                             "ORDER BY alarm_id, window_samples").fetchall()
     # The pre-trip alarm has no detector alarm in the alarm table here, so it is anchored at its own onset.
     assert rows == [("p1/r1/20/pretrip", w, 20, 2) for w in (2, 3, 5)] + [("p1/r1/5/detector", w, 5, 2) for w in (2, 3, 5)]
+    with psycopg.connect(db_url) as conn:
+        conn.execute("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, "
+                     "anchor_sample, window_end_sample) VALUES ('p1/r1/5/detector', 'llm', 5, 2, 1, 'why', 5, 9)")
+        current = conn.execute("SELECT alarm_id, path, window_samples FROM triage_current ORDER BY 1").fetchall()
+    assert current == [("p1/r1/20/pretrip", "specialist", 5), ("p1/r1/5/detector", "llm", 5)]
     c = Consumer({"bootstrap.servers": BOOTSTRAP, "group.id": group})
     parts = c.list_topics(topic, timeout=10).topics[topic].partitions
     done = c.committed([TopicPartition(topic, n) for n in parts], timeout=10)

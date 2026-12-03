@@ -95,6 +95,30 @@ a run id never used before:
 .venv\Scripts\python -m kingswalk.triage_eval score --tag mytag --out results\mine.json
 ```
 
+With a local LLM running, each alarm also gets a short explanation of why the signals fit the classifier's answer.
+The LLM is told the classifier's fault and never picks its own (it was worse at naming faults, see below); an
+explanation that mentions a different fault is marked as such. The LLM answers about one alarm a second, so when
+many alarms arrive together HIGH alarms are explained first, and an explanation that cannot come in time is skipped
+and stored with the reason; the classifier's answer is always there. A triage stream ends when its plant has sent
+nothing for 10 samples.
+
+Many alarms at once: 100 simulated plants with three faults each, all started together at 100 times real time,
+gave 198 alarms:
+
+| | Alarms | First answer stored after, median / 95th pct. | Explanation after that, median / 95th pct. | Explanations skipped |
+|---|---|---|---|---|
+| HIGH | 95 | 0.7 / 1.4 s | 2.6 / 9.8 s | 0 |
+| MEDIUM | 103 | 0.8 / 1.1 s | 25 / 35 s | 11 of 103 |
+
+The first answer is timed from the last sample it needed; a MEDIUM alarm also waits for 7 more samples after it is
+raised (14 s at that speed, 21 minutes of plant time). None of the 187 explanations named a different fault, and
+every sample and alarm was stored. To rerun, start the LLM and the stack with the explanations on, then:
+```
+docker compose run --rm -T app python -m kingswalk.flood run --tag myflood --bootstrap kafka:9092
+.venv\Scripts\python -m kingswalk.flood score --tag myflood --out results\mine.json
+```
+(`KINGSWALK_LLM_URL=http://vllm:8000/v1/chat/completions` and `KINGSWALK_SPEED=100` before `docker compose up`.)
+
 ## Detection so far
 Fault detection on 100 benchmark runs per fault at a 1% false-alarm rate, against the published numbers of Raszka et
 al. (mean over the 17 detectable faults):
