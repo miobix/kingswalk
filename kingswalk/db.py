@@ -30,6 +30,18 @@ CREATE TABLE IF NOT EXISTS alarm (
     shelved boolean NOT NULL,
     stored_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS triage (
+    alarm_id text NOT NULL,
+    path text NOT NULL,
+    window_samples integer NOT NULL,
+    fault_class integer NOT NULL,
+    confidence double precision NOT NULL,
+    explanation text NOT NULL,
+    anchor_sample bigint NOT NULL,
+    window_end_sample bigint NOT NULL,
+    stored_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (alarm_id, path, window_samples)
+);
 CREATE TABLE IF NOT EXISTS dlq_replay (
     id bigserial PRIMARY KEY,
     source_partition integer NOT NULL,

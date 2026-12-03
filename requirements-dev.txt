@@ -304,7 +304,10 @@ grpcio==1.86.0 \
     --hash=sha256:ed6430f75d8db431623dfd389da761066fe832e5b61c0954a2ae87a45f2b64b5 \
     --hash=sha256:fb281b74217d180c67ae8a074520d31be3144f0182c3c65ae44ab6bc9e80cbae \
     --hash=sha256:ff1af6568b843f50109adffaefdc3349f6cc8a105aa9eac27d2dfc7901569919
-    # via grpcio-tools
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
+    #   grpcio-tools
 grpcio-tools==1.86.0 \
     --hash=sha256:06c32ac888f51778a9dbe8e0d23eaf70a901f2b3b14d9ed01c265c0ec800f79f \
     --hash=sha256:0b4f87ddfd63ddc63fb03660cbf16d1d055c8c2dd9a3219282839d95a0aa954c \

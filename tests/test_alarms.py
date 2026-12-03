@@ -132,6 +132,22 @@ def test_pressure_near_its_trip_raises_a_high_pretrip_alarm():
     (al,) = [al for al in got if al.source == "pretrip"]
     assert al.priority == Alarm.PRIORITY_HIGH and al.signals == ["XMEAS(7)"] and al.onset_sample == 51
     assert al.statistic == pytest.approx(0.5) and al.threshold == 0.45
+    assert al.detector_onset_sample == 0
+
+
+def test_pretrip_alarm_carries_the_runs_latest_detector_onset():
+    m = Scripted([52, 53, 54, 80, 81, 82])
+    m.mu = np.zeros(52)
+    m.mu[6] = 2700.0
+    a = alarms.Alarmer(m, FakeStore(), pretrip_t=0.45)
+    high = [0.0] * 41
+    high[6] = 2850.0
+    got = [al for n in range(1, 100) for al in a.on_sample(sample(n, xmeas=high if n > 90 else [0.0] * 41))]
+    assert [(al.source, al.onset_sample, al.detector_onset_sample) for al in got] == [
+        ("detector", 52, 0), ("detector", 80, 0), ("pretrip", 91, 80)]
+    m.over, m.n = set(), 0
+    (al,) = [al for n in range(1, 100) for al in a.on_sample(sample(n, run="r2", xmeas=high if n > 90 else [0.0] * 41))]
+    assert (al.source, al.detector_onset_sample) == ("pretrip", 0)
 
 
 @pytest.fixture

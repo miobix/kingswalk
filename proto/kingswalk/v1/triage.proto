@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package kingswalk.v1;
+
+import "kingswalk/v1/alarm.proto";
+import "kingswalk/v1/sensor.proto";
+
+// Triage of one alarm. Fields are only added, never renumbered or retyped.
+service TriageService {
+  // Labels the window sent with the request. The caller sets the deadline.
+  rpc Assess(AssessRequest) returns (AssessResponse);
+  // Reads the plant's samples from the event log as they land and sends a result each time the window after the
+  // alarm's onset reaches a size the specialist was trained on. Ends after the largest, or at the caller's deadline.
+  rpc Follow(FollowRequest) returns (stream FollowResponse);
+}
+
+message AssessRequest {
+  Alarm alarm = 1;
+  // Consecutive samples from the alarm's onset.
+  repeated SensorSample window = 2;
+}
+
+message AssessResponse {
+  TriageResult result = 1;
+}
+
+message FollowRequest {
+  Alarm alarm = 1;
+}
+
+message FollowResponse {
+  TriageResult result = 1;
+}
+
+message TriageResult {
+  string alarm_id = 1;
+  // IDV number; 0 = unknown (window shorter than the smallest trained size).
+  uint32 fault_class = 2;
+  double confidence = 3;
+  string explanation = 4;
+  repeated Citation citations = 5;
+  // What produced it: "specialist" (later also "llm", "agent", "shed").
+  string path = 6;
+  // Samples the answer used, from the alarm's onset, and the last of them: plant-time latency is measured from it.
+  uint32 window_samples = 7;
+  uint32 window_end_sample = 8;
+  // First sample of the window: the alarm's onset, or for a pre-trip alarm the onset of the same run's latest
+  // detector alarm (the anchor the specialist was trained on) when there is one.
+  uint32 anchor_sample = 9;
+}
+
+message Citation {
+  // "signal", later "graph" and "procedure".
+  string kind = 1;
+  string ref = 2;
+}

@@ -100,6 +100,47 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # gRPC on triage:50051, inside the compose network only.
+  triage:
+    build: .
+    image: kingswalk
+    command: ["python", "-m", "kingswalk.triage", "serve"]
+    environment:
+      DATABASE_URL: postgresql://kingswalk:${POSTGRES_PASSWORD:-kingswalk}@db:5432/kingswalk
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/triage.alive') > 30)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+    logging: *logging
+
+  triage-dispatch:
+    build: .
+    image: kingswalk
+    command: ["python", "-m", "kingswalk.triage", "dispatch", "--bootstrap", "kafka:9092", "--target", "triage:50051"]
+    environment:
+      DATABASE_URL: postgresql://kingswalk:${POSTGRES_PASSWORD:-kingswalk}@db:5432/kingswalk
+    depends_on:
+      db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      triage:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/dispatch.alive') > 30)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+    logging: *logging
+
   # Short-lived state only (active alarms, shelving): losing it can repeat an alarm, never lose one.
   redis:
     image: redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3

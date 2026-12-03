@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x18kingswalk/v1/alarm.proto\x12\x0ckingswalk.v1\"\xd0\x02\n\x05\x41larm\x12\x10\n\x08\x61larm_id\x18\x01 \x01(\t\x12\x10\n\x08plant_id\x18\x02 \x01(\t\x12\x0e\n\x06run_id\x18\x03 \x01(\t\x12\x14\n\x0conset_sample\x18\x04 \x01(\r\x12\x15\n\rraised_sample\x18\x05 \x01(\r\x12.\n\x08priority\x18\x06 \x01(\x0e\x32\x1c.kingswalk.v1.Alarm.Priority\x12\x0f\n\x07signals\x18\x07 \x03(\t\x12\x11\n\tstatistic\x18\x08 \x01(\x01\x12\x11\n\tthreshold\x18\t \x01(\x01\x12\x0f\n\x07shelved\x18\n \x01(\x08\x12\x0e\n\x06source\x18\x0b \x01(\t\"^\n\x08Priority\x12\x18\n\x14PRIORITY_UNSPECIFIED\x10\x00\x12\x10\n\x0cPRIORITY_LOW\x10\x01\x12\x13\n\x0fPRIORITY_MEDIUM\x10\x02\x12\x11\n\rPRIORITY_HIGH\x10\x03\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x18kingswalk/v1/alarm.proto\x12\x0ckingswalk.v1\"\xef\x02\n\x05\x41larm\x12\x10\n\x08\x61larm_id\x18\x01 \x01(\t\x12\x10\n\x08plant_id\x18\x02 \x01(\t\x12\x0e\n\x06run_id\x18\x03 \x01(\t\x12\x14\n\x0conset_sample\x18\x04 \x01(\r\x12\x15\n\rraised_sample\x18\x05 \x01(\r\x12.\n\x08priority\x18\x06 \x01(\x0e\x32\x1c.kingswalk.v1.Alarm.Priority\x12\x0f\n\x07signals\x18\x07 \x03(\t\x12\x11\n\tstatistic\x18\x08 \x01(\x01\x12\x11\n\tthreshold\x18\t \x01(\x01\x12\x0f\n\x07shelved\x18\n \x01(\x08\x12\x0e\n\x06source\x18\x0b \x01(\t\x12\x1d\n\x15\x64\x65tector_onset_sample\x18\x0c \x01(\r\"^\n\x08Priority\x12\x18\n\x14PRIORITY_UNSPECIFIED\x10\x00\x12\x10\n\x0cPRIORITY_LOW\x10\x01\x12\x13\n\x0fPRIORITY_MEDIUM\x10\x02\x12\x11\n\rPRIORITY_HIGH\x10\x03\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,7 +32,7 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'kingswalk.v1.alarm_pb2', _g
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
   _globals['_ALARM']._serialized_start=43
-  _globals['_ALARM']._serialized_end=379
-  _globals['_ALARM_PRIORITY']._serialized_start=285
-  _globals['_ALARM_PRIORITY']._serialized_end=379
+  _globals['_ALARM']._serialized_end=410
+  _globals['_ALARM_PRIORITY']._serialized_start=316
+  _globals['_ALARM_PRIORITY']._serialized_end=410
 # @@protoc_insertion_point(module_scope)

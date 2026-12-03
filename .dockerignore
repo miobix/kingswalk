@@ -4,5 +4,6 @@
 !kingswalk/
 !sim/
 !data/detector.npz
+!data/specialist.npz
 **/__pycache__/
 **/*.pyc
