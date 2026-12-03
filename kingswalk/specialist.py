@@ -3,6 +3,8 @@ the z window. Scored on tune (or confirm, once) beside the loudest-signal baseli
 onset-anchored beside alarm-anchored, faults 3, 9, 15 apart, and on our simulator's runs (shift check)."""
 
 import argparse
+import hashlib
+import io
 import json
 from collections import Counter
 from pathlib import Path
@@ -58,6 +60,60 @@ class Specialist:
 
     def rank(self, X: np.ndarray) -> np.ndarray:
         return self.classes[np.argsort(-self.proba(X), axis=1, kind="stable")]
+
+
+MODEL_FILE = Path(__file__).resolve().parent.parent / "data" / "specialist.npz"
+MODEL_SHA256 = "44598ae6440f0bff5303de155982400e2d6fc80de60c5656d33ebd46c161939f"
+
+
+def pack(models: dict[int, Specialist], mu: np.ndarray, sd: np.ndarray) -> bytes:
+    """Fitted specialists per window size plus the detector's z scaling their windows were cut in."""
+    buf = io.BytesIO()
+    arrays = {"split_id": np.array(split_id()), "mu": mu, "sd": sd, "ws": np.array(sorted(models)),
+              "classes": next(iter(models.values())).classes}
+    for w, m in models.items():
+        arrays |= {f"w{w}_mu": m.mu, f"w{w}_sd": m.sd, f"w{w}_W": m.W}
+    np.savez(buf, **arrays)
+    return buf.getvalue()
+
+
+def export(rieth: Path) -> bytes:
+    """The alarm-anchored specialist at every W in the grid, fitted on train as `score_config` fits it."""
+    built = evalset.build(rieth, splits=("train",))
+    det, _ = built["_fitted"]
+    models = {}
+    for w in evalset.W_GRID:
+        tr = evalset.cases(built, "train", w)
+        models[w] = Specialist().fit(tr["X"], tr["y"])
+    return pack(models, det.mu, det.sd)
+
+
+class Exported:
+    """The exported specialists: label a window of raw samples (xmeas then xmv) starting at the alarm's anchor."""
+
+    def __init__(self, data: bytes, sha256: str | None = None):
+        if sha256 is not None and hashlib.sha256(data).hexdigest() != sha256:
+            raise ValueError("not the pinned specialist; rebuild with python -m kingswalk.specialist --export")
+        a = np.load(io.BytesIO(data))
+        self.mu, self.sd, self.ws = a["mu"], a["sd"], [int(w) for w in a["ws"]]
+        self.models = {}
+        for w in self.ws:
+            m = Specialist()
+            m.classes, m.mu, m.sd, m.W = a["classes"], a[f"w{w}_mu"], a[f"w{w}_sd"], a[f"w{w}_W"]
+            self.models[w] = m
+
+    @classmethod
+    def load(cls, path: Path = MODEL_FILE) -> "Exported":
+        return cls(path.read_bytes(), MODEL_SHA256)
+
+    def label(self, x: np.ndarray) -> tuple[int, float, int]:
+        """(fault, probability, window used) on the largest trained window x covers; (0, 0.0, 0) if none."""
+        fits = [w for w in self.ws if w <= len(x)]
+        if not fits:
+            return 0, 0.0, 0
+        w = max(fits)
+        p = self.models[w].proba(((x[:w] - self.mu) / self.sd)[None])[0]
+        return int(self.models[w].classes[p.argmax()]), float(p.max()), w
 
 
 def _softmax(z: np.ndarray) -> np.ndarray:
@@ -128,7 +184,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--rieth", type=Path, default=Path("data/local/rieth"))
     p.add_argument("--ours", type=Path, default=Path("data/local/sim"), help="our simulator's runs (shift check)")
     p.add_argument("--out", type=Path, default=Path("results"))
+    p.add_argument("--export", type=Path, help="write the triage service's specialist file here instead of scoring")
     a = p.parse_args(argv)
+    if a.export:
+        print(f"{a.export} sha256 {write_once(a.export, export(a.rieth))}")
+        return
     res = evaluate(a.rieth, a.half, a.ours if a.half == "tune" else None)
     digest = write_once(a.out / f"specialist-{a.half}.json", (json.dumps(res, indent=1) + "\n").encode())
     print(f"{a.half}  sha256 {digest[:12]}  (shipped {ANCHOR}-w{W})")

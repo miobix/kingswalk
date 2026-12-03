@@ -23,6 +23,11 @@ first every session, if present.
   `alarm-projection` service (`ingest run --source alarms`) writes the `alarm` table. `data/detector.npz` is
   hash-pinned (rebuild: `detect --export`). Pre-trip T: `alarms pretrip --half tune|confirm` in the image with
   `-v ./results:/app/results`; confirm is a logged decision read.
+- Triage: the `triage` service (`python -m kingswalk.triage serve`, gRPC `triage:50051`, compose network only) and
+  `triage-dispatch` (`triage dispatch`) write the `triage` table. `data/specialist.npz` is hash-pinned (rebuild:
+  `specialist --export`). Schema: `triage.proto` also needs `--grpc_python_out` (README). Eval read, stack up, fresh
+  tag each time: `.venv\Scripts\python -m kingswalk.triage_eval replay --tag T` (about 30 min at 100x), then
+  `score --tag T`. Host-side asyncio needs the selector loop on Windows (`triage.run_async`).
 - Benchmark data: Rieth `.RData` files downloaded by hand into `data/raw/` (`docs/DATA.md`), then
   `.venv\Scripts\python -m kingswalk.rieth` (Parquet in `data/local/rieth/`). `data/splits.json` is hash-pinned.
 - Detection: `python -m kingswalk.detect` -> `results/detection.json`; `kingswalk.visibility` rebuilds the pinned

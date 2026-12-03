@@ -8,7 +8,7 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class Alarm(_message.Message):
-    __slots__ = ("alarm_id", "plant_id", "run_id", "onset_sample", "raised_sample", "priority", "signals", "statistic", "threshold", "shelved", "source")
+    __slots__ = ("alarm_id", "plant_id", "run_id", "onset_sample", "raised_sample", "priority", "signals", "statistic", "threshold", "shelved", "source", "detector_onset_sample")
     class Priority(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
         PRIORITY_UNSPECIFIED: _ClassVar[Alarm.Priority]
@@ -30,6 +30,7 @@ class Alarm(_message.Message):
     THRESHOLD_FIELD_NUMBER: _ClassVar[int]
     SHELVED_FIELD_NUMBER: _ClassVar[int]
     SOURCE_FIELD_NUMBER: _ClassVar[int]
+    DETECTOR_ONSET_SAMPLE_FIELD_NUMBER: _ClassVar[int]
     alarm_id: str
     plant_id: str
     run_id: str
@@ -41,4 +42,5 @@ class Alarm(_message.Message):
     threshold: float
     shelved: bool
     source: str
-    def __init__(self, alarm_id: _Optional[str] = ..., plant_id: _Optional[str] = ..., run_id: _Optional[str] = ..., onset_sample: _Optional[int] = ..., raised_sample: _Optional[int] = ..., priority: _Optional[_Union[Alarm.Priority, str]] = ..., signals: _Optional[_Iterable[str]] = ..., statistic: _Optional[float] = ..., threshold: _Optional[float] = ..., shelved: _Optional[bool] = ..., source: _Optional[str] = ...) -> None: ...
+    detector_onset_sample: int
+    def __init__(self, alarm_id: _Optional[str] = ..., plant_id: _Optional[str] = ..., run_id: _Optional[str] = ..., onset_sample: _Optional[int] = ..., raised_sample: _Optional[int] = ..., priority: _Optional[_Union[Alarm.Priority, str]] = ..., signals: _Optional[_Iterable[str]] = ..., statistic: _Optional[float] = ..., threshold: _Optional[float] = ..., shelved: _Optional[bool] = ..., source: _Optional[str] = ..., detector_onset_sample: _Optional[int] = ...) -> None: ...

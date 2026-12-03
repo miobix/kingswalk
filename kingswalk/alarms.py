@@ -93,6 +93,7 @@ class Plant:
     last: int = 0
     hist: deque = field(default_factory=lambda: deque(maxlen=NAIVE_H + 1))
     streak: dict = field(default_factory=lambda: {"detector": 0, "pretrip": 0})
+    detector_onset: int = 0
 
 
 class Alarmer:
@@ -160,6 +161,10 @@ class Alarmer:
         a = Alarm(alarm_id=f"{s.plant_id}/{s.run_id}/{onset}/{source}", plant_id=s.plant_id, run_id=s.run_id,
                   onset_sample=onset, raised_sample=s.sample, shelved=shelved, source=source)
         fill(a)
+        if source == "detector":
+            p.detector_onset = onset
+        else:
+            a.detector_onset_sample = p.detector_onset
         self.counts["shelved" if shelved else "raised"] += 1
         return a
 

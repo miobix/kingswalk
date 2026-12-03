@@ -264,3 +264,50 @@
 - **Checked by hand on the stack:** a fault-6 run streamed twice gives one detector alarm (onset 101) and one
   pre-trip alarm (onset 159, about 3 h before the trip); a fault-free run gives none; a shelved plant's alarms are
   stored flagged; with Redis stopped alarms are still raised and the detector logs one warning.
+
+## 2026-12-03 Unit 9: gRPC triage contract
+- **Prior art checked first** (user): the closest open system pauses its simulated plant while its agent decides;
+  none of the work read measures triage against a running plant clock with a deadline, or how the answer changes as
+  the window after the alarm grows. So every result carries the samples it used, and unit 9 measures both.
+- **A dispatcher calls triage, not the detector** (deviation from the draft): a blocking call in the detector's
+  per-plant loop would tie detection to triage latency. `triage-dispatch` reads the `alarms` topic in its own group;
+  priority lanes and shedding (unit 10) belong there.
+- **Two RPCs:** `Assess` for a caller that has the window, `Follow` reading `event_log` and streaming a result at
+  each trained window size. Names follow buf STANDARD (`TriageService`, `AssessRequest`/`Response`, ...), not the
+  draft's `Triage`/`TriageRequest`. The dispatcher uses only `Follow`; `Assess` is for callers that hold samples.
+- **Pre-trip alarms are labelled on the detector alarm's window** (side-agent note). The specialist was trained on
+  windows starting at a detector alarm; on its own onset a fault-6 pre-trip alarm was labelled IDV 13 at W 40 on the
+  live stack. A first fix looked the detector alarm up in the `alarm` table, which lost a race when samples arrive in
+  a burst (the projection had not stored it yet). The detector now stamps the run's latest detector onset on the
+  pre-trip alarm (`Alarm` field 12, added); the table lookup remains for a detector restarted mid-fault.
+- **Specialist file committed** (`data/specialist.npz`, hash-pinned), as the detector was: CI has no benchmark data.
+  Fitted exactly as the tune scorer fits it; the live read reproduces `specialist-tune.json`'s top-1 to the digit.
+- **One row per window** (`triage` keyed `(alarm_id, path, window_samples)`, deviation from `(alarm_id, path)`):
+  accuracy and latency per window stay readable; the current answer is the largest window.
+- **Deadlines:** the dispatcher sets one deadline for the whole stream (46 samples of plant time at the configured
+  pace) and waits for a triage service that is down within it (`wait_for_ready`). A missed deadline is counted and
+  logged, never retried; from unit 10 the fallback is the specialist's answer, never another call.
+- **Offsets below the oldest alarm still followed:** a stream can stay open for hours of plant time, so committing
+  after it ends would hold the partition; committing on start would lose unfinished alarms on a restart. Restarted,
+  the dispatcher follows them again and the rows are idempotent.
+- **`Follow` polls `event_log` once a second;** at 100x that is most of the measured wall latency (p50 0.6-0.8 s).
+  `LISTEN/NOTIFY` is the upgrade if the poll load matters in the load test.
+- **Eval read, settings fixed before running** (all tune runs, fresh run id, 100x, first detector alarm after onset
+  scored, pre-trip alarms reported separately): results in SPEC section 10. It is a measurement; nothing was tuned
+  from it. A smoke run at 3000x, made to check the scorer, showed the same accuracy before the logged read (accuracy
+  does not depend on pace). At 3000x the detector fell about 5 minutes behind: noted for the load test.
+- **psycopg's async connections need the selector event loop on Windows;** the services run on Linux, host-side
+  runs and tests go through `triage.run_async`.
+- **Mutation checks:** dropping in-flight offsets from the commit rule, ignoring the stamped anchor, the detector not
+  stamping, and the server not seeing the cancel each fail a test. Skipping a missing sample in `Follow` survived
+  (the window's upper bound hid the gap in the existing test); a test with a late sample inside a larger window now
+  catches it.
+- **Not built:** results superseding earlier ones in the console (unit 10's lanes); citations; an alarm whose window
+  ends after its run waits out its deadline (a stream has no end-of-run marker).
+- **Known limit, to settle at unit 10's start (side-agent note):** such an alarm also holds its partition's committed
+  offset for the whole deadline (2.3 h at 1x). A restart meanwhile follows every later alarm on that partition again.
+  The rows are idempotent, so nothing is wrong or lost, but the repeated work would distort flood and load
+  measurements. Options: an end-of-run marker on the stream, or ending a stream whose plant has sent nothing for a
+  while.
+- **Still no database backup service:** triage rows are rebuilt by replaying the `alarms` topic (the specialist is
+  deterministic). Revisit when LLM results arrive, which cost real time to redo.

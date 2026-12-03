@@ -260,3 +260,49 @@
   the projection keeps one row per alarm and dead-letters an undecodable one.
 - **Done when:** replayed runs raise the expected alarms and repeats are suppressed; the CI compose job checks that a
   fault-6 run (seed 3, onset 100) projects exactly a detector alarm at onset 101 and a pre-trip alarm at onset 159.
+
+## 10. Unit 9: gRPC triage contract
+- **Contract** (`proto/kingswalk/v1/triage.proto`, buf STANDARD lint): `TriageService` with `Assess(AssessRequest)`
+  (labels the window of samples the caller sends) and `Follow(FollowRequest)` (server stream: one result each time
+  the window after the alarm's anchor reaches a trained size, then ends). `TriageResult`: alarm id, fault class
+  (0 = window too short), confidence, explanation, citations (empty for now), path (`specialist`), window size,
+  first sample (anchor) and last sample of the window. `Alarm` gained `detector_onset_sample` (field 12). Fields are
+  only added; generated code is committed and checked fresh by a test.
+- **Specialist file** (`data/specialist.npz`, sha256 pinned in `kingswalk/specialist.py`): the alarm-anchored
+  logistic regression fitted on the train split at W 10, 20 and 40, as the tune scorer fits it, plus the detector's
+  standardization. Built by `python -m kingswalk.specialist --export data/specialist.npz` (about 3 min).
+- **Triage service** (`python -m kingswalk.triage serve`, the `triage` service, gRPC on `triage:50051` inside the
+  compose network): `Follow` reads the plant's samples from `event_log` (polled every 1 s), waits for a missing
+  sample rather than skipping it, and labels on the largest trained window covered. The caller's deadline bounds the
+  whole stream; on expiry the server's handler is cancelled and counted. Healthy while it serves (heartbeat file).
+- **Anchor:** a detector alarm is labelled from its onset. A pre-trip alarm is labelled from the onset of the same
+  run's latest detector alarm, which the detector stamps on it (the window the specialist was trained on); if the
+  alarm carries none, from the `alarm` table; else from its own onset (the explanation says which).
+- **Dispatcher** (`python -m kingswalk.triage dispatch`, the `triage-dispatch` service, group `triage-dispatch`):
+  reads `alarms`, skips shelved ones, opens one `Follow` per alarm (asyncio, many at once) with `wait_for_ready` and a
+  deadline of 46 samples of plant time at `--speed` (default 1x: 2.3 h; `--deadline` overrides), and stores each
+  result in the `triage` table, keyed `(alarm_id, path, window_samples)`, `ON CONFLICT DO NOTHING`. Offsets are
+  committed only below the oldest alarm still followed, so a restart follows unfinished alarms again. A missed
+  deadline is logged and counted, never retried. Postgres down: storing retries until it is back.
+- **Eval read, tune half** (`python -m kingswalk.triage_eval replay --tag T --speed 100`, then `score --tag T`;
+  `results/triage-tune.json`): all 420 Rieth tune runs (faults 0-20, runs 1-20) replayed through the running stack
+  as concurrent plants at 100x (1.8 s per sample, 29 min). Scored on each observable run's first detector alarm
+  after the fault's onset:
+
+  | Window after the alarm | Right first guess (340 runs) | Same label as batch | Wall time to stored result p50 / p95 |
+  |---|---|---|---|
+  | W 10 (30 min) | 91.8% | 340 / 340 | 0.60 / 0.95 s |
+  | W 20 (1 h) | 96.5% | 340 / 340 | 0.76 / 1.13 s |
+  | W 40 (2 h) | 97.9% | 340 / 340 | 0.64 / 1.00 s |
+
+  Every streamed alarm onset equals the batch first alarm; top-1 equals `results/specialist-tune.json`. Latency is
+  measured from the later of window end and raise to the stored row; no result landed after the plant's next sample
+  (lag 0 samples at p95 and max). Pre-trip alarms: 214, all anchored on a detector alarm, top-1 86.4% / 94.9% /
+  100% at W 10 / 20 / 40, p95 1.7 s. Fault-free runs raised 4 alarms; faults 3, 9, 15 raised 20 (reported apart). One
+  alarm (sample 955 of 960) has no result: its window ends after the run.
+- **Tests:** exported labels equal the fitted specialist; the pinned file uses the detector's scaling; `Follow`
+  streams a result per window as rows land and waits for a late sample; a deadline exceeded reaches the client and
+  cancels the server's handler; pre-trip anchoring order; the commit rule; against Kafka, the dispatcher stores every
+  window, skips shelved alarms and commits; a missed deadline is counted, not retried; the detector stamps the run's
+  latest detector onset on a pre-trip alarm. The CI compose job checks the fault-6 run's six triage rows (both
+  alarms at W 10, 20, 40, anchored at sample 101, IDV 6).

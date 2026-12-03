@@ -29,4 +29,6 @@ message Alarm {
   bool shelved = 10;
   // What raised it: "detector" (multivariate, MEDIUM) or "pretrip" (a shutdown variable near its limit, HIGH).
   string source = 11;
+  // Pre-trip alarms only: onset of the same run's latest detector alarm, 0 if none since the detector started.
+  uint32 detector_onset_sample = 12;
 }
