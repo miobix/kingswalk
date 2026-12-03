@@ -119,6 +119,24 @@ docker compose run --rm -T app python -m kingswalk.flood run --tag myflood --boo
 ```
 (`KINGSWALK_LLM_URL=http://vllm:8000/v1/chat/completions` and `KINGSWALK_SPEED=100` before `docker compose up`.)
 
+## How much it can take
+Simulated plants replayed at 10 and 100 times real time, LLM off, on a 12-CPU Docker Desktop with nothing else
+running:
+
+| Plants at 100x | Samples/s | Sample stored after, 99th pct. | Alarm stored after, 95th pct. | First answer, 95th pct. | Lost |
+|---|---|---|---|---|---|
+| 1,000 | 556 | 0.9 s | 1.5 s | 1.2 s | 0 |
+| 1,500 | 833 | 0.6 s | 1.3 s | 1.1 s | 0 |
+| 2,000 | 1,111 | 0.5 s | 48 s | 49 s | 0 |
+
+Up to 1,500 plants every target holds. At 2,000 the detector, one process on one core, cannot keep up and alarms
+fall behind, though nothing is lost; running more detectors is the way past it. All 10x runs (up to 1,000 plants)
+pass too. To rerun one setting, with the stack up and `KINGSWALK_SPEED` matching `--speed`:
+```
+.venv\Scripts\python -m kingswalk.load prepare
+.venv\Scripts\python -m kingswalk.load run --tag mytag --plants 1000 --samples 240 --speed 100
+```
+
 ## Detection so far
 Fault detection on 100 benchmark runs per fault at a 1% false-alarm rate, against the published numbers of Raszka et
 al. (mean over the 17 detectable faults):

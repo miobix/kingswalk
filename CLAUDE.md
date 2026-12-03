@@ -39,6 +39,9 @@ first every session, if present.
   redraws `docs/img/` (`PYTHONPATH=.`). Results files refuse to be overwritten by a different run.
 - Specialist: `python -m kingswalk.evalset audit [--anchor onset]` (about 3 min) and `python -m kingswalk.specialist`
   (tune; `--half confirm` is a logged decision read) -> `results/`.
+- Load: `.venv\Scripts\python -m kingswalk.load prepare` once, then per cell, on an idle machine with the dispatcher at
+  the same pace (`KINGSWALK_SPEED`), LLM off: `load run --tag T --plants N --samples S --speed X` ->
+  `results/load-T.json` (fresh tag each time; 100x x 1,000 plants takes about 8 min).
 - G1: `docker compose --profile gpu up -d --wait vllm` (127.0.0.1:8021), then `python -m kingswalk.g1 [--prompt p1]`
   (about 40 min per half; confirm is a decision read). Stop vLLM after.
 - Held-out (cycle ends only, logged): `detect --split held_out`, `specialist --half held_out`, `g1 --half held_out
