@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS triage (
     stored_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (alarm_id, path, window_samples)
 );
+CREATE OR REPLACE VIEW triage_current AS
+    SELECT DISTINCT ON (alarm_id) * FROM triage
+    ORDER BY alarm_id, window_samples DESC, path = 'llm' DESC, path = 'specialist' DESC, stored_at DESC;
 CREATE TABLE IF NOT EXISTS dlq_replay (
     id bigserial PRIMARY KEY,
     source_partition integer NOT NULL,

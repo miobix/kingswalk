@@ -306,3 +306,43 @@
   window, skips shelved alarms and commits; a missed deadline is counted, not retried; the detector stamps the run's
   latest detector onset on a pre-trip alarm. The CI compose job checks the fault-6 run's six triage rows (both
   alarms at W 10, 20, 40, anchored at sample 101, IDV 6).
+
+## 11. Unit 10: floods
+- **Explanations** (`kingswalk/explain.py`): with `LLM_URL` set (compose: `KINGSWALK_LLM_URL`, empty by default), the
+  triage service asks the local LLM once per alarm, after its first specialist result, why the signals fit the
+  specialist's fault. The prompt names that fault and gives the evidence; it has no fault list. The answer is stored
+  as `path = llm` with the specialist's `fault_class`; a reply that names any other IDV is stored with a
+  `[names IDV(n), not the specialist's IDV(f)]` prefix and counted. Max 300 tokens, thinking off.
+- **Guards in front of the LLM** (in the triage service, not the dispatcher: deviation, the LLM is the scarce
+  resource and the service calls it): HIGH alarms are served before MEDIUM from one queue of 32; when it is full a new
+  HIGH evicts the oldest queued MEDIUM, anything else is refused. 4 workers (vLLM `max-num-seqs`). A token bucket in
+  Redis (1 call/s, burst 4, Lua on Redis's clock, shared by replicas; Redis down: fails open, the workers still bound
+  the load). A breaker opens after 5 failures in a row, for 30 s, then lets one probe through. Each call's timeout is
+  20 s or what is left of the stream's deadline minus 1 s, whichever is less. Whatever is not explained gets a
+  `path = shed` row with the reason (`queue full`, `evicted`, `circuit open`, `deadline`, `llm error <type>`); the
+  specialist rows stand.
+- **Streams end on silence:** `FollowRequest.idle_s` (field 2, added). `Follow` ends when the window has not grown for
+  that long; the dispatcher sets it to 10 samples of plant time at `--speed` (compose: `KINGSWALK_SPEED`, default 1),
+  so an alarm whose window outlives its run no longer holds its partition's offset until the deadline.
+- **Latest answer per alarm:** view `triage_current` (largest window; at equal window `llm`, then `specialist`).
+- **Flood read** (`python -m kingswalk.flood run --tag T` in the image, then `score --tag T` on the host;
+  `results/flood.json`, tag `flood10-a`): settings fixed before running. 100 simulator plants (seeds 101-200), three
+  distinct faults each at samples 160, 200, 240, fault 6 first on every 4th plant, 480 samples, all started together
+  at 100x; vLLM (Qwen3.5-4B w4a16) serving.
+
+  | | Alarms | System delay p50 / p95 / p99 | Alarm to first answer p95 | Explanation after first answer p50 / p95 | Shed |
+  |---|---|---|---|---|---|
+  | HIGH | 95 | 0.68 / 1.41 / 1.78 s | 1.41 s | 2.6 / 9.8 s | 0 |
+  | MEDIUM | 103 | 0.78 / 1.11 / 1.12 s | 14.3 s | 25.1 / 35.1 s | 11 (queue full) |
+
+  System delay: stored row minus ingest of the later of window end and raise (unit 9's definition). Alarm to first
+  answer: from ingest of the raising sample, so it includes the wait for the window (7 samples for a detector alarm;
+  none for a pre-trip alarm, whose window starts at the earlier detector alarm). 187 explanations, 0 name another
+  fault. Nothing lost: 48,000 of 48,000 samples stored, every alarm triaged, no deadline missed. HIGH alarms: 30 on
+  the 25 fault-6 plants, 65 on the other 75 (the pre-trip threshold was tuned on single faults; reported, not retuned).
+- **Tests:** breaker opens, probes once, closes or reopens; HIGH served first, a HIGH evicts the oldest MEDIUM and a
+  full queue sheds; the explanation keeps the specialist's fault and flags others; LLM errors shed and open the
+  breaker; a call that would outlive the deadline is not made; the bucket paces in Redis and fails open without it;
+  `Follow` adds exactly one explanation and ends on silence; `triage_current` picks the latest; the flood scenarios
+  are fixed and the scorer counts latency, shed, contradictions and losses (an unmeasured target reads as not
+  measured, not passed).

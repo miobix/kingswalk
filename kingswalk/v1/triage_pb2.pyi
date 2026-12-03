@@ -23,10 +23,12 @@ class AssessResponse(_message.Message):
     def __init__(self, result: _Optional[_Union[TriageResult, _Mapping]] = ...) -> None: ...
 
 class FollowRequest(_message.Message):
-    __slots__ = ("alarm",)
+    __slots__ = ("alarm", "idle_s")
     ALARM_FIELD_NUMBER: _ClassVar[int]
+    IDLE_S_FIELD_NUMBER: _ClassVar[int]
     alarm: _alarm_pb2.Alarm
-    def __init__(self, alarm: _Optional[_Union[_alarm_pb2.Alarm, _Mapping]] = ...) -> None: ...
+    idle_s: float
+    def __init__(self, alarm: _Optional[_Union[_alarm_pb2.Alarm, _Mapping]] = ..., idle_s: _Optional[float] = ...) -> None: ...
 
 class FollowResponse(_message.Message):
     __slots__ = ("result",)

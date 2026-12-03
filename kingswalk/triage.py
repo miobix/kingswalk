@@ -1,10 +1,12 @@
 """Alarm triage over gRPC: the triage service labels each alarm with the specialist as the window after its anchor
-fills (Follow) or on a window the caller sends (Assess); the dispatcher follows every unshelved alarm on the alarms
-topic with a deadline and stores each result in Postgres."""
+fills (Follow) or on a window the caller sends (Assess), and with an LLM configured adds one explanation of that
+label (or a shed answer under load); the dispatcher follows every unshelved alarm on the alarms topic with a deadline
+and stores each result in Postgres."""
 
 import argparse
 import asyncio
 import logging
+import os
 import signal
 import sys
 import time
@@ -17,7 +19,7 @@ import psycopg
 from confluent_kafka import Consumer, KafkaException, TopicPartition
 from google.protobuf.message import DecodeError
 
-from kingswalk import db, sim, specialist, stream
+from kingswalk import alarms, db, explain, sim, specialist, stream
 from kingswalk.alarms import TOPIC as ALARMS
 from kingswalk.detect import CONSECUTIVE
 from kingswalk.v1 import triage_pb2_grpc
@@ -29,6 +31,7 @@ log = logging.getLogger("kingswalk.triage")
 PORT = 50051
 POLL_S = 1.0  # ponytail: Follow polls event_log; LISTEN/NOTIFY if the poll load shows up in unit 11
 GROUP = "triage-dispatch"
+IDLE_SAMPLES = 10
 HEARTBEATS = {"serve": Path("/tmp/triage.alive"), "dispatch": Path("/tmp/dispatch.alive")}
 DB_DOWN = (psycopg.OperationalError, psycopg.InterfaceError)
 STORE = ("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, anchor_sample, "
@@ -45,10 +48,10 @@ def result(alarm: Alarm, model: specialist.Exported, x: np.ndarray, anchor: int)
 
 
 class Servicer(triage_pb2_grpc.TriageServiceServicer):
-    def __init__(self, model: specialist.Exported, url: str | None = None):
-        self.model, self.url = model, url
+    def __init__(self, model: specialist.Exported, url: str | None = None, explainer: explain.Explainer | None = None):
+        self.model, self.url, self.explainer = model, url, explainer
         self.conn: psycopg.AsyncConnection | None = None
-        self.counts = {"assessed": 0, "followed": 0, "results": 0, "cancelled": 0}
+        self.counts = {"assessed": 0, "followed": 0, "results": 0, "cancelled": 0, "idle": 0}
 
     async def _query(self, sql: str, args: tuple) -> list[tuple]:
         """Retries while Postgres is down; the caller's deadline bounds the wait."""
@@ -80,11 +83,16 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
         return AssessResponse(result=result(request.alarm, self.model, x, request.alarm.onset_sample))
 
     async def Follow(self, request, context):
+        """A result per trained window; with an explainer, one `llm` or `shed` answer after the first of them."""
         a = request.alarm
         self.counts["followed"] += 1
+        loop = asyncio.get_running_loop()
+        explaining: asyncio.Task | None = None
+        sent = False
         try:
             start = await self.anchor(a)
             rows: list[list[float]] = []
+            grew = loop.time()
             for w in self.model.ws:
                 while len(rows) < w:
                     got = await self._query(
@@ -95,21 +103,38 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
                         if n != start + len(rows):
                             break  # a gap: wait for the missing sample
                         rows.append(x)
+                        grew = loop.time()
+                    if explaining and explaining.done() and not sent:
+                        sent = True
+                        yield FollowResponse(result=explaining.result())
                     if len(rows) < w:
+                        if request.idle_s and loop.time() - grew > request.idle_s:
+                            self.counts["idle"] += 1  # the run ended or its producer died
+                            break
                         await asyncio.sleep(POLL_S)
+                if len(rows) < w:
+                    break
+                r = result(a, self.model, np.array(rows), start)
                 self.counts["results"] += 1
-                yield FollowResponse(result=result(a, self.model, np.array(rows), start))
+                yield FollowResponse(result=r)
+                if self.explainer and explaining is None and r.window_samples:
+                    z = (np.array(rows[:r.window_samples]) - self.model.mu) / self.model.sd
+                    explaining = asyncio.create_task(self.explainer.explain(a, r, z, context.time_remaining()))
+            if explaining and not sent:
+                yield FollowResponse(result=await explaining)
         except asyncio.CancelledError:
             self.counts["cancelled"] += 1  # deadline passed or the caller went away
+            if explaining:
+                explaining.cancel()
             raise
 
 
 async def serve(port: int = PORT, model: specialist.Exported | None = None, url: str | None = None,
                 ready: asyncio.Future | None = None, stop: asyncio.Event | None = None,
-                heartbeat: Path | None = None) -> Servicer:
+                heartbeat: Path | None = None, explainer: explain.Explainer | None = None) -> Servicer:
     """Serves until stop is set; ready gets (servicer, bound port) once listening (port 0 picks one)."""
     await asyncio.to_thread(lambda: db.connect(url).close())  # schema
-    s = Servicer(model or specialist.Exported.load(), url)
+    s = Servicer(model or specialist.Exported.load(), url, explainer)
     server = grpc.aio.server()
     triage_pb2_grpc.add_TriageServiceServicer_to_server(s, server)
     bound = server.add_insecure_port(f"0.0.0.0:{port}")
@@ -123,16 +148,18 @@ async def serve(port: int = PORT, model: specialist.Exported | None = None, url:
         if heartbeat:
             heartbeat.touch()
         if time.monotonic() - last > 60:
-            log.info("counts %s", s.counts)
+            log.info("counts %s%s", s.counts, f", explain {dict(explainer.counts)}" if explainer else "")
             last = time.monotonic()
         try:
             await asyncio.wait_for(stop.wait(), 5)
         except TimeoutError:
             pass
     await server.stop(5)
+    if explainer:
+        await explainer.close()
     if s.conn is not None:
         await s.conn.close()
-    log.info("stopped, counts %s", s.counts)
+    log.info("stopped, counts %s%s", s.counts, f", explain {dict(explainer.counts)}" if explainer else "")
     return s
 
 
@@ -143,8 +170,9 @@ def commit_points(seen: dict[int, int], inflight: dict[int, set[int]]) -> dict[i
 
 class Dispatcher:
     def __init__(self, bootstrap: str, target: str, deadline_s: float, url: str | None = None, topic: str = ALARMS,
-                 group: str = GROUP):
+                 group: str = GROUP, stream_idle_s: float = 0):
         self.bootstrap, self.target, self.deadline_s, self.url = bootstrap, target, deadline_s, url
+        self.stream_idle_s = stream_idle_s
         self.topic, self.group = topic, group
         self.seen: dict[int, int] = {}
         self.inflight: dict[int, set[int]] = {}
@@ -170,7 +198,8 @@ class Dispatcher:
     async def follow(self, stub, a: Alarm, part: int, offset: int) -> None:
         try:
             # wait_for_ready: a triage service that is down or restarting is waited for, within the same deadline
-            async for resp in stub.Follow(FollowRequest(alarm=a), timeout=self.deadline_s, wait_for_ready=True):
+            async for resp in stub.Follow(FollowRequest(alarm=a, idle_s=self.stream_idle_s), timeout=self.deadline_s,
+                                          wait_for_ready=True):
                 await self.store(resp.result)
         except grpc.aio.AioRpcError as e:
             if e.code() == grpc.StatusCode.DEADLINE_EXCEEDED:
@@ -258,6 +287,11 @@ def follow_deadline_s(speed: float) -> float:
     return (max(specialist.evalset.W_GRID) + 2 * CONSECUTIVE) * sim.SAMPLE_S / speed
 
 
+def follow_idle_s(speed: float) -> float:
+    """Wall time without a new sample after which a stream ends: IDLE_SAMPLES of plant time at the given pace."""
+    return IDLE_SAMPLES * sim.SAMPLE_S / speed
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="python -m kingswalk.triage", description=__doc__)
     p.add_argument("command", choices=["serve", "dispatch"])
@@ -276,10 +310,13 @@ def main(argv: list[str] | None = None) -> None:
         except NotImplementedError:  # Windows: Ctrl+C still stops it
             pass
         if a.command == "serve":
-            await serve(a.port, stop=stopping, heartbeat=HEARTBEATS["serve"])
+            llm = os.environ.get("LLM_URL")
+            await serve(a.port, stop=stopping, heartbeat=HEARTBEATS["serve"],
+                        explainer=explain.from_url(llm, alarms.redis_url()) if llm else None)
         else:
-            await Dispatcher(a.bootstrap, a.target, a.deadline or follow_deadline_s(a.speed)).run(
-                stop=stopping.is_set, heartbeat=HEARTBEATS["dispatch"])
+            await Dispatcher(a.bootstrap, a.target, a.deadline or follow_deadline_s(a.speed),
+                             stream_idle_s=follow_idle_s(a.speed)).run(stop=stopping.is_set,
+                                                                       heartbeat=HEARTBEATS["dispatch"])
 
     run_async(go())
 

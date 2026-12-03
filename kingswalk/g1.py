@@ -121,12 +121,12 @@ def sign_test(wins: int, losses: int) -> float:
     return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2**n)
 
 
-def ask(text: str, url: str = LLM_URL) -> str:
-    body = {"model": "llm", "temperature": 0, "max_tokens": MAX_TOKENS,
+def ask(text: str, url: str = LLM_URL, max_tokens: int = MAX_TOKENS, timeout: float = 300) -> str:
+    body = {"model": "llm", "temperature": 0, "max_tokens": max_tokens,
             "chat_template_kwargs": {"enable_thinking": False},
             "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}]}
     req = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=300) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.load(r)["choices"][0]["message"]["content"]
 
 
