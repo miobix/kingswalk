@@ -1,0 +1,3124 @@
+{
+ "run_id": "u11-100x-100",
+ "note": "idle PC; only this Claude Code session",
+ "speed": 100.0,
+ "plants": 100,
+ "samples_per_plant": 240,
+ "rate_samples_per_s": 55.6,
+ "onset": 60,
+ "seeds": [
+  201,
+  220
+ ],
+ "pg_skew_s": 0.0,
+ "t0": 1796304204.7671168,
+ "produced": 24000,
+ "slip_p99_s": 0.0006556510925292969,
+ "slip_max_s": 0.007063388824462891,
+ "drained": true,
+ "drain_s": 12,
+ "stored": 24000,
+ "ingest_lag_s": {
+  "p50": 0.5222402811050415,
+  "p95": 0.9786560177803039,
+  "p99": 1.0193289017677307,
+  "max": 1.0405163764953613
+ },
+ "last_sample_lag_s": 1.0235404968261719,
+ "alarms": 105,
+ "alarm_s": {
+  "p50": 0.396537,
+  "p95": 1.1075198,
+  "p99": 1.56350192,
+  "max": "1.820070"
+ },
+ "unshelved_alarms": 100,
+ "triaged_alarms": 100,
+ "alarms_too_late_for_a_window": 5,
+ "first_triage_s": {
+  "p50": 0.221972,
+  "p95": 1.0278302,
+  "p99": 1.7048744399999958,
+  "max": "1.743585"
+ },
+ "event_log_bytes_per_row": 656,
+ "group_lag": {
+  "ingest": {
+   "max": 58,
+   "end": 0
+  },
+  "detector": {
+   "max": 60,
+   "end": 0
+  },
+  "alarm-projection": {
+   "max": 3,
+   "end": 0
+  },
+  "triage-dispatch": {
+   "max": 75,
+   "end": 0
+  }
+ },
+ "services": {
+  "alarm-projection": {
+   "cpu_max": 4.61,
+   "cpu_mean": 0.5,
+   "mem_max_mib": 35
+  },
+  "app": {
+   "cpu_max": 20.84,
+   "cpu_mean": 0.7,
+   "mem_max_mib": 58
+  },
+  "db": {
+   "cpu_max": 6.17,
+   "cpu_mean": 1.8,
+   "mem_max_mib": 666
+  },
+  "detector": {
+   "cpu_max": 11.23,
+   "cpu_mean": 5.3,
+   "mem_max_mib": 106
+  },
+  "ingest": {
+   "cpu_max": 7.27,
+   "cpu_mean": 2.3,
+   "mem_max_mib": 35
+  },
+  "kafka": {
+   "cpu_max": 228.72,
+   "cpu_mean": 29.4,
+   "mem_max_mib": 894
+  },
+  "redis": {
+   "cpu_max": 3.18,
+   "cpu_mean": 0.9,
+   "mem_max_mib": 12
+  },
+  "triage": {
+   "cpu_max": 4.78,
+   "cpu_mean": 0.7,
+   "mem_max_mib": 120
+  },
+  "triage-dispatch": {
+   "cpu_max": 4.69,
+   "cpu_mean": 0.6,
+   "mem_max_mib": 128
+  }
+ },
+ "series": [
+  {
+   "t": 1796304200.4264839,
+   "lag": {
+    "ingest": 0,
+    "detector": 0,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.2,
+     122
+    ],
+    "triage": [
+     0.05,
+     114
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     0.06,
+     105
+    ],
+    "ingest": [
+     0.07,
+     34
+    ],
+    "alarm-projection": [
+     0.07,
+     34
+    ],
+    "redis": [
+     0.14,
+     11
+    ],
+    "kafka": [
+     1.15,
+     772
+    ],
+    "db": [
+     0.03,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304207.7654932,
+   "lag": {
+    "ingest": 55,
+    "detector": 16,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.14,
+     122
+    ],
+    "triage": [
+     0.08,
+     114
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     7.99,
+     105
+    ],
+    "ingest": [
+     6.35,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     3.02,
+     11
+    ],
+    "kafka": [
+     6.34,
+     773
+    ],
+    "db": [
+     0.49,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304214.976555,
+   "lag": {
+    "ingest": 4,
+    "detector": 16,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.2,
+     122
+    ],
+    "triage": [
+     0.04,
+     114
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     3.44,
+     105
+    ],
+    "ingest": [
+     1.82,
+     34
+    ],
+    "alarm-projection": [
+     0.07,
+     34
+    ],
+    "redis": [
+     0.14,
+     11
+    ],
+    "kafka": [
+     6.24,
+     773
+    ],
+    "db": [
+     0.46,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304221.2951632,
+   "lag": {
+    "ingest": 16,
+    "detector": 25,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.18,
+     122
+    ],
+    "triage": [
+     0.05,
+     114
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     4.09,
+     105
+    ],
+    "ingest": [
+     1.99,
+     34
+    ],
+    "alarm-projection": [
+     0.04,
+     34
+    ],
+    "redis": [
+     0.14,
+     11
+    ],
+    "kafka": [
+     106.69,
+     773
+    ],
+    "db": [
+     5.15,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304228.5160346,
+   "lag": {
+    "ingest": 24,
+    "detector": 26,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.15,
+     122
+    ],
+    "triage": [
+     0.05,
+     114
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     4.31,
+     106
+    ],
+    "ingest": [
+     2.05,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     2.88,
+     11
+    ],
+    "kafka": [
+     6.4,
+     773
+    ],
+    "db": [
+     0.55,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304235.732316,
+   "lag": {
+    "ingest": 29,
+    "detector": 26,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.17,
+     122
+    ],
+    "triage": [
+     0.04,
+     114
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     3.5,
+     106
+    ],
+    "ingest": [
+     2.07,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.13,
+     11
+    ],
+    "kafka": [
+     5.79,
+     773
+    ],
+    "db": [
+     0.57,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304242.9303348,
+   "lag": {
+    "ingest": 33,
+    "detector": 25,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.15,
+     122
+    ],
+    "triage": [
+     0.05,
+     114
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     3.5,
+     106
+    ],
+    "ingest": [
+     1.76,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.13,
+     11
+    ],
+    "kafka": [
+     67.79,
+     822
+    ],
+    "db": [
+     5.49,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304250.255042,
+   "lag": {
+    "ingest": 46,
+    "detector": 32,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.17,
+     122
+    ],
+    "triage": [
+     0.04,
+     114
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     3.33,
+     106
+    ],
+    "ingest": [
+     1.78,
+     34
+    ],
+    "alarm-projection": [
+     0.07,
+     34
+    ],
+    "redis": [
+     0.13,
+     11
+    ],
+    "kafka": [
+     5.75,
+     774
+    ],
+    "db": [
+     0.47,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304257.4539797,
+   "lag": {
+    "ingest": 51,
+    "detector": 30,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.19,
+     122
+    ],
+    "triage": [
+     0.07,
+     114
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     4.82,
+     106
+    ],
+    "ingest": [
+     1.9,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.17,
+     11
+    ],
+    "kafka": [
+     6.16,
+     774
+    ],
+    "db": [
+     5.63,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304264.6597362,
+   "lag": {
+    "ingest": 58,
+    "detector": 26,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.16,
+     122
+    ],
+    "triage": [
+     0.04,
+     114
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     4.93,
+     106
+    ],
+    "ingest": [
+     1.73,
+     34
+    ],
+    "alarm-projection": [
+     0.04,
+     34
+    ],
+    "redis": [
+     0.14,
+     11
+    ],
+    "kafka": [
+     5.14,
+     774
+    ],
+    "db": [
+     0.44,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304271.3319526,
+   "lag": {
+    "ingest": 33,
+    "detector": 48,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     4.11,
+     122
+    ],
+    "triage": [
+     0.04,
+     114
+    ],
+    "app": [
+     0.09,
+     47
+    ],
+    "detector": [
+     4.27,
+     106
+    ],
+    "ingest": [
+     1.7,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.15,
+     11
+    ],
+    "kafka": [
+     4.86,
+     774
+    ],
+    "db": [
+     0.8,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304278.5675693,
+   "lag": {
+    "ingest": 41,
+    "detector": 45,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.16,
+     122
+    ],
+    "triage": [
+     0.08,
+     114
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     11.23,
+     106
+    ],
+    "ingest": [
+     7.27,
+     35
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     2.82,
+     11
+    ],
+    "kafka": [
+     228.72,
+     891
+    ],
+    "db": [
+     0.69,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304285.7660954,
+   "lag": {
+    "ingest": 45,
+    "detector": 40,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.17,
+     122
+    ],
+    "triage": [
+     0.04,
+     114
+    ],
+    "app": [
+     0.09,
+     47
+    ],
+    "detector": [
+     4.42,
+     106
+    ],
+    "ingest": [
+     1.79,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.13,
+     11
+    ],
+    "kafka": [
+     5.24,
+     775
+    ],
+    "db": [
+     0.46,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304292.980618,
+   "lag": {
+    "ingest": 51,
+    "detector": 34,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     4.36,
+     122
+    ],
+    "triage": [
+     0.04,
+     114
+    ],
+    "app": [
+     17.49,
+     58
+    ],
+    "detector": [
+     5.02,
+     106
+    ],
+    "ingest": [
+     1.82,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.13,
+     11
+    ],
+    "kafka": [
+     5.4,
+     774
+    ],
+    "db": [
+     6.17,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304300.3105993,
+   "lag": {
+    "ingest": 7,
+    "detector": 36,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.19,
+     122
+    ],
+    "triage": [
+     0.05,
+     114
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     4.68,
+     106
+    ],
+    "ingest": [
+     2.27,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.15,
+     11
+    ],
+    "kafka": [
+     6.06,
+     782
+    ],
+    "db": [
+     0.66,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304307.536243,
+   "lag": {
+    "ingest": 14,
+    "detector": 32,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.17,
+     122
+    ],
+    "triage": [
+     0.06,
+     114
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     4.93,
+     106
+    ],
+    "ingest": [
+     2.0,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     0.15,
+     11
+    ],
+    "kafka": [
+     5.84,
+     775
+    ],
+    "db": [
+     5.79,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304314.737611,
+   "lag": {
+    "ingest": 19,
+    "detector": 27,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.16,
+     122
+    ],
+    "triage": [
+     0.06,
+     114
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     5.0,
+     106
+    ],
+    "ingest": [
+     1.98,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     3.02,
+     11
+    ],
+    "kafka": [
+     56.97,
+     776
+    ],
+    "db": [
+     0.5,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304321.4086747,
+   "lag": {
+    "ingest": 51,
+    "detector": 46,
+    "alarm-projection": 3,
+    "triage-dispatch": 30
+   },
+   "cpu": {
+    "triage-dispatch": [
+     2.66,
+     128
+    ],
+    "triage": [
+     1.03,
+     114
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     5.18,
+     106
+    ],
+    "ingest": [
+     3.34,
+     34
+    ],
+    "alarm-projection": [
+     0.09,
+     34
+    ],
+    "redis": [
+     0.29,
+     11
+    ],
+    "kafka": [
+     6.19,
+     775
+    ],
+    "db": [
+     1.21,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304328.625482,
+   "lag": {
+    "ingest": 56,
+    "detector": 41,
+    "alarm-projection": 0,
+    "triage-dispatch": 40
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.73,
+     122
+    ],
+    "triage": [
+     1.45,
+     114
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.16,
+     106
+    ],
+    "ingest": [
+     6.06,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     2.62,
+     11
+    ],
+    "kafka": [
+     4.89,
+     776
+    ],
+    "db": [
+     0.98,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304335.8390994,
+   "lag": {
+    "ingest": 7,
+    "detector": 34,
+    "alarm-projection": 0,
+    "triage-dispatch": 48
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.51,
+     122
+    ],
+    "triage": [
+     1.51,
+     115
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     5.26,
+     106
+    ],
+    "ingest": [
+     1.84,
+     34
+    ],
+    "alarm-projection": [
+     0.16,
+     34
+    ],
+    "redis": [
+     0.31,
+     11
+    ],
+    "kafka": [
+     118.22,
+     837
+    ],
+    "db": [
+     0.94,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304343.065857,
+   "lag": {
+    "ingest": 13,
+    "detector": 27,
+    "alarm-projection": 1,
+    "triage-dispatch": 63
+   },
+   "cpu": {
+    "triage-dispatch": [
+     4.69,
+     122
+    ],
+    "triage": [
+     1.51,
+     116
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     6.15,
+     106
+    ],
+    "ingest": [
+     1.91,
+     34
+    ],
+    "alarm-projection": [
+     0.16,
+     34
+    ],
+    "redis": [
+     0.38,
+     11
+    ],
+    "kafka": [
+     5.65,
+     777
+    ],
+    "db": [
+     0.96,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304350.349355,
+   "lag": {
+    "ingest": 23,
+    "detector": 23,
+    "alarm-projection": 0,
+    "triage-dispatch": 65
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.29,
+     122
+    ],
+    "triage": [
+     1.94,
+     116
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     5.82,
+     106
+    ],
+    "ingest": [
+     2.33,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.35,
+     11
+    ],
+    "kafka": [
+     5.77,
+     776
+    ],
+    "db": [
+     1.12,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304357.5736737,
+   "lag": {
+    "ingest": 29,
+    "detector": 15,
+    "alarm-projection": 0,
+    "triage-dispatch": 65
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.21,
+     122
+    ],
+    "triage": [
+     1.52,
+     117
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.24,
+     106
+    ],
+    "ingest": [
+     2.03,
+     34
+    ],
+    "alarm-projection": [
+     4.59,
+     34
+    ],
+    "redis": [
+     0.32,
+     11
+    ],
+    "kafka": [
+     5.59,
+     777
+    ],
+    "db": [
+     1.03,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304364.771799,
+   "lag": {
+    "ingest": 33,
+    "detector": 6,
+    "alarm-projection": 0,
+    "triage-dispatch": 75
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.37,
+     122
+    ],
+    "triage": [
+     1.86,
+     118
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     5.33,
+     106
+    ],
+    "ingest": [
+     1.7,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     2.67,
+     11
+    ],
+    "kafka": [
+     4.83,
+     777
+    ],
+    "db": [
+     1.07,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304371.4357383,
+   "lag": {
+    "ingest": 10,
+    "detector": 25,
+    "alarm-projection": 0,
+    "triage-dispatch": 75
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.55,
+     122
+    ],
+    "triage": [
+     1.85,
+     118
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     5.66,
+     106
+    ],
+    "ingest": [
+     1.95,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     0.36,
+     11
+    ],
+    "kafka": [
+     177.04,
+     894
+    ],
+    "db": [
+     1.24,
+     663
+    ]
+   }
+  },
+  {
+   "t": 1796304378.6640427,
+   "lag": {
+    "ingest": 16,
+    "detector": 18,
+    "alarm-projection": 0,
+    "triage-dispatch": 75
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.17,
+     122
+    ],
+    "triage": [
+     1.58,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     9.61,
+     106
+    ],
+    "ingest": [
+     6.1,
+     34
+    ],
+    "alarm-projection": [
+     0.04,
+     34
+    ],
+    "redis": [
+     0.39,
+     11
+    ],
+    "kafka": [
+     5.18,
+     777
+    ],
+    "db": [
+     5.88,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304385.8728116,
+   "lag": {
+    "ingest": 22,
+    "detector": 8,
+    "alarm-projection": 0,
+    "triage-dispatch": 68
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.71,
+     122
+    ],
+    "triage": [
+     1.88,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.33,
+     106
+    ],
+    "ingest": [
+     1.94,
+     34
+    ],
+    "alarm-projection": [
+     0.04,
+     34
+    ],
+    "redis": [
+     0.34,
+     11
+    ],
+    "kafka": [
+     4.68,
+     777
+    ],
+    "db": [
+     1.03,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304393.0730648,
+   "lag": {
+    "ingest": 28,
+    "detector": 58,
+    "alarm-projection": 0,
+    "triage-dispatch": 39
+   },
+   "cpu": {
+    "triage-dispatch": [
+     4.14,
+     123
+    ],
+    "triage": [
+     0.86,
+     119
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     5.07,
+     106
+    ],
+    "ingest": [
+     1.71,
+     34
+    ],
+    "alarm-projection": [
+     0.08,
+     34
+    ],
+    "redis": [
+     0.31,
+     11
+    ],
+    "kafka": [
+     4.39,
+     777
+    ],
+    "db": [
+     0.8,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304400.379621,
+   "lag": {
+    "ingest": 38,
+    "detector": 54,
+    "alarm-projection": 0,
+    "triage-dispatch": 35
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.63,
+     122
+    ],
+    "triage": [
+     1.12,
+     119
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     5.36,
+     106
+    ],
+    "ingest": [
+     2.03,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     0.4,
+     11
+    ],
+    "kafka": [
+     6.57,
+     780
+    ],
+    "db": [
+     0.9,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304407.622729,
+   "lag": {
+    "ingest": 46,
+    "detector": 46,
+    "alarm-projection": 0,
+    "triage-dispatch": 25
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.59,
+     122
+    ],
+    "triage": [
+     0.69,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.4,
+     106
+    ],
+    "ingest": [
+     1.8,
+     34
+    ],
+    "alarm-projection": [
+     4.09,
+     34
+    ],
+    "redis": [
+     0.36,
+     11
+    ],
+    "kafka": [
+     5.22,
+     778
+    ],
+    "db": [
+     0.68,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304414.8297184,
+   "lag": {
+    "ingest": 51,
+    "detector": 36,
+    "alarm-projection": 0,
+    "triage-dispatch": 15
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.18,
+     122
+    ],
+    "triage": [
+     4.27,
+     119
+    ],
+    "app": [
+     20.84,
+     47
+    ],
+    "detector": [
+     5.66,
+     106
+    ],
+    "ingest": [
+     1.91,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     2.97,
+     11
+    ],
+    "kafka": [
+     5.78,
+     778
+    ],
+    "db": [
+     5.88,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304421.4666274,
+   "lag": {
+    "ingest": 24,
+    "detector": 53,
+    "alarm-projection": 0,
+    "triage-dispatch": 15
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.35,
+     123
+    ],
+    "triage": [
+     0.64,
+     119
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     6.64,
+     106
+    ],
+    "ingest": [
+     2.06,
+     34
+    ],
+    "alarm-projection": [
+     0.22,
+     34
+    ],
+    "redis": [
+     0.48,
+     11
+    ],
+    "kafka": [
+     6.74,
+     778
+    ],
+    "db": [
+     1.23,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304428.6988535,
+   "lag": {
+    "ingest": 30,
+    "detector": 44,
+    "alarm-projection": 0,
+    "triage-dispatch": 10
+   },
+   "cpu": {
+    "triage-dispatch": [
+     1.22,
+     122
+    ],
+    "triage": [
+     1.16,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     10.29,
+     106
+    ],
+    "ingest": [
+     6.68,
+     34
+    ],
+    "alarm-projection": [
+     0.21,
+     34
+    ],
+    "redis": [
+     0.42,
+     11
+    ],
+    "kafka": [
+     177.0,
+     856
+    ],
+    "db": [
+     1.09,
+     666
+    ]
+   }
+  },
+  {
+   "t": 1796304435.9063277,
+   "lag": {
+    "ingest": 35,
+    "detector": 34,
+    "alarm-projection": 0,
+    "triage-dispatch": 10
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.2,
+     123
+    ],
+    "triage": [
+     0.21,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.01,
+     106
+    ],
+    "ingest": [
+     1.65,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     0.34,
+     11
+    ],
+    "kafka": [
+     4.08,
+     779
+    ],
+    "db": [
+     0.45,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304443.1283638,
+   "lag": {
+    "ingest": 43,
+    "detector": 25,
+    "alarm-projection": 0,
+    "triage-dispatch": 15
+   },
+   "cpu": {
+    "triage-dispatch": [
+     4.26,
+     123
+    ],
+    "triage": [
+     0.32,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.44,
+     106
+    ],
+    "ingest": [
+     2.3,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     0.37,
+     11
+    ],
+    "kafka": [
+     4.66,
+     779
+    ],
+    "db": [
+     0.53,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304450.444518,
+   "lag": {
+    "ingest": 53,
+    "detector": 21,
+    "alarm-projection": 0,
+    "triage-dispatch": 15
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.19,
+     122
+    ],
+    "triage": [
+     0.29,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.76,
+     106
+    ],
+    "ingest": [
+     1.86,
+     34
+    ],
+    "alarm-projection": [
+     0.04,
+     34
+    ],
+    "redis": [
+     0.39,
+     11
+    ],
+    "kafka": [
+     5.2,
+     780
+    ],
+    "db": [
+     0.57,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304457.646222,
+   "lag": {
+    "ingest": 2,
+    "detector": 10,
+    "alarm-projection": 0,
+    "triage-dispatch": 15
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.18,
+     122
+    ],
+    "triage": [
+     0.27,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.27,
+     106
+    ],
+    "ingest": [
+     1.75,
+     35
+    ],
+    "alarm-projection": [
+     4.0,
+     34
+    ],
+    "redis": [
+     0.37,
+     11
+    ],
+    "kafka": [
+     4.76,
+     780
+    ],
+    "db": [
+     0.56,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304464.8447435,
+   "lag": {
+    "ingest": 8,
+    "detector": 59,
+    "alarm-projection": 0,
+    "triage-dispatch": 15
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.19,
+     122
+    ],
+    "triage": [
+     4.35,
+     119
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     5.96,
+     106
+    ],
+    "ingest": [
+     1.94,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.43,
+     11
+    ],
+    "kafka": [
+     96.78,
+     779
+    ],
+    "db": [
+     5.69,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304471.5216894,
+   "lag": {
+    "ingest": 40,
+    "detector": 19,
+    "alarm-projection": 0,
+    "triage-dispatch": 15
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.21,
+     122
+    ],
+    "triage": [
+     0.33,
+     119
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     6.03,
+     106
+    ],
+    "ingest": [
+     1.88,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.44,
+     11
+    ],
+    "kafka": [
+     5.92,
+     780
+    ],
+    "db": [
+     0.54,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304478.7212448,
+   "lag": {
+    "ingest": 46,
+    "detector": 8,
+    "alarm-projection": 0,
+    "triage-dispatch": 15
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.18,
+     122
+    ],
+    "triage": [
+     0.27,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.34,
+     106
+    ],
+    "ingest": [
+     1.83,
+     34
+    ],
+    "alarm-projection": [
+     0.07,
+     34
+    ],
+    "redis": [
+     0.37,
+     11
+    ],
+    "kafka": [
+     5.27,
+     780
+    ],
+    "db": [
+     0.54,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304485.9202743,
+   "lag": {
+    "ingest": 51,
+    "detector": 58,
+    "alarm-projection": 0,
+    "triage-dispatch": 15
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.15,
+     122
+    ],
+    "triage": [
+     0.28,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     3.88,
+     106
+    ],
+    "ingest": [
+     1.89,
+     34
+    ],
+    "alarm-projection": [
+     0.04,
+     34
+    ],
+    "redis": [
+     0.31,
+     11
+    ],
+    "kafka": [
+     52.67,
+     819
+    ],
+    "db": [
+     0.61,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304493.1352906,
+   "lag": {
+    "ingest": 57,
+    "detector": 47,
+    "alarm-projection": 0,
+    "triage-dispatch": 5
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.22,
+     123
+    ],
+    "triage": [
+     0.2,
+     119
+    ],
+    "app": [
+     0.09,
+     47
+    ],
+    "detector": [
+     7.18,
+     106
+    ],
+    "ingest": [
+     1.83,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     0.31,
+     11
+    ],
+    "kafka": [
+     5.61,
+     780
+    ],
+    "db": [
+     0.51,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304500.4715219,
+   "lag": {
+    "ingest": 12,
+    "detector": 43,
+    "alarm-projection": 0,
+    "triage-dispatch": 5
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.21,
+     122
+    ],
+    "triage": [
+     0.21,
+     119
+    ],
+    "app": [
+     0.13,
+     47
+    ],
+    "detector": [
+     5.99,
+     106
+    ],
+    "ingest": [
+     2.36,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     2.84,
+     11
+    ],
+    "kafka": [
+     6.25,
+     780
+    ],
+    "db": [
+     5.48,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304507.7072861,
+   "lag": {
+    "ingest": 19,
+    "detector": 32,
+    "alarm-projection": 0,
+    "triage-dispatch": 5
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.24,
+     122
+    ],
+    "triage": [
+     0.08,
+     119
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     5.66,
+     106
+    ],
+    "ingest": [
+     1.85,
+     34
+    ],
+    "alarm-projection": [
+     3.94,
+     34
+    ],
+    "redis": [
+     0.4,
+     11
+    ],
+    "kafka": [
+     5.3,
+     780
+    ],
+    "db": [
+     0.45,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304514.9245636,
+   "lag": {
+    "ingest": 25,
+    "detector": 22,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.22,
+     122
+    ],
+    "triage": [
+     4.17,
+     119
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     5.73,
+     106
+    ],
+    "ingest": [
+     3.27,
+     34
+    ],
+    "alarm-projection": [
+     0.07,
+     34
+    ],
+    "redis": [
+     0.42,
+     11
+    ],
+    "kafka": [
+     6.02,
+     781
+    ],
+    "db": [
+     1.12,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304521.5644274,
+   "lag": {
+    "ingest": 55,
+    "detector": 40,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.19,
+     122
+    ],
+    "triage": [
+     0.05,
+     119
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     6.58,
+     106
+    ],
+    "ingest": [
+     1.92,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.45,
+     11
+    ],
+    "kafka": [
+     218.6,
+     891
+    ],
+    "db": [
+     0.47,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304528.8111882,
+   "lag": {
+    "ingest": 7,
+    "detector": 32,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.18,
+     122
+    ],
+    "triage": [
+     0.04,
+     119
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     5.48,
+     106
+    ],
+    "ingest": [
+     1.93,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.38,
+     11
+    ],
+    "kafka": [
+     4.78,
+     782
+    ],
+    "db": [
+     0.45,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304536.0273688,
+   "lag": {
+    "ingest": 13,
+    "detector": 22,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.17,
+     122
+    ],
+    "triage": [
+     0.07,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.95,
+     106
+    ],
+    "ingest": [
+     1.84,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.4,
+     11
+    ],
+    "kafka": [
+     5.25,
+     781
+    ],
+    "db": [
+     5.65,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304543.2369797,
+   "lag": {
+    "ingest": 18,
+    "detector": 12,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.18,
+     122
+    ],
+    "triage": [
+     0.05,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.63,
+     106
+    ],
+    "ingest": [
+     1.82,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.4,
+     11
+    ],
+    "kafka": [
+     5.62,
+     782
+    ],
+    "db": [
+     0.85,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304550.5233216,
+   "lag": {
+    "ingest": 29,
+    "detector": 8,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.2,
+     122
+    ],
+    "triage": [
+     0.05,
+     119
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     5.71,
+     106
+    ],
+    "ingest": [
+     1.89,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     3.1,
+     11
+    ],
+    "kafka": [
+     5.77,
+     782
+    ],
+    "db": [
+     6.01,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304557.720594,
+   "lag": {
+    "ingest": 34,
+    "detector": 55,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.18,
+     122
+    ],
+    "triage": [
+     0.06,
+     119
+    ],
+    "app": [
+     0.09,
+     47
+    ],
+    "detector": [
+     6.75,
+     106
+    ],
+    "ingest": [
+     2.04,
+     34
+    ],
+    "alarm-projection": [
+     4.27,
+     35
+    ],
+    "redis": [
+     0.4,
+     11
+    ],
+    "kafka": [
+     6.71,
+     782
+    ],
+    "db": [
+     0.52,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304565.01378,
+   "lag": {
+    "ingest": 44,
+    "detector": 45,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.18,
+     122
+    ],
+    "triage": [
+     4.09,
+     119
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     5.67,
+     106
+    ],
+    "ingest": [
+     1.89,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.41,
+     11
+    ],
+    "kafka": [
+     5.69,
+     782
+    ],
+    "db": [
+     0.49,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304571.6054866,
+   "lag": {
+    "ingest": 15,
+    "detector": 60,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.21,
+     122
+    ],
+    "triage": [
+     0.05,
+     119
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     5.85,
+     106
+    ],
+    "ingest": [
+     1.74,
+     34
+    ],
+    "alarm-projection": [
+     0.08,
+     34
+    ],
+    "redis": [
+     0.43,
+     11
+    ],
+    "kafka": [
+     8.04,
+     783
+    ],
+    "db": [
+     0.77,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304578.836118,
+   "lag": {
+    "ingest": 22,
+    "detector": 52,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.2,
+     122
+    ],
+    "triage": [
+     0.04,
+     119
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     5.55,
+     106
+    ],
+    "ingest": [
+     1.78,
+     34
+    ],
+    "alarm-projection": [
+     3.95,
+     34
+    ],
+    "redis": [
+     0.41,
+     11
+    ],
+    "kafka": [
+     82.8,
+     840
+    ],
+    "db": [
+     0.43,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304586.0405622,
+   "lag": {
+    "ingest": 27,
+    "detector": 41,
+    "alarm-projection": 0,
+    "triage-dispatch": 4
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.47,
+     122
+    ],
+    "triage": [
+     0.08,
+     119
+    ],
+    "app": [
+     0.11,
+     47
+    ],
+    "detector": [
+     5.9,
+     106
+    ],
+    "ingest": [
+     1.88,
+     34
+    ],
+    "alarm-projection": [
+     0.07,
+     34
+    ],
+    "redis": [
+     3.18,
+     11
+    ],
+    "kafka": [
+     5.64,
+     782
+    ],
+    "db": [
+     5.88,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304593.2406213,
+   "lag": {
+    "ingest": 33,
+    "detector": 31,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.2,
+     122
+    ],
+    "triage": [
+     0.05,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.41,
+     106
+    ],
+    "ingest": [
+     1.85,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.39,
+     11
+    ],
+    "kafka": [
+     6.02,
+     783
+    ],
+    "db": [
+     0.44,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304600.5770786,
+   "lag": {
+    "ingest": 46,
+    "detector": 29,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.17,
+     122
+    ],
+    "triage": [
+     0.05,
+     119
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     9.72,
+     106
+    ],
+    "ingest": [
+     6.03,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     3.0,
+     11
+    ],
+    "kafka": [
+     5.65,
+     783
+    ],
+    "db": [
+     0.46,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304607.7803464,
+   "lag": {
+    "ingest": 51,
+    "detector": 20,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.17,
+     122
+    ],
+    "triage": [
+     0.06,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.8,
+     106
+    ],
+    "ingest": [
+     3.18,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     0.45,
+     11
+    ],
+    "kafka": [
+     9.48,
+     784
+    ],
+    "db": [
+     0.83,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304614.9872775,
+   "lag": {
+    "ingest": 56,
+    "detector": 11,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.21,
+     122
+    ],
+    "triage": [
+     4.78,
+     120
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     6.58,
+     106
+    ],
+    "ingest": [
+     2.43,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     0.51,
+     11
+    ],
+    "kafka": [
+     222.97,
+     892
+    ],
+    "db": [
+     0.57,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304621.6449168,
+   "lag": {
+    "ingest": 30,
+    "detector": 29,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.23,
+     122
+    ],
+    "triage": [
+     0.06,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     6.33,
+     106
+    ],
+    "ingest": [
+     1.93,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     2.36,
+     11
+    ],
+    "kafka": [
+     5.82,
+     784
+    ],
+    "db": [
+     5.9,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304628.8592024,
+   "lag": {
+    "ingest": 36,
+    "detector": 18,
+    "alarm-projection": 0,
+    "triage-dispatch": 2
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.67,
+     122
+    ],
+    "triage": [
+     1.06,
+     119
+    ],
+    "app": [
+     0.1,
+     47
+    ],
+    "detector": [
+     5.26,
+     106
+    ],
+    "ingest": [
+     1.93,
+     34
+    ],
+    "alarm-projection": [
+     4.61,
+     34
+    ],
+    "redis": [
+     0.38,
+     11
+    ],
+    "kafka": [
+     4.75,
+     784
+    ],
+    "db": [
+     0.84,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304636.0823326,
+   "lag": {
+    "ingest": 43,
+    "detector": 8,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.18,
+     122
+    ],
+    "triage": [
+     0.06,
+     119
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     0.06,
+     106
+    ],
+    "ingest": [
+     0.56,
+     34
+    ],
+    "alarm-projection": [
+     0.05,
+     34
+    ],
+    "redis": [
+     2.87,
+     12
+    ],
+    "kafka": [
+     0.89,
+     784
+    ],
+    "db": [
+     0.25,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304643.284153,
+   "lag": {
+    "ingest": 0,
+    "detector": 0,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.2,
+     122
+    ],
+    "triage": [
+     0.06,
+     119
+    ],
+    "app": [
+     0.12,
+     47
+    ],
+    "detector": [
+     0.06,
+     106
+    ],
+    "ingest": [
+     0.07,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     0.15,
+     11
+    ],
+    "kafka": [
+     1.09,
+     784
+    ],
+    "db": [
+     0.06,
+     664
+    ]
+   }
+  },
+  {
+   "t": 1796304646.7536652,
+   "lag": {
+    "ingest": 0,
+    "detector": 0,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "triage-dispatch": [
+     0.15,
+     122
+    ],
+    "triage": [
+     0.05,
+     119
+    ],
+    "app": [
+     0.13,
+     47
+    ],
+    "detector": [
+     0.05,
+     106
+    ],
+    "ingest": [
+     0.06,
+     34
+    ],
+    "alarm-projection": [
+     0.06,
+     34
+    ],
+    "redis": [
+     2.66,
+     11
+    ],
+    "kafka": [
+     0.95,
+     784
+    ],
+    "db": [
+     5.71,
+     664
+    ]
+   }
+  }
+ ],
+ "verdict": {
+  "result": "pass",
+  "why": []
+ }
+}

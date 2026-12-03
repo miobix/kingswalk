@@ -355,3 +355,35 @@
   `LISTEN/NOTIFY` for `Follow` (the 1 s poll still dominates the system delay).
 - **Still no database backup service:** explanations now cost GPU time to redo (about 3 min for this flood at 1/s),
   still small. Revisit when the agent's answers arrive.
+
+## 2026-12-04 Unit 11: load test
+- **k6 dropped** (deviation from the plan): the API serves only `/health`, so k6 would time a Postgres ping; the load
+  enters through Kafka. k6 comes back with the first read endpoint.
+- **LLM off:** the GPU limit (about one explanation a second, shed beyond it) was measured by the unit 10 flood; with
+  the LLM on it would hide the CPU limit.
+- **Generator apart from the system under test:** each flood plant runs its own simulator process, so 1,000 plants
+  would have measured the generator. Runs are generated once and replayed from memory under fresh plant and run ids
+  (samples already seen are skipped before any detection math, and the repeat key holds for a day, so reused ids would
+  time a detector doing nothing). Its send slip is reported and voids a cell above 1 s p99 (under 1 ms in every cell).
+- **Lag from the schedule, not a new column:** pacing is fixed, so each sample's due time is known; the Postgres clock
+  offset from the host is measured per cell (0.0 s on this machine) and removed.
+- **Pass rule fixed before any run** (the plan's SLO targets): ingest lag p99 under 30 s, last sample within 30 s,
+  detection to alarm p95 under 5 s, nothing lost. A measurement: no constant is tuned from it.
+- **Loss count narrowed after the smoke run** (deviation, side-agent note): the smoke (10 plants, 80 samples, not a
+  result) failed with 6 of 8 alarms triaged; the 2 others started at samples 74 and 75, so the run ended before a
+  10-sample window could fill. Alarms without room for a window are now reported apart, not counted. Made after
+  seeing data, before any grid cell; under the original rule every cell keeps its verdict (all unshelved alarms were
+  triaged, including the late-onset pre-trip alarms, whose window starts at an earlier detector alarm).
+- **Results** (SPEC section 12): every cell up to 1,500 plants at 100x passes with nothing lost; 2,000 plants (1,111
+  samples/s) fails on detection to alarm (48 s p95). The cause is the detector at one core (95% CPU, lag to 54,838
+  messages); ingest, Postgres and Kafka had room. More detector replicas (one per partition) are the lever.
+- **Targets kept, capacity added, clock fixed** (user): the targets hold at 1,000 plants with about 3x headroom, so
+  tightening them to the measurements would turn noise into misses. Capacity: up to 833 samples/s on this machine.
+  The 10 s HIGH target is timed from the window complete (the system's own delay); the alarm-to-answer clock, which
+  includes the window's wait (7 samples for a detector alarm), is reported alongside.
+- **Event-log retention:** about 660 bytes per row, so a continuous 833 samples/s is about 47 GB a day. Nothing runs
+  continuously here, so nothing is built now: daily partitions dropped by age, sized with the cluster's volumes.
+- **Mutation checks:** dropping the sample offset in the lag, flipping the clock offset, misreading the plant index, no
+  stagger, the window room off by one, an exclusive lag threshold, ignoring lost samples and no void rule each fail a
+  test. Counting any triage path as triaged survived; a shed-only alarm now asserts it is not counted.
+- **Not built:** Prometheus metrics (the runner samples what it needs); `LISTEN/NOTIFY` for `Follow`.

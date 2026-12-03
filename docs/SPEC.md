@@ -346,3 +346,47 @@
   `Follow` adds exactly one explanation and ends on silence; `triage_current` picks the latest; the flood scenarios
   are fixed and the scorer counts latency, shed, contradictions and losses (an unmeasured target reads as not
   measured, not passed).
+
+## 12. Unit 11: load test
+- **Runner** (`kingswalk/load.py`, on the host against the compose stack): `prepare` generates 20 simulator runs once
+  in the image (seeds 201-220, fault = seed - 200 at sample 60, 240 samples) and caches them in `data/local/load/`;
+  `run --tag T --plants N --samples S --speed X` replays plant i as `load-<i>` (seed 201 + i mod 20) under run id T
+  from memory, starts staggered evenly over one sample interval, one producer. The generator is kept apart from the
+  stack, and its own send slip is reported; a cell whose slip p99 exceeds 1 s is void. The dispatcher must run at the
+  same pace (`KINGSWALK_SPEED`). The LLM is off: triage is specialist-only (the GPU limit is the flood's, section 11).
+- **Measured per cell** (`results/load-<tag>.json`, write-once): ingest lag per sample = `event_log.ingested_at` minus
+  its scheduled send time (pacing is fixed, so no schema change; Postgres's clock offset from the host is measured
+  and removed); detection to alarm = alarm stored minus ingest of the raising sample; first triage = unit 9's system
+  delay; p50/p95/p99/max of each; committed lag of the `ingest`, `detector`, `alarm-projection` and
+  `triage-dispatch` groups and `docker stats` CPU and memory per service every 5 s; produced vs stored samples;
+  event-log bytes per row.
+- **Pass rule, fixed before any run:** ingest lag p99 under 30 s, the last sample ingested within 30 s of its scheduled
+  time, detection to alarm p95 under 5 s, nothing lost (every sample stored, every unshelved alarm with a specialist
+  row). Alarms whose onset leaves no room for a 10-sample window before the run ends are reported apart, not counted
+  (deviation, DECISIONS). The knee is the lowest-rate failing cell; its cause is the group whose lag grows and the
+  service at its CPU limit.
+- **Results** (idle machine, Docker Desktop with 12 CPUs; 120 samples per plant at 10x, 240 at 100x; seconds):
+
+  | Speed | Plants | Samples/s | Ingest lag p50 / p95 / p99 | Detection to alarm p50 / p95 / p99 | First triage p50 / p95 / p99 | Detector lag max (msgs) | CPU % detector / ingest / Postgres (mean) | Stored | Verdict |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 10x | 10 | 0.6 | 0.51 / 0.96 / 1.00 | 0.63 / 1.09 / 1.15 | 0.22 / 0.81 / 1.02 | 1 | 1 / 1 / 1 | 1,200 of 1,200 | pass |
+  | 10x | 100 | 5.6 | 0.52 / 0.97 / 1.01 | 0.21 / 1.20 / 1.41 | 0.25 / 0.55 / 0.65 | 6 | 1 / 1 / 1 | 12,000 of 12,000 | pass |
+  | 10x | 1,000 | 55.6 | 0.52 / 0.98 / 1.02 | 0.47 / 1.35 / 1.60 | 0.26 / 0.60 / 1.44 | 61 | 5 / 2 / 3 | 120,000 of 120,000 | pass |
+  | 100x | 10 | 5.6 | 0.52 / 0.97 / 1.01 | 0.58 / 1.08 / 1.13 | 0.74 / 1.13 / 1.37 | 6 | 1 / 1 / 1 | 2,400 of 2,400 | pass |
+  | 100x | 100 | 55.6 | 0.52 / 0.98 / 1.02 | 0.40 / 1.11 / 1.56 | 0.22 / 1.03 / 1.70 | 60 | 5 / 2 / 2 | 24,000 of 24,000 | pass |
+  | 100x | 1,000 | 555.6 | 0.46 / 0.87 / 0.90 | 0.79 / 1.51 / 1.67 | 0.41 / 1.20 / 1.47 | 778 | 52 / 17 / 7 | 240,000 of 240,000 | pass |
+  | 100x | 1,500 | 833.3 | 0.31 / 0.58 / 0.60 | 0.83 / 1.28 / 1.39 | 0.54 / 1.05 / 1.26 | 932 | 78 / 25 / 10 | 360,000 of 360,000 | pass |
+  | 100x | 2,000 | 1,111.1 | 0.23 / 0.44 / 0.45 | 2.94 / 48.17 / 49.77 | 0.50 / 48.56 / 49.71 | 54,838 | 95 / 31 / 13 | 480,000 of 480,000 | **fail** |
+
+  Generator slip p99 under 1 ms in every cell. **The knee is 2,000 plants at 100x (1,111 samples/s); its cause is
+  the detector**, one Python process on one core: 95% CPU on average, its lag growing to 54,838 messages while ingest
+  kept up (lag p99 0.45 s). Capacity on this machine: 833 samples/s passes, above about 1,100/s the detector falls
+  behind. Ingest lag has a floor of about 0.5 s at low rates (ingest takes a batch of 500 or waits 1 s) and falls as
+  the rate rises. Event log: about 660 bytes per row.
+- **Capacity and targets:** the targets hold with these measurements and are kept: zero loss; detection to alarm p95
+  under 5 s and consumer lag under 30 s at 100x for 1,000 plants; HIGH first triage p95 under 10 s, timed from the
+  window complete (the system delay; the alarm-to-answer clock is reported alongside, section 11); LLM explanation
+  for HIGH under 30 s p95 when not shed. Capacity: up to 833 samples/s (1,500 plants at 100x) on this machine.
+- **Tests:** the stagger schedule; the pass rule on each condition (void, each failure, the inclusive thresholds); the
+  scorer on fixed rows with a Postgres clock offset (lag against the schedule, last-sample lag, alarm and triage
+  delays, an alarm whose window just fits, one too late for a window, a shed-only alarm not counted as triaged).
