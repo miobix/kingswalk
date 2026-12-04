@@ -92,7 +92,8 @@ def score(rieth: Path, tag: str, speed: float, url: str | None = None, half: str
     with psycopg.connect(url or db.database_url()) as conn:
         rows = conn.execute(
             "SELECT a.plant_id, a.source, a.onset_sample, a.raised_sample, a.shelved, t.window_samples, "
-            "t.anchor_sample, t.fault_class FROM alarm a LEFT JOIN triage t USING (alarm_id) WHERE a.run_id = %s",
+            "t.anchor_sample, t.fault_class FROM alarm a LEFT JOIN triage t ON t.alarm_id = a.alarm_id "
+            "AND t.path = 'specialist' WHERE a.run_id = %s",
             (tag,)).fetchall()
         lat = conn.execute(
             "SELECT a.source, t.window_samples, extract(epoch FROM t.stored_at - e.ingested_at) * 1000, "
@@ -100,7 +101,7 @@ def score(rieth: Path, tag: str, speed: float, url: str | None = None, half: str
             " AND l.sample > e.sample AND l.ingested_at <= t.stored_at) "
             "FROM triage t JOIN alarm a USING (alarm_id) JOIN event_log e ON e.plant_id = a.plant_id "
             "AND e.run_id = a.run_id AND e.sample = greatest(t.window_end_sample, a.raised_sample) "
-            "WHERE a.run_id = %s", (tag,)).fetchall()
+            "WHERE a.run_id = %s AND t.path = 'specialist'", (tag,)).fetchall()
         expl = explanations(conn, tag)
     if not rows:
         raise SystemExit(f"no alarms for run id {tag}: replay first, and wait until the stack is idle")
