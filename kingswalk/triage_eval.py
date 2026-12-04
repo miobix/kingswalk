@@ -1,6 +1,7 @@
-"""Unit 9's eval read, tune half only: the Rieth tune runs replayed through the running stack at a fixed pace, then
-each run's first detector alarm after the fault's onset scored at W 10, 20 and 40 beside the batch labels on the
-same model, with latency in plant samples and wall time from the moment an answer was possible to its stored row."""
+"""Unit 9's eval read (tune; held_out at cycle ends only): one half's Rieth runs replayed through the running stack at
+a fixed pace, then each run's first detector alarm after the fault's onset scored at W 10, 20 and 40 beside the batch
+labels on the same model, with latency in plant samples and wall time from the moment an answer was possible to its
+stored row; with the LLM on, explanations and shed answers are counted too."""
 
 import argparse
 import json
@@ -15,8 +16,9 @@ from kingswalk.detect import UNOBSERVABLE, first_alarm
 from kingswalk.rieth import split_id, split_runs, write_once
 from kingswalk.v1.sensor_pb2 import SensorSample
 
-HALF = "tune"
-ONSET = evalset.SPLITS[HALF][1]  # the fault is active from ONSET + 1
+HALVES = ("tune", "held_out")
+ONSET = evalset.SPLITS["tune"][1]  # the fault is active from ONSET + 1
+assert all(evalset.SPLITS[h][1] == ONSET for h in HALVES)
 SAMPLES = 960
 
 
@@ -24,18 +26,18 @@ def plant(fault: int, run: int) -> str:
     return f"rieth-f{fault:02d}-r{run:03d}"
 
 
-def tune_runs(rieth: Path) -> list[tuple[int, int, np.ndarray]]:
-    """(fault, run, samples x 52) for every tune run: fault-free (fault 0) and faults 1-20."""
+def half_runs(rieth: Path, half: str) -> list[tuple[int, int, np.ndarray]]:
+    """(fault, run, samples x 52) for every run of the half: fault-free (fault 0) and faults 1-20."""
     out = []
     for f in range(21):
-        runs, x = split_runs(HALF, "faultfree_testing" if f == 0 else "faulty_testing", rieth, f or None)
+        runs, x = split_runs(half, "faultfree_testing" if f == 0 else "faulty_testing", rieth, f or None)
         out += [(f, int(r), xr) for r, xr in zip(runs, x)]
     return out
 
 
-def replay(rieth: Path, bootstrap: str, tag: str, speed: float) -> int:
-    """All tune runs as concurrent plants, sample by sample, paced at speed times real time; run id = tag."""
-    runs = tune_runs(rieth)
+def replay(rieth: Path, bootstrap: str, tag: str, speed: float, half: str = "tune") -> int:
+    """All the half's runs as concurrent plants, sample by sample, paced at speed times real time; run id = tag."""
+    runs = half_runs(rieth, half)
     p = stream.Producer(bootstrap)
     start, n = time.monotonic(), 0
     for i in range(SAMPLES):
@@ -58,10 +60,35 @@ def pct(v: list[float]) -> dict:
                             if len(a) else {})
 
 
-def score(rieth: Path, tag: str, speed: float, url: str | None = None) -> dict:
+def explanations(conn, tag: str) -> dict | None:
+    """Per priority: explained, shed by reason, explanations naming another fault, and explanation latency (stored
+    minus the alarm's first specialist row); None when the run has no LLM or shed rows (LLM off)."""
+    rows = conn.execute(
+        "SELECT a.priority, t.path, t.explanation, extract(epoch FROM t.stored_at - f.first) * 1000 FROM triage t "
+        "JOIN alarm a USING (alarm_id) JOIN (SELECT alarm_id, min(stored_at) AS first FROM triage "
+        "WHERE path = 'specialist' GROUP BY alarm_id) f USING (alarm_id) "
+        "WHERE a.run_id = %s AND t.path IN ('llm', 'shed')", (tag,)).fetchall()
+    if not rows:
+        return None
+    out: dict[str, dict] = {}
+    for priority, path, text, ms in rows:
+        o = out.setdefault(priority, {"explained": 0, "contradicted": 0, "shed": {}, "llm_ms": []})
+        if path == "llm":
+            o["explained"] += 1
+            o["contradicted"] += text.startswith("[names ")
+            o["llm_ms"].append(ms)
+        else:
+            reason = text.removeprefix("shed: ").split(";")[0]
+            o["shed"][reason] = o["shed"].get(reason, 0) + 1
+    for o in out.values():
+        o["llm_ms"] = pct(o["llm_ms"])
+    return dict(sorted(out.items()))
+
+
+def score(rieth: Path, tag: str, speed: float, url: str | None = None, half: str = "tune") -> dict:
     model = specialist.Exported.load()
     det, cal = evalset.fitted(rieth)
-    runs = tune_runs(rieth)
+    runs = half_runs(rieth, half)
     with psycopg.connect(url or db.database_url()) as conn:
         rows = conn.execute(
             "SELECT a.plant_id, a.source, a.onset_sample, a.raised_sample, a.shelved, t.window_samples, "
@@ -74,6 +101,7 @@ def score(rieth: Path, tag: str, speed: float, url: str | None = None) -> dict:
             "FROM triage t JOIN alarm a USING (alarm_id) JOIN event_log e ON e.plant_id = a.plant_id "
             "AND e.run_id = a.run_id AND e.sample = greatest(t.window_end_sample, a.raised_sample) "
             "WHERE a.run_id = %s", (tag,)).fetchall()
+        expl = explanations(conn, tag)
     if not rows:
         raise SystemExit(f"no alarms for run id {tag}: replay first, and wait until the stack is idle")
     by_plant: dict[str, list] = {}
@@ -131,24 +159,27 @@ def score(rieth: Path, tag: str, speed: float, url: str | None = None) -> dict:
 
     for g in ("anchored", "own_onset"):  # triaged ones, counted at the smallest window
         pretrip_alarms[g] = pretrip[g][ws[0]]["n"]
-    reference = json.loads(Path(f"results/specialist-{HALF}.json").read_text())["configs"]
+    reference = json.loads(Path(f"results/specialist-{half}.json").read_text())["configs"]
     by_w = {}
     for w, v in per_w.items():
         by_w[f"w{w}"] = {
             "n": v["n"], "top1": v["correct"] / v["n"] if v["n"] else None,
             "batch_n": v["batch_n"], "batch_top1": v["batch_correct"] / v["batch_n"] if v["batch_n"] else None,
-            "specialist_tune_top1": reference[f"alarm-w{w}"]["top1"],
+            f"specialist_{half}_top1": reference[f"alarm-w{w}"]["top1"],
             "matched_onsets": v["matched"], "equal_to_batch": v["equal"],
             "wall_ms": pct([r[2] for r in lat if r[1] == w and r[0] == "detector"]),
             "lag_samples": pct([r[3] for r in lat if r[1] == w and r[0] == "detector"]),
             "pretrip_wall_ms": pct([r[2] for r in lat if r[1] == w and r[0] == "pretrip"]),
         }
-    return {"half": HALF, "split_id": split_id(), "run_id": tag, "speed": speed, "sample_s": sim.SAMPLE_S,
+    res = {"half": half, "split_id": split_id(), "run_id": tag, "speed": speed, "sample_s": sim.SAMPLE_S,
             "specialist_sha256": specialist.MODEL_SHA256, "detector_sha256": alarms.MODEL_SHA256,
             "scored": "first detector alarm after onset, observable faults; latency from max(window end, raised)",
             "counts": counts, "incomplete": incomplete, "by_w": by_w, "pretrip_alarms": pretrip_alarms,
             "pretrip_top1": {g: {f"w{w}": v["correct"] / v["n"] if v["n"] else None for w, v in d.items()}
                              for g, d in pretrip.items()}}
+    if expl:
+        res["explanations"] = expl
+    return res
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -158,17 +189,18 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--speed", type=float, default=100, help="times real time (recorded with the score)")
     p.add_argument("--bootstrap", default="127.0.0.1:19092")
     p.add_argument("--rieth", type=Path, default=Path("data/local/rieth"))
-    p.add_argument("--out", type=Path, default=Path(f"results/triage-{HALF}.json"), help="score: smoke runs elsewhere")
+    p.add_argument("--half", choices=HALVES, default="tune", help="held_out: cycle ends only, a logged read")
+    p.add_argument("--out", type=Path, help="score: default results/triage-<half>.json; smoke runs elsewhere")
     a = p.parse_args(argv)
     if a.command == "replay":
-        print(f"published {replay(a.rieth, a.bootstrap, a.tag, a.speed)} samples as run {a.tag}")
+        print(f"published {replay(a.rieth, a.bootstrap, a.tag, a.speed, a.half)} samples as run {a.tag}")
         return
-    res = score(a.rieth, a.tag, a.speed)
-    digest = write_once(a.out, (json.dumps(res, indent=1) + "\n").encode())
-    print(json.dumps({k: res[k] for k in ("counts", "incomplete", "pretrip_alarms", "pretrip_top1")}),
-          f"sha256 {digest[:12]}")
+    res = score(a.rieth, a.tag, a.speed, half=a.half)
+    digest = write_once(a.out or Path(f"results/triage-{a.half}.json"), (json.dumps(res, indent=1) + "\n").encode())
+    print(json.dumps({k: res.get(k) for k in ("counts", "incomplete", "pretrip_alarms", "pretrip_top1",
+                                              "explanations")}), f"sha256 {digest[:12]}")
     for w, v in res["by_w"].items():
-        print(w, {k: v[k] for k in ("n", "top1", "batch_top1", "specialist_tune_top1", "matched_onsets",
+        print(w, {k: v[k] for k in ("n", "top1", "batch_top1", f"specialist_{a.half}_top1", "matched_onsets",
                                      "equal_to_batch")}, "wall", v["wall_ms"], "lag", v["lag_samples"])
 
 
