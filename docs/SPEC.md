@@ -390,3 +390,31 @@
 - **Tests:** the stagger schedule; the pass rule on each condition (void, each failure, the inclusive thresholds); the
   scorer on fixed rows with a Postgres clock offset (lag against the schedule, last-sample lag, alarm and triage
   delays, an alarm whose window just fits, one too late for a window, a shed-only alarm not counted as triaged).
+
+## 13. Cycle 2 close: held-out read through the live stack
+- **The read** (settings fixed before reading): unit 9's live triage read on the held-out split. `triage_eval replay
+  --half held_out --tag c2-held-out --speed 100` sends all 2,100 held-out runs (100 per condition, fault-free and
+  faults 1-20) at once as plants, at 100x, through the running stack with the LLM on; `triage_eval score --half
+  held_out` scores it. Read once, from committed code; the tune result regenerates byte-identical.
+- **Results** (n = 1,690 observable-fault runs; first post-onset detector alarm):
+
+  | | W 10 | W 20 | W 40 |
+  |---|---|---|---|
+  | Live top-1, held-out | 0.907 | 0.940 | 0.967 |
+  | Live equal to batch (same alarm) | 1,690 / 1,690 | 1,690 / 1,690 | 1,690 / 1,690 |
+  | Batch specialist, held-out (cycle 1) | 0.907 | 0.940 | 0.968 |
+  | Live top-1, tune (n = 340) | 0.918 | 0.965 | 0.979 |
+  | System delay p50 / p95, held-out | 0.92 / 12.1 s | 0.67 / 1.68 s | 0.64 / 1.41 s |
+
+  Streaming gives the batch labels exactly on data never seen during development. Pre-trip (HIGH) alarms: 1,085,
+  top-1 0.878 / 0.922 / 0.957 (tune 0.864 / 0.949 / 1.000, n = 214). Explanations: 1,238, none naming another fault;
+  HIGH 976 explained (p95 23.4 s after the first answer), 109 shed (queue full); MEDIUM 262 explained, 1,602 shed
+  (1,544 queue full, 57 evicted, 1 deadline). Nothing lost: 2,016,000 of 2,016,000 samples stored; 5 alarms with
+  onsets 930-939 of 960 could not fill their larger windows before the runs ended.
+- **Targets:** LLM for HIGH under 30 s p95 met; nothing lost met; **HIGH first triage under 10 s p95 missed** (pre-trip
+  system delay p50 76 s, p95 192 s). The held-out split is 2,100 plants, 1,167 samples/s at 100x, above the 833
+  samples/s capacity measured in section 12: the detector ended the replay 181,500 messages behind, so pre-trip
+  alarms, which come late in a run, were raised late. Same cause as the knee; nothing changes because of it.
+- **Two result files:** `results/triage-held_out.json` as first scored, and `results/triage-held_out-specialist-rows.json`
+  from the scorer fixed to read specialist rows only (with the LLM on, explanation rows at W 10 inflated the W 10
+  delay and the missing-row count; the accuracy figures are identical in both). The table uses the second.

@@ -1,13 +1,15 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 11 on branch `unit-11-load` (load test).
+**Phase:** cycle 2 close on branch `cycle-2-end` (held-out read, hardening pass, doc roll-up).
 
-Built: a load test that replays simulator plants at a fixed pace and measures the whole stack. On this machine
-everything up to 1,500 plants at 100x (833 samples/s) meets the targets with nothing lost: ingest lag p99 under 1 s,
-detection to alarm p95 1.5 s at 1,000 plants. At 2,000 plants (1,111 samples/s) the single detector process hits one
-core and alarms fall 48 s behind (p95): the knee, and the next thing to scale. Targets kept; the 10 s HIGH triage
-target is timed from the window complete. Before that: unit 10's floods (LLM explanations under load), unit 9's
-triage contract, unit 8's streaming alarms, unit 7's ingest, unit 6's Kafka and schemas, and cycle 1 (simulator,
-Rieth loader and splits, detection benchmark, fault specialist, gate G1, held-out read).
+Built in cycle 2 (Compose): Kafka and the sensor schema, the event log with ingest and replay, streaming detection
+and alarms, gRPC triage with the specialist, LLM explanations under load with HIGH alarms first, and a load test. On
+the held-out split, streamed live, the classifier's answers equal its offline answers on all 1,690 cases and nothing
+is lost. Capacity on this machine is 833 samples/s; above about 1,100/s the single detector falls behind, which is
+also why the held-out read (1,167 samples/s) missed the HIGH triage target. Before that, cycle 1: simulator, Rieth
+loader and splits, detection benchmark, fault specialist, gate G1, held-out read.
 
-**Next unit:** cycle 2 end (held-out flood replay, hardening pass, doc roll-up).
+**Open from the hardening pass:** a nightly database backup with a restore check (the stored rows of a held-out read
+cannot be recreated by replay); evicting detector state for silent plants; deleting load-test rows by run id.
+
+**Next unit:** unit 12, the stack on local Kubernetes.
