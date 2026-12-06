@@ -495,3 +495,18 @@
   `k3d image import` would copy it the same way. Kept across `down`, erased by `delete-with-data`.
 - **Volume sizes:** local-path does not enforce PVC sizes; all volumes share the Docker disk, so the backup's restore
   check (a second copy of the database) is bounded by that disk, not by the 20 Gi claim.
+
+## 2026-12-06 vLLM: a fixed KV cache size
+- **Cause of the intermittent start failure (unit 13):** with only `--gpu-memory-utilization`, vLLM sizes the KV cache
+  from what is free after warmup, and that utilization is device-wide, so memory held by any other process (here the
+  desktop) comes out of vLLM's budget. Reproduced on demand: holding 415 MiB from a host container failed 2 of 2 starts
+  ("0.37 GiB KV cache is needed, larger than the available 0.09 GiB"); with nothing held, 10 of 10 fresh starts were
+  clean and identical (26 blocks, 10,142 tokens). The earlier failures had about 0.58 GiB less free after warmup.
+- **Fix: `--kv-cache-memory=536870912` (512 MiB) beside 0.78,** in the cluster and in compose (same card, same
+  failure; compose does not restart a failed start). 10,922 tokens, about today's capacity and footprint (6.65 GB in
+  use while serving). Checked: 671 MiB held, 2 of 2 starts clean and `smoke llm` passed; nothing held, 3 of 3 clean;
+  compose starts and answers. 768 MiB also worked (16,384 tokens) but leaves about 0.3 GiB less for other processes
+  while serving. Dropping the utilization flag is not possible: its default (0.92) fails vLLM's start-up check.
+- **What remains:** other processes growing by more than about 1.5 GB while vLLM serves can still run the card out of
+  memory, now as a CUDA error rather than a sizing failure. Earlier eval results are not re-run: the KV size only
+  bounds how many tokens fit, and the evals send one request at a time.

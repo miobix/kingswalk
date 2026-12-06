@@ -469,7 +469,8 @@
 - **Weights:** PVC `hf-weights` (6 Gi, local-path) filled by Job `weights`, which downloads the pinned revision with
   `huggingface_hub` over plain HTTP (`HF_HUB_DISABLE_XET=1`), 12 files in 218 s. vLLM mounts it as its HF cache and
   serves with `HF_HUB_OFFLINE=1`. A changed revision needs the Job deleted first (its template is immutable).
-- **vLLM Deployment:** compose's image and args (Qwen3.5-4B w4a16, 8,192 context, 0.78 of the GPU, 4 sequences),
+- **vLLM Deployment:** compose's image and args (Qwen3.5-4B w4a16, 8,192 context, 0.78 of the GPU, 4 sequences, a
+  fixed 512 MiB KV cache of 10,922 tokens, in compose too),
   `limits: nvidia.com/gpu: 1`, `strategy: Recreate`, `enableServiceLinks: false` (the `vllm` Service would inject
   `VLLM_PORT=tcp://...`, which vLLM refuses), an in-memory `/dev/shm` (2 Gi). `replicas: 0` in the manifest: off by
   default, and `up` turns it off again. Probes on `/health`: startup 30 x 10 s (about 2x the measured 150 s from

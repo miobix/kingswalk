@@ -113,6 +113,8 @@ spec:
             - --max-model-len=8192
             - --gpu-memory-utilization=0.78
             - --max-num-seqs=4
+            # Fixed KV size (about 10.9k tokens), same as compose: a desktop spike during warmup failed the start.
+            - --kv-cache-memory=536870912
           env:
             - {name: HF_HUB_OFFLINE, value: "1"}
           ports:
