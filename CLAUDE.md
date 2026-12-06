@@ -13,6 +13,8 @@ first every session, if present.
 - Stack: `docker compose up --build --wait` (API 127.0.0.1:8020, Postgres 127.0.0.1:5436).
 - k3d (beside compose): `deploy/k3d.sh up` (GPU node image, `deploy/k8s/base`; API 127.0.0.1:8030), `smoke`, `down`
   (stops, keeps data); `delete-with-data` erases the cluster's volumes. `up ci` = stock k3s + `deploy/k8s/ci` (CI job).
+  Cluster event_log keeps 7 days; nightly dumps land in `backups/k3d/` (newest 14). After any eval read in the cluster:
+  `deploy/k3d.sh backup <tag>` (kept in `backups/k3d/keep/`). Retention by hand: `python -m kingswalk.db retention`.
 - Tests need the db up (`docker compose up -d --wait db`): `.venv\Scripts\python -m pytest tests -q` (Python 3.14 venv).
 - Simulator: `docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --fault 4:160`
   (JSON lines). Record runs come from the image only; a change to its output must update `sim/golden.sha256`.

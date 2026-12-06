@@ -101,6 +101,19 @@ def test_a_restart_mid_fault_does_not_raise_again():
     assert feed(b, range(70, 90)) == [] and b.counts["repeats"] == 1
 
 
+def test_plants_silent_for_a_day_leave_memory_and_restart_cleanly():
+    now = [0.0]
+    store = FakeStore()
+    a = alarms.Alarmer(Scripted(range(51, 200)), store, pretrip_t=None, clock=lambda: now[0])
+    assert len(feed(a, range(1, 60), "quiet")) == 1
+    now[0] = alarms.IDLE_S - 1
+    feed(a, [1], "busy")
+    assert a.evict() == 0
+    now[0] = alarms.IDLE_S + 1
+    assert a.evict() == 1 and set(a.plants) == {"busy"} and a.counts["evicted"] == 1
+    assert feed(a, range(60, 70), "quiet") == []  # back mid-fault: Redis still holds the alarm, no repeat
+
+
 def test_without_redis_alarms_are_still_raised():
     a = alarms.Alarmer(Scripted(range(51, 60)), DeadStore(), pretrip_t=None)
     assert len(feed(a, range(1, 60))) == 1

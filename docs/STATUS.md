@@ -1,15 +1,17 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** cycle 2 close on branch `cycle-2-end` (held-out read, hardening pass, doc roll-up).
+**Phase:** unit 12 on branch `unit-12-k3d`: the stack on local Kubernetes (k3d), beside compose.
 
-Built in cycle 2 (Compose): Kafka and the sensor schema, the event log with ingest and replay, streaming detection
-and alarms, gRPC triage with the specialist, LLM explanations under load with HIGH alarms first, and a load test. On
-the held-out split, streamed live, the classifier's answers equal its offline answers on all 1,690 cases and nothing
-is lost. Capacity on this machine is 833 samples/s; above about 1,100/s the single detector falls behind, which is
-also why the held-out read (1,167 samples/s) missed the HIGH triage target. Before that, cycle 1: simulator, Rieth
-loader and splits, detection benchmark, fault specialist, gate G1, held-out read.
+Cycle 3 so far: one command (`deploy/k3d.sh up`) runs the whole stack on k3d from Kustomize manifests on a GPU-ready
+node image; a simulator run in the cluster is detected and triaged. The event log is split into daily partitions
+dropped after 7 days, a nightly backup proves it restores, and the detector forgets plants silent for a day. CI runs
+the same stack on stock k3s.
 
-**Open from the hardening pass:** a nightly database backup with a restore check (the stored rows of a held-out read
-cannot be recreated by replay); evicting detector state for silent plants; deleting load-test rows by run id.
+Built before: cycle 2 (compose: Kafka, event log with replay, streaming detection, gRPC triage, LLM explanations
+under load, load test; on held-out, live answers equal offline on all 1,690 cases; capacity 833 samples/s on this
+machine) and cycle 1 (simulator, Rieth loader and splits, detection benchmark, fault specialist, gate G1).
 
-**Next unit:** unit 12, the stack on local Kubernetes.
+**Open:** compose's database keeps 3.3 M load-test rows (deletable by run id); any eval read run in the cluster must
+be kept with `deploy/k3d.sh backup <tag>` (retention deletes its rows after 7 days).
+
+**Next unit:** unit 13, the LLM on the cluster's GPU.

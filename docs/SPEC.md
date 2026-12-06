@@ -418,3 +418,44 @@
 - **Two result files:** `results/triage-held_out.json` as first scored, and `results/triage-held_out-specialist-rows.json`
   from the scorer fixed to read specialist rows only (with the LLM on, explanation rows at W 10 inflated the W 10
   delay and the missing-row count; the accuracy figures are identical in both). The table uses the second.
+
+## 14. Unit 12: the stack on local Kubernetes (k3d)
+- **Node image** (`deploy/k3d/node/`): k3s v1.35.5 on CUDA 12.8.1 with the NVIDIA container toolkit 1.20.2 in CDI mode,
+  all pinned. `k3d-entrypoint-cdi.sh` runs before k3s on every start: on a node with the GPU it writes the CDI specs
+  (the WSL2 `libdxcore` link, and a second spec naming the GPU by UUID, which the device plugin asks for); without a
+  GPU it skips and the node runs CPU-only. Checked: both CDI names listed, the `nvidia` RuntimeClass present.
+- **Manifests** (`deploy/k8s/`, Kustomize; Helm vs Kustomize compared on the Postgres manifest, DECISIONS):
+  - `base` (local): StatefulSets with volumes for Postgres (20 Gi), Kafka (10 Gi) and Redis (1 Gi); Deployments for
+    app, ingest, detector, alarm-projection, triage and triage-dispatch with the compose commands, liveness probes
+    on the same heartbeat files, readiness on the app's `/health` and triage's heartbeat, requests and memory limits
+    from unit 11's peaks (no CPU limits). Consumers use the `Recreate` strategy (one detector at a time). The db
+    password and URL come from a generated Secret, so a change rolls the pods. Kafka runs with `enableServiceLinks:
+    false` and `log.retention.bytes` 512 MiB per partition. The app is on NodePort 30020, mapped to 127.0.0.1:8030;
+    triage gRPC stays inside the cluster. vLLM and the GPU device plugin are not in this unit (LLM off).
+  - `ci`: 1 Gi volumes and a 100m detector CPU request (2-core runners).
+  - Services start before their dependencies resolve, fail and are restarted by Kubernetes (triage about 3 times on a
+    fresh cluster); no init containers.
+- **Event log retention:** `event_log` is range-partitioned by a new `day` column (UTC), one partition per day; the
+  primary key adds `day`. Ingest sets `day` from the Kafka record's timestamp, which the producer sets once, so a
+  redelivered sample lands on the same day and is still stored once, across midnight too. `db.connect` creates the
+  missing days from `KEEP_DAYS` (7, Kafka's retention) back to 2 ahead; `python -m kingswalk.db retention` (CronJob
+  `retention`, 03:00 UTC) drops whole days older than 7. A database created before this unit keeps its plain table:
+  it gains the `day` column (rehearsed on a copy of the compose database: 4,160,682 rows, 0.03 s, no rewrite) and is
+  never partitioned or trimmed. A day without a partition is refused (and retried by ingest), never stored elsewhere.
+- **Backups:** CronJob `backup` (03:30 UTC) runs `pg_dump -Fc` into `/var/lib/kingswalk-backups` on the node, which
+  `deploy/k3d.sh` mounts from `backups/k3d/` on the PC (git-ignored), restores it into a scratch database, fails unless
+  the tables match and no table has more rows restored than live, drops the scratch database and keeps the newest 14.
+  `deploy/k3d.sh backup NAME` runs it now and also copies the dump to `backups/k3d/keep/NAME.dump` (outside rotation;
+  refuses an existing name): the rule for any eval read run in the cluster, whose rows retention deletes after 7 days.
+- **Detector memory:** per-plant state not updated for 24 h (monotonic clock) is evicted, checked once a minute; a
+  plant that comes back starts fresh, the same reset as a partition revoke (Redis still blocks repeat alarms).
+- **`deploy/k3d.sh`:** `up [local|ci]` builds the images, creates or starts the cluster, imports the app image (no
+  registry), applies the overlay, restarts the Deployments and waits on each rollout (about 2 min fresh); `smoke`
+  publishes a fault-6 simulator run in a pod and waits for its two alarms with triage at W 10, 20, 40 in the cluster's
+  Postgres; `backup [NAME]`; `down` stops the cluster and keeps its volumes; `delete-with-data` erases them.
+- **CI:** a `k3d` job installs k3d 5.9.0 (checksum), runs `up ci` on the stock k3s image, `smoke` and `backup`.
+- **Tests:** partitions from 7 back to 2 ahead and idempotent; retention drops only days before the cutoff; a day with
+  no partition is refused; a pre-unit-12 plain table gains `day`, keeps its stronger key and is left alone; a row's
+  day is its record's day (23:59:59.999 stays on that day); the consumer stores a sample on its record's day; a
+  redelivery is one row; an idle plant is evicted after 24 h and comes back without a repeat alarm. Hand mutants
+  (record timestamp ignored, cutoff off by one, eviction disabled) each fail a test.

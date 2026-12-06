@@ -7,6 +7,7 @@ resources:
   - kafka.yaml
   - redis.yaml
   - services.yaml
+  - jobs.yaml
 # Local single-user stack, same default as compose. A changed value gets a new name, so pods using it roll.
 secretGenerator:
   - name: db

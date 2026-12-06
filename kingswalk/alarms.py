@@ -34,6 +34,7 @@ HEARTBEAT = Path("/tmp/detector.alive")
 TOP = 3
 CLEAR = 20  # samples without a qualifying run before the same source may raise a new alarm for a plant
 KEY_TTL_S = 24 * 3600
+IDLE_S = 24 * 3600  # plants silent this long leave memory; the same reset as a partition revoke
 PRETRIP_T: float | None = 0.45  # tuned: results/pretrip-tune.json, criterion in DECISIONS
 T_GRID = tuple(round(0.30 + 0.05 * i, 2) for i in range(14))
 WARNING = 10  # samples (30 min) the pre-trip alarm must precede a trip
@@ -94,16 +95,18 @@ class Plant:
     hist: deque = field(default_factory=lambda: deque(maxlen=NAIVE_H + 1))
     streak: dict = field(default_factory=lambda: {"detector": 0, "pretrip": 0})
     detector_onset: int = 0
+    seen: float = 0.0
 
 
 class Alarmer:
     """Per-plant state in memory; what must survive a restart or a rebalance (the last sample of each qualifying run,
     and shelving) lives in Redis. Without Redis it keeps raising alarms, and repeats may be raised again."""
 
-    def __init__(self, model: Model, store, pretrip_t: float | None = PRETRIP_T):
-        self.model, self.store, self.t = model, store, pretrip_t
+    def __init__(self, model: Model, store, pretrip_t: float | None = PRETRIP_T,
+                 clock: Callable[[], float] = time.monotonic):
+        self.model, self.store, self.t, self.clock = model, store, pretrip_t, clock
         self.plants: dict[str, Plant] = {}
-        self.counts = {"samples": 0, "raised": 0, "repeats": 0, "shelved": 0, "duplicates": 0}
+        self.counts = {"samples": 0, "raised": 0, "repeats": 0, "shelved": 0, "duplicates": 0, "evicted": 0}
         self.store_down_until = 0.0
 
     def _redis(self, call: Callable, default=None):
@@ -125,6 +128,7 @@ class Alarmer:
         p = self.plants.get(s.plant_id)
         if p is None or p.run_id != s.run_id:
             p = self.plants[s.plant_id] = Plant(s.run_id)
+        p.seen = self.clock()
         if s.sample <= p.last:
             self.counts["duplicates"] += 1
             return []
@@ -143,6 +147,14 @@ class Alarmer:
             used = margin_used(x, self.model.mu)
             out.append(self._step(p, s, "pretrip", live and used.max() >= self.t, lambda a: self._pretrip(a, used)))
         return [a for a in out if a is not None]
+
+    def evict(self, idle_s: float = IDLE_S) -> int:
+        cutoff = self.clock() - idle_s
+        gone = [k for k, p in self.plants.items() if p.seen < cutoff]
+        for k in gone:
+            del self.plants[k]
+        self.counts["evicted"] += len(gone)
+        return len(gone)
 
     def _step(self, p: Plant, s: SensorSample, source: str, over: bool, fill: Callable) -> Alarm | None:
         n = p.streak[source] = p.streak[source] + 1 if over else 0
@@ -209,6 +221,7 @@ def run(bootstrap: str, store=None, source: str = stream.TOPIC, topic: str = TOP
             if heartbeat:
                 heartbeat.touch()
             if time.monotonic() - report > 60:
+                a.evict()
                 log.info("counts %s", a.counts)
                 report = time.monotonic()
             msgs = c.consume(500, 1.0)

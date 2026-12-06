@@ -130,6 +130,8 @@ jobs:
           sudo install k3d /usr/local/bin/k3d
       - run: deploy/k3d.sh up ci
       - run: deploy/k3d.sh smoke
+      # The nightly backup run once: dump, restore into a scratch database, tables and row counts checked.
+      - run: deploy/k3d.sh backup
       - if: failure()
         run: |
           kubectl --context k3d-kingswalk -n kingswalk get pods

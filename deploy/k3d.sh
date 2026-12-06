@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KingsWalk on k3d. Usage: deploy/k3d.sh up [local|ci] | smoke | down | delete-with-data
+# KingsWalk on k3d. Usage: deploy/k3d.sh up [local|ci] | smoke | backup [name] | down | delete-with-data
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
@@ -19,9 +19,11 @@ up() {
   fi
   docker build -q -t kingswalk:k3d .
   if ! k3d cluster list "$CLUSTER" >/dev/null 2>&1; then
+    mkdir -p backups/k3d
     # Docker Desktop runs cgroup v1, which kubelet 1.35 refuses unless told otherwise.
     k3d cluster create "$CLUSTER" --image "$image" "${gpus[@]}" --servers 1 --agents 0 --no-lb \
       --api-port 127.0.0.1:6560 -p "127.0.0.1:8030:30020@server:0:direct" \
+      -v "$(pwd -W 2>/dev/null || pwd)/backups/k3d:/var/lib/kingswalk-backups@server:0" \
       --k3s-arg "--kubelet-arg=fail-cgroupv1=false@server:*" \
       --kubeconfig-update-default --kubeconfig-switch-context=false --wait --timeout 240s
   else
@@ -52,8 +54,23 @@ smoke() {
   echo "triage rows for $plant: '$got'"; return 1
 }
 
+# Runs the nightly backup now: dump to backups/k3d/, restore check in a scratch database. With a name, the dump is
+# also kept in backups/k3d/keep/, which rotation never touches (an eval read's rows outlive the 7-day retention).
+backup() {
+  local job="backup-$(date +%s)" name=${1:-}
+  k create job "$job" --from=cronjob/backup >/dev/null
+  if ! k wait --for=condition=Complete "job/$job" --timeout=600s >/dev/null; then k logs "job/$job"; return 1; fi
+  k logs "job/$job"
+  if [ -n "$name" ]; then
+    mkdir -p backups/k3d/keep
+    [ ! -e "backups/k3d/keep/$name.dump" ] || { echo "backups/k3d/keep/$name.dump exists"; return 1; }
+    cp "$(ls -1t backups/k3d/kingswalk-*.dump | head -n1)" "backups/k3d/keep/$name.dump"
+    echo "kept: backups/k3d/keep/$name.dump"
+  fi
+}
+
 # Volumes live inside the node container: stopping keeps them, deleting the cluster erases them.
 down() { k3d cluster stop "$CLUSTER"; }
 delete-with-data() { k3d cluster delete "$CLUSTER"; }
 
-"${1:?usage: deploy/k3d.sh up [local|ci] | smoke | down | delete-with-data}" "${@:2}"
+"${1:?usage: deploy/k3d.sh up [local|ci] | smoke | backup [name] | down | delete-with-data}" "${@:2}"

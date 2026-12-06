@@ -1,6 +1,7 @@
 """Ingest consumer: sensor samples into the Postgres event log, with retry topics, a dead-letter topic and replay."""
 
 import argparse
+import datetime as dt
 import getpass
 import logging
 import signal
@@ -9,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import psycopg
-from confluent_kafka import Consumer, KafkaException, Message, TopicPartition
+from confluent_kafka import TIMESTAMP_NOT_AVAILABLE, Consumer, KafkaException, Message, TopicPartition
 from google.protobuf.message import DecodeError
 
 from kingswalk import db, stream
@@ -21,8 +22,8 @@ log = logging.getLogger("kingswalk.ingest")
 DELAYS_S = (5.0, 30.0, 120.0)
 DAY_MS = 24 * 3600 * 1000
 HEARTBEAT = Path("/tmp/ingest.alive")  # compose healthcheck: touched every loop, at most ~1 s apart while healthy
-INSERT = ("INSERT INTO event_log (plant_id, run_id, sample, time_ms, xmeas, xmv, active_faults) "
-          "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING")
+INSERT = ("INSERT INTO event_log (plant_id, run_id, sample, time_ms, xmeas, xmv, active_faults, day) "
+          "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING")
 DB_DOWN = (psycopg.OperationalError, psycopg.InterfaceError)
 
 
@@ -41,12 +42,18 @@ def sample(value: bytes) -> SensorSample:
     return s
 
 
-def to_row(value: bytes) -> tuple:
+def record_day(ts_ms: int | None) -> dt.date:
+    """The partition day of a Kafka record: set once by the producer, so a redelivery lands on the same day."""
+    return db.utc_today() if ts_ms is None else dt.datetime.fromtimestamp(ts_ms / 1000, dt.UTC).date()
+
+
+def to_row(value: bytes, ts_ms: int | None = None) -> tuple:
     s = sample(value)
-    return s.plant_id, s.run_id, s.sample, s.time_ms, list(s.xmeas), list(s.xmv), list(s.active_faults)
+    return (s.plant_id, s.run_id, s.sample, s.time_ms, list(s.xmeas), list(s.xmv), list(s.active_faults),
+            record_day(ts_ms))
 
 
-def alarm_row(value: bytes) -> tuple:
+def alarm_row(value: bytes, ts_ms: int | None = None) -> tuple:
     try:
         a = Alarm.FromString(value)
     except DecodeError as e:
@@ -150,7 +157,8 @@ class Ingest:
         rows = []
         for m in msgs:
             try:
-                rows.append((m, self.to_row(m.value())))
+                kind, ts = m.timestamp()
+                rows.append((m, self.to_row(m.value(), None if kind == TIMESTAMP_NOT_AVAILABLE else ts)))
             except Poison as e:
                 self.route(m, str(e), permanent=True)
         if rows:

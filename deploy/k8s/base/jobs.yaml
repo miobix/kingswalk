@@ -1,0 +1,89 @@
+# Daily: drop event_log days past retention and create the next ones; then back up and prove the dump restores.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: retention
+spec:
+  schedule: "0 3 * * *"
+  timeZone: UTC
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: retention
+              image: kingswalk:k3d
+              imagePullPolicy: Never
+              command: [python, -m, kingswalk.db, retention]
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef: {name: db, key: url}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {memory: 256Mi}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+spec:
+  schedule: "30 3 * * *"
+  timeZone: UTC
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: backup
+              image: pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa
+              env:
+                - {name: PGHOST, value: db}
+                - {name: PGUSER, value: kingswalk}
+                - {name: KEEP, value: "14"}
+                - {name: PGOPTIONS, value: "-c client_min_messages=warning"}
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: {name: db, key: password}
+              command: [bash, -c]
+              args:
+                - |
+                  set -euo pipefail
+                  f=/backups/kingswalk-$(date -u +%Y%m%dT%H%M%SZ).dump
+                  pg_dump -d kingswalk -Fc -f "$f.part"
+                  mv "$f.part" "$f"
+                  dropdb --if-exists restore_check
+                  createdb restore_check
+                  pg_restore --exit-on-error --no-owner -d restore_check "$f"
+                  # Top-level tables and exact row counts; live keeps growing after the dump, so restored <= live.
+                  counts() {
+                    psql -d "$1" -AtF ' ' -c "SELECT c.relname, (xpath('/row/n/text()', query_to_xml(
+                      format('SELECT count(*) AS n FROM %I', c.relname), false, true, '')))[1]::text::bigint
+                      FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+                      AND NOT c.relispartition ORDER BY 1"
+                  }
+                  restored=$(counts restore_check); live=$(counts kingswalk)
+                  dropdb restore_check
+                  echo "restored: $restored" | tr '\n' ' '; echo
+                  [ "$(cut -d' ' -f1 <<<"$restored")" = "$(cut -d' ' -f1 <<<"$live")" ] || { echo "tables differ"; exit 1; }
+                  join <(echo "$restored") <(echo "$live") | awk '$2 > $3 { print "more rows restored than live:", $0; bad=1 } END { exit bad }'
+                  ls -1t /backups/kingswalk-*.dump | tail -n +$((KEEP + 1)) | xargs -r rm -f --
+                  echo "backup ok: $f ($(du -h "$f" | cut -f1))"
+              resources:
+                requests: {cpu: 100m, memory: 128Mi}
+                limits: {memory: 1Gi}
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+          # Mounted from the PC (deploy/k3d.sh), so dumps outlive the cluster and its volumes.
+          volumes:
+            - name: backups
+              hostPath:
+                path: /var/lib/kingswalk-backups
+                type: DirectoryOrCreate
