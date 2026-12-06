@@ -468,3 +468,30 @@
 - **Detector eviction** after 24 h idle, as proposed in the cycle 2 hardening pass; the restart path it reuses is the
   revoke path already covered by tests.
 - **Not done:** deleting compose's 3.3 M load-test rows (the dump keeps them; the cluster does not inherit them).
+
+## 2026-12-06 Unit 13: the LLM on the cluster's GPU
+- **Weights by a download Job into a PVC,** not compose's HF volume mounted into the node: k3d cannot add a mount to an
+  existing node (the cluster would be recreated), the cluster would depend on compose, and a fresh machine needs a
+  download anyway. Fetching apart from serving lets the startup probe cover loading only. Cost: a re-download (218 s
+  here) after `delete-with-data`.
+- **The xet client was OOM-killed** at the Job's 2 Gi limit three times (about 1 GB fetched each time); plain HTTP
+  streams to disk within the same limit.
+- **vLLM off by default** (`replicas: 0`, `llm on|off`): the 8 GB card is shared with the desktop, as with compose's
+  `gpu` profile. Triage keeps the URL; with no endpoints the call is refused in about 50 ms (measured), so no patch is
+  needed to switch it off.
+- **`Recreate`:** with one GPU a rolling update's extra pod would stay Pending; shown with two replicas.
+- **Service links off:** the first starts failed after a full model load on `VLLM_PORT 'tcp://10.43...:8000' appears
+  to be a URI`, injected by the `vllm` Service; the same trap Kafka hit in unit 12.
+- **Startup probe from measurement:** about 150 s from container start to healthy, on cold and repeated starts alike
+  (the compile cache lives in the container), so 300 s (30 x 10 s); a volume for the compile cache is left out until
+  restarts matter.
+- **Intermittent start failure kept, not fixed:** 2 of 7 starts ended in `No available memory for the cache blocks`.
+  Warmup's reserved memory varied by about 0.6 GiB between runs (1.66 vs 2.24 GiB free after warmup) against 0.46 GiB
+  of KV headroom at 0.78 utilization; GPU memory from the previous pod was released within about 10 s, so overlap is
+  not the cause. Kubernetes restarts the container and the next start succeeds (about 2.5 min lost). The lever is the
+  activation budget (`--max-num-batched-tokens`), a change to the served config that compose shares, so it is left
+  for a decision of its own.
+- **Image:** the node pulls vLLM by digest (10 GB compressed) into its own store; host Docker's copy is not shared, and
+  `k3d image import` would copy it the same way. Kept across `down`, erased by `delete-with-data`.
+- **Volume sizes:** local-path does not enforce PVC sizes; all volumes share the Docker disk, so the backup's restore
+  check (a second copy of the database) is bounded by that disk, not by the 20 Gi claim.

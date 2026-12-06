@@ -21,11 +21,14 @@ The same stack also runs on local Kubernetes (k3d, one node; Git Bash on Windows
 ```
 deploy/k3d.sh up        # about 2 minutes on a fresh cluster; API on 127.0.0.1:8030
 deploy/k3d.sh smoke     # a simulated fault run, detected and triaged inside the cluster
+deploy/k3d.sh llm on    # vLLM on the GPU in the cluster (first time: weights download); llm off frees the GPU
+deploy/k3d.sh smoke llm # the same run, with an LLM explanation for each alarm
 deploy/k3d.sh backup    # a database dump in backups/k3d/, restored into a scratch database to prove it
 deploy/k3d.sh down      # stops the cluster and keeps its data; delete-with-data erases it
 ```
 In the cluster, raw sensor rows are kept 7 days and the database is dumped nightly (newest 14 kept);
-`backup NAME` keeps a dump outside that rotation.
+`backup NAME` keeps a dump outside that rotation. vLLM is off by default (the GPU is shared with the desktop), and `up`
+turns it off again; stop compose's vLLM before `llm on`, since only one fits on the card.
 
 Benchmark data (Rieth et al. 2017, about 1.4 GB) is downloaded by hand; `docs/DATA.md` has the link and checksums.
 Then convert it, and rerun the detection benchmark and the simulator comparison:

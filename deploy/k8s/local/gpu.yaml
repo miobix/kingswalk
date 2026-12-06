@@ -1,0 +1,145 @@
+# Upstream static manifest (deployments/static at v0.20.2) plus the nvidia RuntimeClass, so the plugin sees the GPU.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: nvidia-device-plugin
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels: {name: nvidia-device-plugin}
+  template:
+    metadata:
+      labels: {name: nvidia-device-plugin}
+    spec:
+      runtimeClassName: nvidia
+      priorityClassName: system-node-critical
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      containers:
+        - name: nvidia-device-plugin
+          image: nvcr.io/nvidia/k8s-device-plugin:v0.20.2@sha256:7673383d44a84bece724d9ca8feeadf4eee69cd46475fdff614cbbca6732d463
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: device-plugins, mountPath: /var/lib/kubelet/device-plugins}
+      volumes:
+        - name: device-plugins
+          hostPath: {path: /var/lib/kubelet/device-plugins, type: Directory}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hf-weights
+  namespace: kingswalk
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 6Gi}
+---
+# Fetches the pinned revision once; vLLM then serves offline. A changed revision needs `kubectl delete job weights`.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: weights
+  namespace: kingswalk
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: download
+          image: vllm/vllm-openai:v0.34.0@sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1
+          command:
+            - python3
+            - -c
+            - |
+              from huggingface_hub import snapshot_download
+              print(snapshot_download("RedHatAI/Qwen3.5-4B-quantized.w4a16", revision="7a613872f394578b0b52b683ff4ac47516b4bcaf"))
+          # The xet client buffers chunks in memory and was OOM-killed at 2 Gi; plain HTTP streams to disk.
+          env:
+            - {name: HF_HUB_DISABLE_XET, value: "1"}
+          volumeMounts:
+            - {name: hf, mountPath: /root/.cache/huggingface}
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 2Gi}
+      volumes:
+        - name: hf
+          persistentVolumeClaim: {claimName: hf-weights}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm
+  namespace: kingswalk
+  labels: {app: vllm}
+spec:
+  selector: {app: vllm}
+  ports:
+    - name: http
+      port: 8000
+---
+# Off by default (the card is shared with the desktop): deploy/k3d.sh llm on|off scales it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm
+  namespace: kingswalk
+  labels: {app: vllm}
+spec:
+  replicas: 0
+  # One GPU: a surge pod would wait for it forever.
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: vllm}
+  template:
+    metadata:
+      labels: {app: vllm}
+    spec:
+      runtimeClassName: nvidia
+      # The vllm Service would inject VLLM_PORT=tcp://..., which vLLM reads as its own setting and refuses.
+      enableServiceLinks: false
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:v0.34.0@sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1
+          args:
+            - RedHatAI/Qwen3.5-4B-quantized.w4a16
+            - --revision=7a613872f394578b0b52b683ff4ac47516b4bcaf
+            - --served-model-name=llm
+            - --language-model-only
+            - --reasoning-parser=qwen3
+            - --max-model-len=8192
+            - --gpu-memory-utilization=0.78
+            - --max-num-seqs=4
+          env:
+            - {name: HF_HUB_OFFLINE, value: "1"}
+          ports:
+            - name: http
+              containerPort: 8000
+          # Measured: about 150 s from container start to healthy (every start compiles anew); budget 2x.
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests: {cpu: "1", memory: 4Gi}
+            limits: {memory: 12Gi, nvidia.com/gpu: 1}
+          volumeMounts:
+            - {name: hf, mountPath: /root/.cache/huggingface}
+            - {name: shm, mountPath: /dev/shm}
+      volumes:
+        - name: hf
+          persistentVolumeClaim: {claimName: hf-weights}
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 2Gi}
