@@ -1,0 +1,18 @@
+# CI runners: 2 cores and a small disk.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target: {kind: StatefulSet, name: db}
+    patch: &small-volume |
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 1Gi
+  - target: {kind: StatefulSet, name: kafka}
+    patch: *small-volume
+  - target: {kind: Deployment, name: detector}
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 100m
