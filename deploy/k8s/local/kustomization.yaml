@@ -1,0 +1,15 @@
+# This PC: base plus the GPU (device plugin, weights, vLLM). CI runs base without it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - gpu.yaml
+patches:
+  - target: {kind: Deployment, name: triage}
+    patch: |
+      - op: test
+        path: /spec/template/spec/containers/0/env/2/name
+        value: LLM_URL
+      - op: replace
+        path: /spec/template/spec/containers/0/env/2
+        value: {name: LLM_URL, value: "http://vllm:8000/v1/chat/completions"}

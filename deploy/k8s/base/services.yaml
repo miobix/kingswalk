@@ -189,7 +189,7 @@ spec:
               valueFrom:
                 secretKeyRef: {name: db, key: url}
             - {name: REDIS_URL, value: "redis://redis:6379/0"}
-            # Empty: specialist only (the LLM comes in with the GPU workload).
+            # Empty: specialist only. The local overlay points it at vLLM.
             - {name: LLM_URL, value: ""}
           readinessProbe:
             exec:

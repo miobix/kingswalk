@@ -459,3 +459,27 @@
   day is its record's day (23:59:59.999 stays on that day); the consumer stores a sample on its record's day; a
   redelivery is one row; an idle plant is evicted after 24 h and comes back without a repeat alarm. Hand mutants
   (record timestamp ignored, cutoff off by one, eviction disabled) each fail a test.
+
+## 15. Unit 13: the LLM on the cluster's GPU
+- **Overlay `deploy/k8s/local`** (this PC; `up` applies it): `base` plus `gpu.yaml` and one patch pointing triage's
+  `LLM_URL` at `http://vllm:8000/v1/chat/completions` (a JSON-patch `test` op fails the render if the env order moves).
+  CI keeps `base + ci` on stock k3s and renders `local` to catch broken YAML.
+- **Device plugin:** NVIDIA k8s-device-plugin v0.20.2 (pinned by digest) as a DaemonSet in `kube-system` with
+  `runtimeClassName: nvidia`; it detects WSL, discovers the GPU through NVML and the node offers `nvidia.com/gpu: 1`.
+- **Weights:** PVC `hf-weights` (6 Gi, local-path) filled by Job `weights`, which downloads the pinned revision with
+  `huggingface_hub` over plain HTTP (`HF_HUB_DISABLE_XET=1`), 12 files in 218 s. vLLM mounts it as its HF cache and
+  serves with `HF_HUB_OFFLINE=1`. A changed revision needs the Job deleted first (its template is immutable).
+- **vLLM Deployment:** compose's image and args (Qwen3.5-4B w4a16, 8,192 context, 0.78 of the GPU, 4 sequences),
+  `limits: nvidia.com/gpu: 1`, `strategy: Recreate`, `enableServiceLinks: false` (the `vllm` Service would inject
+  `VLLM_PORT=tcp://...`, which vLLM refuses), an in-memory `/dev/shm` (2 Gi). `replicas: 0` in the manifest: off by
+  default, and `up` turns it off again. Probes on `/health`: startup 30 x 10 s (about 2x the measured 150 s from
+  container start to healthy; every start compiles anew), readiness every 10 s, liveness after 6 failures.
+- **`deploy/k3d.sh`:** `llm on` waits for the weights Job, scales vLLM to 1 and waits for the rollout (about 2.5 min);
+  `llm off` scales to 0 and waits for the pod to go. `up` restarts every Deployment except vLLM (its image is pinned,
+  and a restart costs a model load). `smoke` counts only `specialist` rows, so it passes with the LLM on or off;
+  `smoke llm` also needs one `llm` row per alarm.
+- **With vLLM off,** the Service has no endpoints and a call is refused in about 50 ms, so triage sheds at once
+  (`shed: llm error URLError`) and the specialist's answer stands.
+- **Checked:** `smoke llm` passed in-cluster (both alarms of the fault-6 run explained by vLLM); a second replica stays
+  Pending with `Insufficient nvidia.com/gpu`. Hand mutants: env order swapped (render fails), `smoke llm` with vLLM off
+  (fails on two `shed` rows).

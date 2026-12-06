@@ -128,6 +128,8 @@ jobs:
           curl -fsSLo k3d https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64
           echo "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  k3d" | sha256sum -c
           sudo install k3d /usr/local/bin/k3d
+      # The GPU overlay cannot run here; rendering it catches broken YAML or a failed patch test.
+      - run: kubectl kustomize deploy/k8s/local >/dev/null
       - run: deploy/k3d.sh up ci
       - run: deploy/k3d.sh smoke
       # The nightly backup run once: dump, restore into a scratch database, tables and row counts checked.
