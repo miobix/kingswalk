@@ -24,6 +24,7 @@ CACHE = Path("data/local/load")
 GROUPS = {"ingest": stream.TOPIC, "detector": stream.TOPIC, "alarm-projection": "alarms", "triage-dispatch": "alarms"}
 LAG_P99_S, LAST_S, ALARM_P95_S, SLIP_P99_S = 30, 30, 5, 1
 POLL_S = 5
+K3D_BOOTSTRAP, K3D_URL = "127.0.0.1:19093", "postgresql://kingswalk:kingswalk@127.0.0.1:5437/kingswalk"
 
 
 def base_runs() -> dict[int, list[dict]]:
@@ -101,16 +102,25 @@ def docker_cpu() -> dict[str, list[float]]:
     return out
 
 
+def k3d_cpu() -> dict[str, list[float]]:
+    """The same per pod from metrics-server (k3s scrapes every 15 s, so 5 s polls repeat values); {} until ready."""
+    text = subprocess.run(["kubectl", "--context", "k3d-kingswalk", "-n", "kingswalk", "top", "pods", "--no-headers"],
+                          capture_output=True, text=True).stdout
+    return {name: [int(cpu.rstrip("m")) / 10, int(mem.rstrip("Mi"))]
+            for name, cpu, mem in (line.split() for line in text.splitlines())}
+
+
 class Monitor(threading.Thread):
-    def __init__(self, bootstrap: str):
+    def __init__(self, bootstrap: str, cpu=docker_cpu):
         super().__init__(daemon=True)
+        self.cpu = cpu
         self.consumers = {g: Consumer({"bootstrap.servers": bootstrap, "group.id": g}) for g in GROUPS}
         self.watcher = Consumer({"bootstrap.servers": bootstrap, "group.id": "load-monitor"})
         self.series: list[dict] = []
         self.stop = threading.Event()
 
     def sample(self) -> dict:
-        s = {"t": time.time(), "lag": group_lag(self.consumers, self.watcher), "cpu": docker_cpu()}
+        s = {"t": time.time(), "lag": group_lag(self.consumers, self.watcher), "cpu": self.cpu()}
         self.series.append(s)
         return s
 
@@ -191,13 +201,13 @@ def summarize(series: list[dict]) -> dict:
 
 
 def run(bootstrap: str, tag: str, plants: int, samples: int, speed: float, note: str, drain_s: float,
-        url: str | None = None) -> dict:
+        url: str | None = None, cpu=docker_cpu) -> dict:
     url = url or db.database_url()
     runs = base_runs()
     with psycopg.connect(url) as conn:
         size0 = conn.execute("SELECT pg_total_relation_size('event_log'), count(*) FROM event_log").fetchone()
     skew = pg_skew_s(url)
-    mon = Monitor(bootstrap)
+    mon = Monitor(bootstrap, cpu)
     mon.sample()
     mon.start()
     gen = generate(bootstrap, tag, plants, samples, speed, runs)
@@ -231,13 +241,16 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--note", default="", help="what else ran on the machine")
     p.add_argument("--drain", type=float, default=900, help="seconds to wait for the stack to catch up")
     p.add_argument("--bootstrap", default="127.0.0.1:19092")
+    p.add_argument("--k3d", action="store_true", help="against the k3d cluster (Kafka 19093, Postgres 5437)")
     a = p.parse_args(argv)
     if a.command == "prepare":
         print(f"{sum(map(len, base_runs().values()))} base samples cached in {CACHE}", file=sys.stderr)
         return
     if not a.tag or not 1 <= a.samples <= BASE_SAMPLES:
         raise SystemExit(f"--tag is required and --samples must be 1-{BASE_SAMPLES}")
-    cell = run(a.bootstrap, a.tag, a.plants, a.samples, a.speed, a.note, a.drain)
+    target = (K3D_BOOTSTRAP, K3D_URL, k3d_cpu) if a.k3d else (a.bootstrap, None, docker_cpu)
+    cell = run(target[0], a.tag, a.plants, a.samples, a.speed, a.note, a.drain, target[1], target[2])
+    cell["target"] = "k3d" if a.k3d else "compose"
     digest = write_once(Path(f"results/load-{a.tag}.json"), (json.dumps(cell, indent=1, default=str) + "\n").encode())
     print(json.dumps({k: v for k, v in cell.items() if k != "series"}, indent=1, default=str), f"\nsha256 {digest[:12]}")
 

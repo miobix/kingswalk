@@ -24,6 +24,7 @@ up() {
     # Docker Desktop runs cgroup v1, which kubelet 1.35 refuses unless told otherwise.
     k3d cluster create "$CLUSTER" --image "$image" "${gpus[@]}" --servers 1 --agents 0 --no-lb \
       --api-port 127.0.0.1:6560 -p "127.0.0.1:8030:30020@server:0:direct" \
+      -p "127.0.0.1:19093:30093@server:0:direct" -p "127.0.0.1:5437:30432@server:0:direct" \
       -v "$(pwd -W 2>/dev/null || pwd)/backups/k3d:/var/lib/kingswalk-backups@server:0" \
       --k3s-arg "--kubelet-arg=fail-cgroupv1=false@server:*" \
       --kubeconfig-update-default --kubeconfig-switch-context=false --wait --timeout 240s
