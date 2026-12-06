@@ -1,3 +1,5 @@
+import datetime as dt
+
 import psycopg
 import pytest
 from confluent_kafka import Consumer
@@ -10,9 +12,40 @@ BACKOFF_S = 1.5
 FAST = (BACKOFF_S,) * 3
 
 
-def test_valid_sample_becomes_a_row():
+def test_valid_sample_becomes_a_row_on_its_record_day():
     r = record("p2", 5, [4])
-    assert ingest.to_row(stream.encode(r)) == ("p2", "r1", 5, 900_000, r["xmeas"], r["xmv"], [4])
+    just_before_midnight = int(dt.datetime(2026, 12, 6, 23, 59, 59, 999000, dt.UTC).timestamp() * 1000)
+    assert ingest.to_row(stream.encode(r), just_before_midnight) == (
+        "p2", "r1", 5, 900_000, r["xmeas"], r["xmv"], [4], dt.date(2026, 12, 6))
+
+
+class Record:
+    def __init__(self, value, ts_ms):
+        self._value, self._ts = value, ts_ms
+
+    def value(self):
+        return self._value
+
+    def timestamp(self):
+        return 1, self._ts  # TIMESTAMP_CREATE_TIME
+
+    def topic(self):
+        return stream.TOPIC
+
+
+def test_the_consumer_stores_each_sample_on_its_record_day(db_url):
+    yesterday = dt.datetime.now(dt.UTC) - dt.timedelta(days=1)
+    ingest.Ingest(BOOTSTRAP, db_url).process([Record(stream.encode(record()), int(yesterday.timestamp() * 1000))])
+    with psycopg.connect(db_url) as conn:
+        assert conn.execute("SELECT day FROM event_log").fetchall() == [(yesterday.date(),)]
+
+
+def test_a_redelivery_after_midnight_is_still_one_row(db_url):
+    ts = int(dt.datetime.now(dt.UTC).replace(hour=23, minute=59, second=59).timestamp() * 1000)
+    with db.connect(db_url) as conn:
+        for _ in range(2):  # same record (same producer timestamp), consumed again on any later day
+            conn.execute(ingest.INSERT, ingest.to_row(stream.encode(record()), ts))
+    assert rows(db_url) == 1
 
 
 @pytest.mark.parametrize("value", [b"\xff\xff\xff", stream.encode({**record(), "xmeas": [1.0] * 40}),

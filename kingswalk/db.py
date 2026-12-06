@@ -1,8 +1,14 @@
 """Postgres: connection and schema."""
 
+import argparse
+import datetime as dt
+import json
 import os
 
 import psycopg
+
+KEEP_DAYS = 7  # Kafka keeps sensor.samples 7 days; older rows cannot be redelivered
+AHEAD = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS event_log (
@@ -14,8 +20,10 @@ CREATE TABLE IF NOT EXISTS event_log (
     xmv double precision[] NOT NULL,
     active_faults integer[] NOT NULL,
     ingested_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (plant_id, run_id, sample)
-);
+    day date NOT NULL DEFAULT (now() AT TIME ZONE 'UTC')::date,
+    PRIMARY KEY (plant_id, run_id, sample, day)
+) PARTITION BY RANGE (day);
+ALTER TABLE event_log ADD COLUMN IF NOT EXISTS day date NOT NULL DEFAULT (now() AT TIME ZONE 'UTC')::date;
 CREATE TABLE IF NOT EXISTS alarm (
     alarm_id text PRIMARY KEY,
     plant_id text NOT NULL,
@@ -66,4 +74,59 @@ def connect(url: str | None = None) -> psycopg.Connection:
     with conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(6020)")  # replicas starting together would race on CREATE
         conn.execute(SCHEMA)
+        add_partitions(conn)
     return conn
+
+
+def utc_today() -> dt.date:
+    return dt.datetime.now(dt.UTC).date()
+
+
+def partitions(conn: psycopg.Connection) -> dict[dt.date, str]:
+    """Daily event_log partitions by first day; empty when event_log is a plain table (created before unit 12)."""
+    names = conn.execute("SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid "
+                         "WHERE i.inhparent = 'event_log'::regclass").fetchall()
+    return {dt.datetime.strptime(n[-8:], "%Y%m%d").date(): n for (n,) in names}
+
+
+def is_partitioned(conn: psycopg.Connection) -> bool:
+    return conn.execute("SELECT relkind = 'p' FROM pg_class WHERE oid = 'event_log'::regclass").fetchone()[0]
+
+
+def add_partitions(conn: psycopg.Connection, today: dt.date | None = None, keep_days: int = KEEP_DAYS) -> list[str]:
+    """Creates the missing days from keep_days back (consumer lag after a stop) to AHEAD days on."""
+    if not is_partitioned(conn):
+        return []
+    today, have, made = today or utc_today(), partitions(conn), []
+    for n in range(-keep_days, AHEAD + 1):
+        d = today + dt.timedelta(days=n)
+        if d not in have:
+            name = f"event_log_{d:%Y%m%d}"
+            conn.execute(f"CREATE TABLE IF NOT EXISTS {name} PARTITION OF event_log "
+                         f"FOR VALUES FROM ('{d}') TO ('{d + dt.timedelta(days=1)}')")
+            made.append(name)
+    return made
+
+
+def drop_partitions(conn: psycopg.Connection, today: dt.date | None = None, keep_days: int = KEEP_DAYS) -> list[str]:
+    """Drops whole days older than keep_days: no row-by-row delete, no bloat."""
+    cutoff = (today or utc_today()) - dt.timedelta(days=keep_days)
+    gone = [name for d, name in sorted(partitions(conn).items()) if d < cutoff]
+    for name in gone:
+        conn.execute(f"DROP TABLE {name}")
+    return gone
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="python -m kingswalk.db")
+    p.add_argument("command", choices=["retention"])
+    p.add_argument("--keep-days", type=int, default=KEEP_DAYS)
+    a = p.parse_args(argv)
+    with connect() as conn:
+        with conn.transaction():
+            print(json.dumps({"added": add_partitions(conn, keep_days=a.keep_days),
+                              "dropped": drop_partitions(conn, keep_days=a.keep_days)}))
+
+
+if __name__ == "__main__":
+    main()

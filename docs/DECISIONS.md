@@ -431,3 +431,40 @@
 - **Backups: still none, but the case has changed.** Today's scorer fix could only be checked because the stored rows of
   the held-out read still existed; replaying cannot recreate them without another held-out read. Proposed: the nightly
   `pg_dump` service (newest 14, same pinned image as `db`) with a restore check, before the next cycle.
+
+## 2026-12-06 Unit 12: the stack on local Kubernetes
+- **Helm vs Kustomize** (spike on the Postgres manifest, written both ways with a local and a CI variant): the renders
+  are equal apart from how a password change rolls the pod (Kustomize hashes the Secret name; Helm needs a checksum
+  annotation); both became Ready on a throwaway k3d cluster; 88 vs 87 lines, Helm's CI variant shorter (5 vs 13).
+  **Kustomize** for our own manifests: built into kubectl, the reviewed YAML is the applied YAML, Secret rollout built
+  in. Helm only for installing third-party charts later.
+- **Compose stays** for tests and CI; k3d is added beside it. The cluster's Postgres starts empty.
+- **Node image:** the GPU recipe from the feasibility check, with the toolkit pinned (1.20.2-1) and the per-machine CDI
+  step in a k3d entrypoint script. CI uses the stock k3s image: the CUDA image is too heavy for Actions, and unit 12
+  runs nothing on the GPU.
+- **No init containers:** a service started before Postgres or Kafka resolves exits and Kubernetes restarts it, about
+  a minute on a fresh cluster. Compose's `depends_on` has no equivalent worth six extra blocks of YAML.
+- **Rerun bug:** after `rollout restart`, `kubectl wait --for=condition=Available` passed on the old pods and the health
+  check hit a terminating one; now `rollout status` per resource and a retrying curl.
+- **Deleting the cluster erases its volumes** (they live inside the node container). A host folder for the volume
+  storage was rejected: a new cluster gives new volume ids, so old data would not be reattached, and Postgres on a
+  Windows bind mount is slow with permission problems. `down` stops instead (4 rows kept across stop and start);
+  erasing is the explicitly named `delete-with-data`. Dumps go to a host folder, which survives both.
+- **Partition day from the record timestamp, not `ingested_at`:** the partition key must be in the primary key, so
+  dedup now holds within a day; with `ingested_at`, a sample redelivered just after midnight would be stored twice. The
+  producer's timestamp is the same on every redelivery. Retried and dead-lettered copies get new timestamps, but only
+  unstored rows are retried, so they cannot duplicate. Accepted: re-sending a whole run on a later day stores it again
+  (replays use fresh run ids already).
+- **Old tables are not migrated:** `CREATE TABLE IF NOT EXISTS` leaves an existing plain `event_log`, which only gains
+  `day` (rehearsed on a restored copy of the compose database first, since it holds rows replay cannot recreate).
+- **Retention 7 days**, equal to Kafka's: older rows cannot be redelivered, so nothing needs their partition. At 660 B
+  per row the 20 Gi volume holds about 30 M rows, about 15 h of the 1,000-plant 100x rate; nothing runs continuously,
+  and load reruns in the cluster will drop their partitions or delete by run id.
+- **Eval rows outlive retention only in a kept dump** (raised by a side agent): `backup NAME` copies the dump outside
+  the 14-file rotation. Any eval read in the cluster is followed by `deploy/k3d.sh backup <tag>`.
+- **Backup check:** counts cannot match exactly (the live database moves after the dump), so the check is the same
+  tables and no table larger restored than live, after `pg_restore --exit-on-error`. Restoring into the live server
+  needs free space for a second copy; fine at today's size, revisited with the PVC sizes in unit 13.
+- **Detector eviction** after 24 h idle, as proposed in the cycle 2 hardening pass; the restart path it reuses is the
+  revoke path already covered by tests.
+- **Not done:** deleting compose's 3.3 M load-test rows (the dump keeps them; the cluster does not inherit them).

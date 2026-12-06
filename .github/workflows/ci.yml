@@ -118,3 +118,21 @@ jobs:
             [ "$got" = "$want" ] && exit 0; sleep 2
           done
           echo "triage for ci-alarm: '$got'"; docker compose logs triage triage-dispatch; exit 1
+
+  # The same stack on k3s from the manifests, on the stock k3s image (the CUDA node image is too heavy here).
+  k3d:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          curl -fsSLo k3d https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64
+          echo "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  k3d" | sha256sum -c
+          sudo install k3d /usr/local/bin/k3d
+      - run: deploy/k3d.sh up ci
+      - run: deploy/k3d.sh smoke
+      # The nightly backup run once: dump, restore into a scratch database, tables and row counts checked.
+      - run: deploy/k3d.sh backup
+      - if: failure()
+        run: |
+          kubectl --context k3d-kingswalk -n kingswalk get pods
+          kubectl --context k3d-kingswalk -n kingswalk logs -l app --all-containers --prefix --tail=50
