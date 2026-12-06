@@ -27,7 +27,7 @@ first every session, if present.
   `triage-dispatch` (`triage dispatch`) write the `triage` table. `data/specialist.npz` is hash-pinned (rebuild:
   `specialist --export`). Schema: `triage.proto` also needs `--grpc_python_out` (README). Eval read, stack up, fresh
   tag each time: `.venv\Scripts\python -m kingswalk.triage_eval replay --tag T` (about 30 min at 100x), then
-  `score --tag T`. Host-side asyncio needs the selector loop on Windows (`triage.run_async`).
+  `score --tag T` (`--half held_out`: cycle ends only, logged; 2,100 plants). Host-side asyncio needs the selector loop on Windows (`triage.run_async`).
 - Explanations and floods: `KINGSWALK_LLM_URL=http://vllm:8000/v1/chat/completions` (vLLM up) turns the LLM on in
   `triage`; `KINGSWALK_SPEED=100` sets the dispatcher's pace. Flood read, fresh tag: `docker compose run --rm -T app
   python -m kingswalk.flood run --tag T --bootstrap kafka:9092` (about 15 min), wait for the dispatcher to show

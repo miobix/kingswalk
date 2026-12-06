@@ -205,6 +205,12 @@ final:
 
 Rerun with `--split held_out` (detect) or `--half held_out` (specialist, g1).
 
+The same held-out runs were later streamed through the whole system at once, 2,100 plants at 100 times real time
+with the LLM explaining. The classifier's live answers equal its offline answers on all 1,690 cases (90.7%, 94.0%
+and 96.7% at 30 minutes, 1 hour and 2 hours after the alarm), no sample was lost, and none of 1,238 explanations named
+a different fault. That load is above what this machine handles (see above), so the detector fell behind and the
+first answer to a HIGH alarm took 192 s (95th percentile) against a 10 s target.
+
 ## Docs
 `docs/STATUS.md` (current state), `docs/SPEC.md` (what has been built), `docs/DECISIONS.md` (why), `docs/DATA.md`
 (data sources, terms, citations).
