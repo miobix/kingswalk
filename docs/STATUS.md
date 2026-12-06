@@ -13,6 +13,6 @@ under load, load test; on held-out, live answers equal offline on all 1,690 case
 machine) and cycle 1 (simulator, Rieth loader and splits, detection benchmark, fault specialist, gate G1).
 
 **Open:** compose's database keeps 3.3 M load-test rows (deletable by run id); any eval read run in the cluster must
-be kept with `deploy/k3d.sh backup <tag>` (retention deletes its rows after 7 days); about 2 in 7 vLLM starts fail on KV cache memory and are restarted by Kubernetes (DECISIONS, unit 13).
+be kept with `deploy/k3d.sh backup <tag>` (retention deletes its rows after 7 days).
 
 **Next unit:** unit 14, autoscaling.

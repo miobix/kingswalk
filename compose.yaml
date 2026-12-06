@@ -208,6 +208,8 @@ services:
       - --gpu-memory-utilization=0.78
       # One linear-attention state block per running sequence; evals send one request at a time.
       - --max-num-seqs=4
+      # Fixed KV size (about 10.9k tokens): sized from what was free after warmup, a desktop spike failed the start.
+      - --kv-cache-memory=536870912
     ports:
       - "127.0.0.1:8021:8000"
     volumes:
