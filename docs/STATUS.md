@@ -1,6 +1,6 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 13 on branch `unit-13-gpu`: the LLM on the cluster's GPU.
+**Phase:** unit 14 on branch `unit-14-autoscaling`: autoscaling (not started; units 13 and its vLLM follow-up merged).
 
 Cycle 3 so far: one command (`deploy/k3d.sh up`) runs the whole stack on k3d from Kustomize manifests on a GPU-ready
 node image; a simulator run in the cluster is detected and triaged. The event log is split into daily partitions

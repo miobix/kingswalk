@@ -510,3 +510,11 @@
 - **What remains:** other processes growing by more than about 1.5 GB while vLLM serves can still run the card out of
   memory, now as a CUDA error rather than a sizing failure. Earlier eval results are not re-run: the KV size only
   bounds how many tokens fit, and the evals send one request at a time.
+
+## 2026-12-06 vLLM start series (skill mode)
+- The 19 counted starts behind the fixed KV size are now a repeatable check: `vllm-up` start-series mode
+  (`start-series.sh N LABEL [HOLD_MIB]`) starts N fresh vLLM pods in k3d, optionally while a host container holds GPU
+  memory, and prints one line per container attempt (memory in use before, KV tokens, ready, seconds, first memory
+  error). Why: a start that fails 2 times in 7 looks healthy in a single try; only counts per config at the same hold
+  separate a fix from luck. Self-test: holder 223 MiB, a failed attempt's error captured, the retry came up with 10,922
+  KV tokens, vLLM left at 0 and the holder removed on exit.
