@@ -17,6 +17,11 @@ first every session, if present.
   `deploy/k3d.sh backup <tag>` (kept in `backups/k3d/keep/`). Retention by hand: `python -m kingswalk.db retention`.
   GPU: `llm on|off` scales vLLM (0 by default; `up` resets it to 0; compose's vLLM stopped first), `smoke llm` checks
   explanations in-cluster. Weights: Job `weights` into PVC `hf-weights` (delete the Job before changing the revision).
+  Detector: CPU HPA by default (local overlay); `scale fixed N|hpa|keda` switches it (re-applying the overlay restores
+  the HPA). Host access: Kafka 127.0.0.1:19093, Postgres 127.0.0.1:5437. Load cells in the cluster: `load on`, then
+  `load run --k3d ...` (step: `--late N --late-at S --reference T`), `load off` after. GPU cap: `llm on`, port-forward
+  `svc/vllm` to 127.0.0.1:8031, `python -m kingswalk.gpucap --tag T`. Flood in the cluster: a one-off pod from
+  `kingswalk:k3d` running `kingswalk.flood run ... --bootstrap kafka:9092` (the simulator is only in the image).
 - Tests need the db up (`docker compose up -d --wait db`): `.venv\Scripts\python -m pytest tests -q` (Python 3.14 venv).
 - Simulator: `docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --fault 4:160`
   (JSON lines). Record runs come from the image only; a change to its output must update `sim/golden.sha256`.

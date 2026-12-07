@@ -518,3 +518,44 @@
   error). Why: a start that fails 2 times in 7 looks healthy in a single try; only counts per config at the same hold
   separate a fix from luck. Self-test: holder 223 MiB, a failed attempt's error captured, the retry came up with 10,922
   KV tokens, vLLM left at 0 and the holder removed on exit.
+
+## 2026-12-07 Unit 14: autoscaling
+- **Rule fixed before any run:** 2 runs per autoscaler on one step profile, each judged by its worse run. (1) If
+  agreement with the 4-fixed reference differs by more than 1 point, higher agreement wins. (2) Else, if exactly one
+  keeps post-step alarm p95 under 5 s, it wins. (3) Else lower p95 wins if the gap is over 20%. (4) Else fewer
+  replica-minutes. Settings derived, not tuned: 1-4 replicas (the curve's range), HPA at 70% CPU, KEDA lag threshold
+  5,000 (about 5 s of one replica). Expected KEDA to win (80%); it did not.
+- **Ports at cluster create** (Kafka 19093, Postgres 5437) over `kubectl port-forward`: a tunnel at 2,000+ plants
+  would add noise, and k3d cannot add ports to a `--no-lb` cluster later (one backup and rebuild).
+- **Curve:** knee at 2,000 / 4,000 / 6,000 plants for 1 / 2 / 4 replicas. At 1 and 2 the detector is the limit; at 4,
+  ingest and Kafka reach their CPU ceiling on the shared node, so they are the next knee (confidence 65%; a 6,000-plant
+  rerun with ingest at 2 replicas would settle it). Recorded, not fixed.
+- **Step size** S = 4,000: the largest pass at 4 fixed replicas, capped at 4,000.
+- **Winner: CPU HPA, under the rule, on agreement** (worse runs 0.982 vs 0.917). Agreement swung between repeats (HPA
+  1.000 / 0.982, KEDA 0.974 / 0.917): KEDA's better run beat HPA's worse, so this says "won under the rule", not
+  "reliably better" (about 60% that it holds on a repeat; about 5 runs per side would settle it). Lost agreement and
+  extra alarms come from rebalances: a revoked partition clears its plants' detector state. KEDA's second valid run
+  started at 2 replicas (cause not found), which favours KEDA.
+- **Neither autoscaler meets the 5 s alarm target through a 4x step;** 4 fixed replicas do, for about 35% more
+  replica-minutes. Kept the HPA as the default anyway: the step is a stress profile, and steady loads up to the curve's
+  1-replica knee need no scaling.
+- **First two KEDA runs void:** the ScaledObject's `bootstrapServers: kafka:9092` does not resolve from the `keda`
+  namespace where its operator runs (operator log: `lookup kafka on 10.43.0.10:53` failing; no HPA created), so both ran at 1 replica. Fix:
+  an ExternalName Service `kafka` in `keda` pointing at `kafka.kingswalk.svc.cluster.local`, which also covers the
+  broker's advertised `kafka:9092`, without restarting Kafka between compared runs. Checked before rerunning (KEDA's
+  HPA showing `0/5k`). The server-side dry run validated the object, not the address.
+- **KEDA from its release manifest, not Helm:** no Helm on this machine; the manifest is fetched once into a
+  git-ignored file, checked by sha256 in the script, applied server-side, images pinned by digest. Installed only by
+  `scale keda`, since it lost.
+- `pollingInterval` has no effect from 1 replica up (KEDA warns; its HPA syncs every 15 s). The lag-recovery ceiling
+  (30 s of production, 66,667 messages at 4,000 plants) sat above every run's max lag, so `lag_recovery_s` read 0
+  throughout; alarm p95 separated the runs.
+- **Deviation:** `kingswalk/load.py` was extended while the curve ran; each cell imports it at start, so the first cell
+  ran the earlier code. `score()` from both versions gives identical numbers on that cell's inputs.
+- **GPU cap:** about 1.66 explanations/s at 4 in flight; 8 only queues, so vLLM's `max-num-seqs` 4 sets it and more
+  triage replicas would not raise it. The 1/s token bucket sits at about 60% of it. In the k3d flood the bucket bound
+  the peaks exactly (14 in 10 s, 34 in 30 s, 64 in 60 s = (w + 4) / w) and vLLM was never the limit (confidence 90%;
+  counting the bucket's refusals would settle it). The flood's first attempt died before publishing (the host has no
+  simulator binary); it reran from a one-off pod in the cluster.
+- `deploy/k3d.sh backup` waited 600 s for the dump Job; with unit 14's load rows in the cluster the dump took longer
+  and the script gave up while the Job still ran. The wait is now 1,800 s.

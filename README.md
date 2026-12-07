@@ -150,6 +150,22 @@ pass too. To rerun one setting, with the stack up and `KINGSWALK_SPEED` matching
 .venv\Scripts\python -m kingswalk.load run --tag mytag --plants 1000 --samples 240 --speed 100
 ```
 
+On k3d (one node, same machine), with the detector run as several copies:
+
+| Detectors | Most plants at 100x with every target held | What gives out next |
+|---|---|---|
+| 1 | 1,000 | the detector |
+| 2 | 3,000 | the detectors |
+| 4 | 5,000 | the shared CPU: the ingest service and Kafka are at their limit too |
+
+The cluster adds detectors by itself when their CPU passes 70%, up to 4. When the load jumps from 1,000 to 4,000
+plants at once, it takes 2.5 to 3 minutes to reach 4, and alarms raised meanwhile come 6 to 11 s late (95th pct.)
+where 4 detectors running all along stay under 2 s. Scaling on how far behind the detectors are (KEDA) was tried
+against it and lost on how many alarms stayed the same as with 4 fixed detectors (`docs/DECISIONS.md`). One GPU
+explains at most about 1.7 alarms a second, so the one-a-second limit on explanations leaves it room. To rerun in
+the cluster: `deploy/k3d.sh load on`, `deploy/k3d.sh scale fixed 2` (or `hpa`, `keda`), then `kingswalk.load run
+--k3d ...`, and `deploy/k3d.sh load off` after.
+
 ## Detection so far
 Fault detection on 100 benchmark runs per fault at a 1% false-alarm rate, against the published numbers of Raszka et
 al. (mean over the 17 detectable faults):

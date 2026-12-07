@@ -126,7 +126,7 @@ smoke() {
 backup() {
   local job="backup-$(date +%s)" name=${1:-}
   k create job "$job" --from=cronjob/backup >/dev/null
-  if ! k wait --for=condition=Complete "job/$job" --timeout=600s >/dev/null; then k logs "job/$job"; return 1; fi
+  if ! k wait --for=condition=Complete "job/$job" --timeout=1800s >/dev/null; then k logs "job/$job"; return 1; fi
   k logs "job/$job"
   if [ -n "$name" ]; then
     mkdir -p backups/k3d/keep

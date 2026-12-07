@@ -484,3 +484,37 @@
 - **Checked:** `smoke llm` passed in-cluster (both alarms of the fault-6 run explained by vLLM); a second replica stays
   Pending with `Insufficient nvidia.com/gpu`. Hand mutants: env order swapped (render fails), `smoke llm` with vLLM off
   (fails on two `shed` rows).
+
+## 16. Unit 14: autoscaling
+- **Cluster reachable for load tests:** Kafka's EXTERNAL listener is advertised as `127.0.0.1:19093` (NodePort 30093)
+  and Postgres is on `127.0.0.1:5437` (NodePort 30432), both mapped at `cluster create`; `kingswalk.load --k3d` uses
+  them and reads service CPU from `kubectl top pods`. The detector's dedup is one atomic `SET key val GET`, so two
+  replicas briefly owning a plant during a rebalance cannot both raise; each replica logs its partition assignments.
+- **Step profile:** `load run --late N --late-at S` starts N more plants at sample S (each still runs its full sample
+  count); `--reference T` scores alarms raised after the step against run T (agreement on plant, onset and source;
+  extra alarms), plus post-step alarm percentiles, lag recovery, replica-minutes and partition assignments.
+  `load.winner` holds the autoscaler rule (below).
+- **`deploy/k3d.sh`:** `load on|off` (dispatcher at 100x and the LLM off; `off` re-applies the overlay),
+  `scale fixed N|hpa|keda` (removes any autoscaler, sets N replicas, then applies `deploy/k8s/local/<mode>.yaml`;
+  `keda` first installs KEDA 2.21.1 from its release manifest, sha256-checked, images pinned by digest in
+  `deploy/k8s/keda`).
+- **Default:** the local overlay includes a CPU HPA on the detector (70% of its 1-core request, 1-4 replicas) and
+  drops the Deployment's `replicas` field so a re-apply does not fight it. CI's overlay has no autoscaler.
+- **Scaling curve** (k3d single node, 100x, 240 samples, LLM off; unit 11's knee rule; `results/load-u14-r*.json`):
+  | Detector replicas | Largest pass | First fail | What gave out |
+  |---|---|---|---|
+  | 1 | 1,000 plants (556 samples/s) | 2,000, alarms p95 19.5 s | detector at about 95% of a core |
+  | 2 | 3,000 (1,667/s) | 4,000, 65.3 s | detectors at about 95% each |
+  | 4 | 5,000 (2,778/s) | 6,000, 53.3 s | shared CPU: detectors 84% mean, ingest 102% and Kafka 108% max |
+  Nothing lost in any cell; generator slip p99 0.001 s throughout.
+- **Autoscalers on a step** (1,000 to 4,000 plants at sample 60; `results/load-u14-step-*.json`): post-step alarm p95 /
+  agreement / replica-minutes. Reference, 4 fixed: 1.7 s / n/a / 35.5. CPU HPA: 11.0 s / 0.982 / 25.0 and 5.8 s /
+  1.000 / 26.4. KEDA on `detector` lag (5,000 per replica): 5.9 s / 0.917 / 20.7 and 6.2 s / 0.974 / 26.8. HPA wins
+  under the rule on agreement; no autoscaled run meets 5 s through the step. Scale-out to 4 replicas takes 2.5 to 3
+  min. Two earlier KEDA runs are kept as `*-keda-void-*` (they never scaled; see DECISIONS).
+- **GPU cap** (`python -m kingswalk.gpucap --tag T`, vLLM port-forwarded to 127.0.0.1:8031; `results/gpucap-*.json`):
+  0.49 / 0.93 / 1.66 / 1.60 explanations/s at 1 / 2 / 4 / 8 in flight (p95 2.65 / 2.62 / 2.96 / 5.43 s). One GPU
+  caps at about 1.66/s, set by `max-num-seqs` 4.
+- **Flood in the cluster** (unit 10's scenario from a one-off pod; `results/flood-u14-flood-2.json`): every SLO met,
+  nothing lost, 187 of 198 alarms explained, 11 medium shed by triage's queue; high first triage p95 1.28 s, LLM p95
+  9.6 s (compose: 1.41 s and 9.8 s). Peak explanations 1.40/s per 10 s, the token bucket's limit (1/s plus a burst of 4).
