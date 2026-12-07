@@ -161,8 +161,9 @@ class Alarmer:
         if n < CONSECUTIVE:
             return None
         key = f"kingswalk:active:{s.plant_id}:{s.run_id}:{source}"
-        prev = self._redis(lambda: self.store.get(key)) if n == CONSECUTIVE else None
-        self._redis(lambda: self.store.set(key, s.sample, ex=KEY_TTL_S))
+        # One atomic SET ... GET: two replicas briefly owning a plant (rebalance) cannot both see "no previous run".
+        prev = self._redis(lambda: self.store.set(key, s.sample, ex=KEY_TTL_S, get=n == CONSECUTIVE))
+        prev = prev if n == CONSECUTIVE else None
         if n > CONSECUTIVE:
             return None
         onset = s.sample - CONSECUTIVE + 1
@@ -213,8 +214,11 @@ def run(bootstrap: str, store=None, source: str = stream.TOPIC, topic: str = TOP
     c = Consumer({"bootstrap.servers": bootstrap, "group.id": group, "auto.offset.reset": "earliest",
                   "enable.auto.commit": False})
     assigned_at: list[float] = []
-    c.subscribe([source], on_assign=lambda *_: assigned_at.append(time.monotonic()),
-                on_revoke=lambda *_: a.plants.clear())
+    def assigned(_c, parts):
+        assigned_at.append(time.monotonic())
+        log.info("assigned partitions %s", sorted(p.partition for p in parts))
+
+    c.subscribe([source], on_assign=assigned, on_revoke=lambda *_: a.plants.clear())
     last = report = time.monotonic()
     try:
         while not stop():

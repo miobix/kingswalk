@@ -1,0 +1,48 @@
+{
+ "tag": "u14-gpucap-1",
+ "note": "k3d vLLM pod (max-num-seqs 4), port-forward 127.0.0.1:8031, compose stopped, no load running",
+ "max_tokens": 300,
+ "bucket_rate_per_s": 1.0,
+ "levels": [
+  {
+   "in_flight": 1,
+   "requests": 32,
+   "wall_s": 65.6,
+   "explanations_per_s": 0.488,
+   "tokens_per_s": 84.0,
+   "mean_tokens": 172.2,
+   "latency_p50_s": 2.06,
+   "latency_p95_s": 2.65
+  },
+  {
+   "in_flight": 2,
+   "requests": 32,
+   "wall_s": 34.2,
+   "explanations_per_s": 0.934,
+   "tokens_per_s": 162.8,
+   "mean_tokens": 174.2,
+   "latency_p50_s": 1.94,
+   "latency_p95_s": 2.62
+  },
+  {
+   "in_flight": 4,
+   "requests": 32,
+   "wall_s": 19.3,
+   "explanations_per_s": 1.662,
+   "tokens_per_s": 280.5,
+   "mean_tokens": 168.8,
+   "latency_p50_s": 2.41,
+   "latency_p95_s": 2.96
+  },
+  {
+   "in_flight": 8,
+   "requests": 32,
+   "wall_s": 20.0,
+   "explanations_per_s": 1.597,
+   "tokens_per_s": 280.1,
+   "mean_tokens": 175.3,
+   "latency_p50_s": 4.8,
+   "latency_p95_s": 5.43
+  }
+ ]
+}

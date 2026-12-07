@@ -1,10 +1,15 @@
-# This PC: base plus the GPU (device plugin, weights, vLLM). CI runs base without it.
+# This PC: base plus the GPU (device plugin, weights, vLLM) and the detector's CPU HPA. CI runs base without them.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../base
   - gpu.yaml
+  - hpa.yaml
 patches:
+  - target: {kind: Deployment, name: detector}
+    patch: |
+      - op: remove
+        path: /spec/replicas
   - target: {kind: Deployment, name: triage}
     patch: |
       - op: test

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KingsWalk on k3d. Usage: deploy/k3d.sh up [local|ci] | llm on|off | smoke [llm] | backup [name] | down |
+# KingsWalk on k3d. Usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | smoke [llm] | backup [name] | down |
 # delete-with-data
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -24,6 +24,7 @@ up() {
     # Docker Desktop runs cgroup v1, which kubelet 1.35 refuses unless told otherwise.
     k3d cluster create "$CLUSTER" --image "$image" "${gpus[@]}" --servers 1 --agents 0 --no-lb \
       --api-port 127.0.0.1:6560 -p "127.0.0.1:8030:30020@server:0:direct" \
+      -p "127.0.0.1:19093:30093@server:0:direct" -p "127.0.0.1:5437:30432@server:0:direct" \
       -v "$(pwd -W 2>/dev/null || pwd)/backups/k3d:/var/lib/kingswalk-backups@server:0" \
       --k3s-arg "--kubelet-arg=fail-cgroupv1=false@server:*" \
       --kubeconfig-update-default --kubeconfig-switch-context=false --wait --timeout 240s
@@ -40,6 +41,18 @@ up() {
   curl -fsS --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:8030/health && echo
 }
 
+# KEDA from its release manifest, fetched once and checked by hash (images pinned in deploy/k8s/keda).
+KEDA_YAML=deploy/k8s/keda/keda-2.21.1.yaml
+KEDA_SHA256=a84d4e6a53df3ad88f6a69e3288b6cbbd699746f9deaea8c7237cbc345061d58
+keda() {
+  [ -e "$KEDA_YAML" ] || curl -fsSL -o "$KEDA_YAML" \
+    https://github.com/kedacore/keda/releases/download/v2.21.1/keda-2.21.1.yaml
+  echo "$KEDA_SHA256  $KEDA_YAML" | sha256sum -c --quiet || { rm -f "$KEDA_YAML"; return 1; }
+  # Server-side: the CRDs are too large for client-side apply's annotation.
+  kubectl --context "k3d-$CLUSTER" apply --server-side -k deploy/k8s/keda >/dev/null
+  kubectl --context "k3d-$CLUSTER" -n keda rollout status deployment --timeout=300s
+}
+
 # vLLM on the GPU (local overlay only). On waits for the weights Job, then for the model to load (about 2.5 min).
 # The manifest says 0 replicas, so `up` turns it off again.
 llm() {
@@ -53,6 +66,35 @@ llm() {
       k wait --for=delete pod -l app=vllm --timeout=120s ;;
     *) echo "usage: llm on|off"; return 1 ;;
   esac
+}
+
+# Load cells: dispatcher at 100x and the LLM off (load on); off re-applies the overlay's defaults.
+load() {
+  case ${1:?usage: load on|off} in
+    on)
+      k set env deployment/triage-dispatch KINGSWALK_SPEED=100
+      k set env deployment/triage LLM_URL=
+      k rollout status deployment/triage-dispatch --timeout=120s
+      k rollout status deployment/triage --timeout=120s ;;
+    off)
+      kubectl --context "k3d-$CLUSTER" apply -k "deploy/k8s/${2:-local}"
+      k rollout status deployment/triage-dispatch --timeout=120s
+      k rollout status deployment/triage --timeout=120s ;;
+    *) echo "usage: load on|off [overlay]"; return 1 ;;
+  esac
+}
+
+# Detector replicas: fixed N, CPU HPA (the overlay's default) or KEDA on lag; re-applying the overlay restores the HPA.
+scale() {
+  local mode=${1:-} n=${2:-1}
+  case $mode in fixed|hpa|keda) ;; *) echo "usage: scale fixed N | hpa | keda"; return 1 ;; esac
+  [ "$mode" != fixed ] || [ -n "${2:-}" ] || { echo "usage: scale fixed N"; return 1; }
+  k delete scaledobject detector --ignore-not-found 2>/dev/null || true
+  k delete hpa detector --ignore-not-found
+  k scale deployment/detector --replicas="$n"
+  k rollout status deployment/detector --timeout=180s
+  [ "$mode" != keda ] || keda
+  [ "$mode" = fixed ] || kubectl --context "k3d-$CLUSTER" apply -f "deploy/k8s/local/$mode.yaml"
 }
 
 # A fault-6 run gives one detector and one pre-trip alarm, each triaged at W 10, 20, 40. With "llm", each alarm
@@ -84,7 +126,7 @@ smoke() {
 backup() {
   local job="backup-$(date +%s)" name=${1:-}
   k create job "$job" --from=cronjob/backup >/dev/null
-  if ! k wait --for=condition=Complete "job/$job" --timeout=600s >/dev/null; then k logs "job/$job"; return 1; fi
+  if ! k wait --for=condition=Complete "job/$job" --timeout=1800s >/dev/null; then k logs "job/$job"; return 1; fi
   k logs "job/$job"
   if [ -n "$name" ]; then
     mkdir -p backups/k3d/keep
@@ -98,4 +140,4 @@ backup() {
 down() { k3d cluster stop "$CLUSTER"; }
 delete-with-data() { k3d cluster delete "$CLUSTER"; }
 
-"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | smoke [llm] | backup [name] | down | delete-with-data}" "${@:2}"
+"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | smoke [llm] | backup [name] | down | delete-with-data}" "${@:2}"

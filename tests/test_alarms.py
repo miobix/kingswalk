@@ -17,8 +17,9 @@ REDIS = os.getenv("KINGSWALK_REDIS", "redis://127.0.0.1:6380/0")
 
 
 class FakeStore(dict):
-    def set(self, key, value, ex=None):
-        self[key] = str(value)
+    def set(self, key, value, ex=None, get=False):
+        prev, self[key] = self.get(key), str(value)
+        return prev if get else True
 
     def exists(self, key):
         return int(key in self)

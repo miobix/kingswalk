@@ -56,3 +56,52 @@ def test_score_measures_lag_against_the_schedule_and_alarm_and_triage_delays(db_
     assert r["ingest_lag_s"]["p50"] == pytest.approx(0.75)  # 12 x 0.5, 11 x 1.0, 1 x 4.0
     assert r["alarm_s"]["p50"] == pytest.approx(1.5) and r["first_triage_s"]["p50"] == pytest.approx(0.25)
     assert (r["unshelved_alarms"], r["triaged_alarms"], r["alarms_too_late_for_a_window"]) == (2, 1, 1)
+
+
+def test_step_profile_starts_the_last_plants_late():
+    assert [load.offset(i, 4, 2, 60) for i in range(4)] == [0, 0, 59, 59]
+    assert [load.offset(i, 4, 0, 60) for i in range(4)] == [0, 0, 0, 0]
+
+
+def test_score_puts_late_plants_on_their_own_schedule(db_url):
+    db.connect(db_url).close()
+    t0, speed, plants, late, late_at = 1_767_225_600.0, 100, 2, 1, 5
+    with psycopg.connect(db_url, autocommit=True) as c:
+        for i in range(plants):
+            for n in range(1, 4):
+                tick = n + load.offset(i, plants, late, late_at)
+                c.execute("INSERT INTO event_log (plant_id, run_id, sample, time_ms, xmeas, xmv, active_faults, "
+                          "ingested_at) VALUES (%s, 'T', %s, 0, '{}', '{}', '{}', to_timestamp(%s))",
+                          (load.plant(i), n, load.scheduled(t0, i, plants, tick, speed) + 0.5 * (i + 1)))
+    r = load.score(db_url, "T", t0, plants, 3, speed, skew=0, late=late, late_at=late_at)
+    assert r["ingest_lag_s"]["max"] == pytest.approx(1.0) and r["last_sample_lag_s"] == pytest.approx(1.0)
+
+
+def series(lags, replicas):
+    return [{"t": 100.0 + 10 * k, "lag": {"detector": v}, "replicas": n} for k, (v, n) in enumerate(zip(lags, replicas))]
+
+
+def test_lag_recovery_counts_until_lag_stays_under_the_ceiling():
+    s = series([0, 50, 900, 1200, 400, 1100, 300, 200], [1] * 8)
+    assert load.recovery_s(s, t_step=110, t_end=170, ceiling=1000) == 50.0  # last over at t=150, back at 160
+    assert load.recovery_s(s, t_step=110, t_end=150, ceiling=1000) is None
+    assert load.recovery_s(s, t_step=110, t_end=170, ceiling=5000) == 0.0
+
+
+def test_replica_minutes_integrates_ready_replicas_over_the_run():
+    assert load.replica_minutes(series([0] * 4, [1, 2, 4, 4]), 100, 130) == pytest.approx((10 + 20 + 40) / 60, abs=0.01)
+
+
+def step(agreement=1.0, p95=1.0, rm=10.0):
+    return {"agreement": agreement, "post_step_alarm_s": {"p95": p95}, "replica_minutes": rm}
+
+
+@pytest.mark.parametrize("hpa, keda, want", [
+    ([step(0.97), step()], [step(p95=9)] * 2, ("keda", "agreement")),        # worse run decides; 3 points apart
+    ([step(0.995)] * 2, [step(p95=9)] * 2, ("hpa", "alarm SLO")),           # 0.5 points: not decisive
+    ([step(p95=2.0), step(p95=4.0)], [step(p95=3.0)] * 2, ("keda", "alarm p95")),  # worse p95 4.0 vs 3.0: 25%
+    ([step(p95=3.0, rm=8)] * 2, [step(p95=2.8)] * 2, ("hpa", "replica-minutes")),  # 7% p95 gap: cost decides
+    ([step(p95=6.0)] * 2, [step(p95=12.0)] * 2, ("hpa", "alarm p95")),      # both miss the SLO
+])
+def test_autoscaler_rule(hpa, keda, want):
+    assert load.winner(hpa, keda) == want
