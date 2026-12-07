@@ -1,0 +1,40 @@
+# Triage under Argo Rollouts (local only; CI keeps the plain Deployment). The Deployment stays the pod template and
+# is held at 0; changing it starts a rollout: a shadow pod beside stable, then 1 canary pod of 4, then all of them.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: triage
+  namespace: kingswalk
+  labels: {app: triage}
+spec:
+  replicas: 4
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: triage}
+  workloadRef: {apiVersion: apps/v1, kind: Deployment, name: triage, scaleDown: never}
+  strategy:
+    canary:
+      steps:
+        - experiment:
+            duration: 3m
+            templates:
+              - name: shadow
+                specRef: canary
+                replicas: 1
+                # Out of triage-headless (role: serve), into triage-shadow; the label also turns its LLM off.
+                metadata: {labels: {role: shadow}}
+        - setWeight: 25
+        - pause: {duration: 2m}
+---
+# Ours, not the experiment's generated Service: a fixed name the dispatcher can hold, with no clash between rollouts.
+apiVersion: v1
+kind: Service
+metadata:
+  name: triage-shadow
+  namespace: kingswalk
+  labels: {app: triage}
+spec:
+  selector: {app: triage, role: shadow}
+  ports:
+    - name: grpc
+      port: 50051

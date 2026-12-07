@@ -7,3 +7,4 @@ data/raw/
 data/local/
 backups/
 deploy/k8s/keda/keda-*.yaml
+deploy/k8s/argo/argo-rollouts-*.yaml

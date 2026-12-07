@@ -31,14 +31,57 @@ up() {
   else
     k3d cluster start "$CLUSTER" --wait --timeout 240s
   fi
-  k3d image import kingswalk:k3d -c "$CLUSTER"
-  kubectl --context "k3d-$CLUSTER" apply -k "$overlay"
+  local rolled=
+  if [ "$mode" != ci ]; then
+    argo
+    if k get rollout triage >/dev/null 2>&1; then rolled=1; fi
+  fi
+  # Under the Rollout, triage's code changes only through `rollout TAG`: up leaves its image and pods alone.
+  [ -n "$rolled" ] || docker tag kingswalk:k3d kingswalk-triage:k3d
+  k3d image import kingswalk:k3d kingswalk-triage:k3d -c "$CLUSTER"
+  apply_overlay "$overlay"
   # Same tag after a rebuild: restart so pods pick up the imported image (vLLM's image is pinned: no reload).
-  k rollout restart deployment -l 'app!=vllm'
+  # Triage's pods belong to the Rollout locally (the Deployment is its template, at 0): restarting it would roll.
+  if [ "$mode" = ci ]; then k rollout restart deployment -l 'app!=vllm'; else k rollout restart deployment -l 'app notin (vllm,triage)'; fi
   # rollout status waits for the new pods; "wait Available" passes on the old ones.
   for r in $(k get statefulset,deployment -o name); do k rollout status "$r" --timeout=300s; done
   # The NodePort can still route to a terminating pod for a moment.
   curl -fsS --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:8030/health && echo
+}
+
+# Applies an overlay, keeping triage on the image its last rollout set (re-applying must not start a rollout).
+apply_overlay() {
+  local live
+  live=$(k get deployment triage -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)
+  if [ -n "$live" ] && k get rollout triage >/dev/null 2>&1; then
+    kubectl --context "k3d-$CLUSTER" kustomize "$1" | sed "s|image: kingswalk-triage:k3d\$|image: $live|" |
+      kubectl --context "k3d-$CLUSTER" apply -f -
+  else
+    kubectl --context "k3d-$CLUSTER" apply -k "$1"
+  fi
+}
+
+# Waits for triage: the Deployment (CI), or under the Rollout a settings-only change promoted past its steps.
+triage_settle() {
+  if ! k get rollout triage >/dev/null 2>&1; then k rollout status deployment/triage --timeout=120s; return; fi
+  local i
+  for i in $(seq 60); do
+    [ "$(k get rollout triage -o jsonpath='{.status.phase}/{.status.stableRS}/{.status.currentPodHash}' |
+         awk -F/ '{print ($1 == "Healthy" && $2 == $3)}')" = 1 ] && return
+    k patch rollout triage --subresource status --type merge -p '{"status":{"promoteFull":true}}' >/dev/null
+    sleep 5
+  done
+  echo "triage rollout not healthy after 5 min"; return 1
+}
+
+# Argo Rollouts from its release manifest, fetched once and checked by hash (image pinned in deploy/k8s/argo).
+ARGO_YAML=deploy/k8s/argo/argo-rollouts-1.10.2.yaml
+ARGO_SHA256=b8280994791eaee7eb91c8b84450efcc6e0292fca5aafc18c1b0ebc5d18dbefe
+argo() {
+  [ -e "$ARGO_YAML" ] || curl -fsSL -o "$ARGO_YAML"     https://github.com/argoproj/argo-rollouts/releases/download/v1.10.2/install.yaml
+  echo "$ARGO_SHA256  $ARGO_YAML" | sha256sum -c --quiet || { rm -f "$ARGO_YAML"; return 1; }
+  kubectl --context "k3d-$CLUSTER" apply --server-side -k deploy/k8s/argo >/dev/null
+  kubectl --context "k3d-$CLUSTER" -n argo-rollouts rollout status deployment --timeout=300s
 }
 
 # KEDA from its release manifest, fetched once and checked by hash (images pinned in deploy/k8s/keda).
@@ -75,11 +118,11 @@ load() {
       k set env deployment/triage-dispatch KINGSWALK_SPEED=100
       k set env deployment/triage LLM_URL=
       k rollout status deployment/triage-dispatch --timeout=120s
-      k rollout status deployment/triage --timeout=120s ;;
+      triage_settle ;;
     off)
-      kubectl --context "k3d-$CLUSTER" apply -k "deploy/k8s/${2:-local}"
+      apply_overlay "deploy/k8s/${2:-local}"
       k rollout status deployment/triage-dispatch --timeout=120s
-      k rollout status deployment/triage --timeout=120s ;;
+      triage_settle ;;
     *) echo "usage: load on|off [overlay]"; return 1 ;;
   esac
 }

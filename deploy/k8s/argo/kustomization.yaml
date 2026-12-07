@@ -1,0 +1,10 @@
+# Argo Rollouts' release manifest, fetched by deploy/k3d.sh (sha256 checked there; git-ignored); image pinned here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argo-rollouts
+resources:
+  - namespace.yaml
+  - argo-rollouts-1.10.2.yaml
+images:
+  - name: quay.io/argoproj/argo-rollouts
+    newTag: v1.10.2@sha256:2a395642ea411ae7b09274a560c3934b16134dfe36f5ffaaa6054c8a21a2eecf

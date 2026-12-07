@@ -340,7 +340,7 @@ def main(argv: list[str] | None = None) -> None:
         except NotImplementedError:  # Windows: Ctrl+C still stops it
             pass
         if a.command == "serve":
-            llm = os.environ.get("LLM_URL")
+            llm = os.environ.get("LLM_URL") if os.environ.get("KINGSWALK_ROLE") != "shadow" else None
             await serve(a.port, stop=stopping, heartbeat=HEARTBEATS["serve"],
                         explainer=explain.from_url(llm, alarms.redis_url()) if llm else None)
         else:
