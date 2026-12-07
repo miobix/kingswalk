@@ -32,7 +32,6 @@ up() {
     k3d cluster start "$CLUSTER" --wait --timeout 240s
   fi
   k3d image import kingswalk:k3d -c "$CLUSTER"
-  [ "$mode" = ci ] || keda
   kubectl --context "k3d-$CLUSTER" apply -k "$overlay"
   # Same tag after a rebuild: restart so pods pick up the imported image (vLLM's image is pinned: no reload).
   k rollout restart deployment -l 'app!=vllm'
@@ -85,7 +84,7 @@ load() {
   esac
 }
 
-# Detector replicas: fixed N (any autoscaler removed).
+# Detector replicas: fixed N, CPU HPA (the overlay's default) or KEDA on lag; re-applying the overlay restores the HPA.
 scale() {
   local mode=${1:-} n=${2:-1}
   case $mode in fixed|hpa|keda) ;; *) echo "usage: scale fixed N | hpa | keda"; return 1 ;; esac
@@ -94,7 +93,8 @@ scale() {
   k delete hpa detector --ignore-not-found
   k scale deployment/detector --replicas="$n"
   k rollout status deployment/detector --timeout=180s
-  [ "$mode" = fixed ] || kubectl --context "k3d-$CLUSTER" apply -f "deploy/k8s/autoscale/$mode.yaml"
+  [ "$mode" != keda ] || keda
+  [ "$mode" = fixed ] || kubectl --context "k3d-$CLUSTER" apply -f "deploy/k8s/local/$mode.yaml"
 }
 
 # A fault-6 run gives one detector and one pre-trip alarm, each triaged at W 10, 20, 40. With "llm", each alarm

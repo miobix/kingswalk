@@ -16,3 +16,13 @@ spec:
         consumerGroup: detector
         topic: sensor.samples
         lagThreshold: "5000"
+---
+# KEDA's operator runs in namespace keda, where `kafka` (bootstrap and the broker's advertised name) must resolve.
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  namespace: keda
+spec:
+  type: ExternalName
+  externalName: kafka.kingswalk.svc.cluster.local
