@@ -1,0 +1,18 @@
+# Detector on its Kafka group lag: 5,000 messages per replica (about 5 s of one replica's ~1,000 samples/s).
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: detector
+  namespace: kingswalk
+spec:
+  scaleTargetRef: {name: detector}
+  minReplicaCount: 1
+  maxReplicaCount: 4
+  pollingInterval: 15
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: kafka:9092
+        consumerGroup: detector
+        topic: sensor.samples
+        lagThreshold: "5000"

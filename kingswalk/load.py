@@ -54,15 +54,24 @@ def plant(i: int) -> str:
     return f"load-{i}"
 
 
-def generate(bootstrap: str, tag: str, plants: int, samples: int, speed: float, runs: dict) -> dict:
+def offset(i: int, plants: int, late: int, late_at: int) -> int:
+    """Samples plant i starts late: the last `late` plants (the step) start at sample late_at of the others."""
+    return late_at - 1 if late and i >= plants - late else 0
+
+
+def generate(bootstrap: str, tag: str, plants: int, samples: int, speed: float, runs: dict, late: int = 0,
+             late_at: int = 1) -> dict:
     stream.ensure_topic(bootstrap)
     p = stream.Producer(bootstrap)
     seeds = list(SEEDS)
     t0 = time.time() + 2
     slips = []
-    for n in range(1, samples + 1):
+    for tick in range(1, samples + offset(plants - 1, plants, late, late_at) + 1):
         for i in range(plants):
-            due = scheduled(t0, i, plants, n, speed)
+            n = tick - offset(i, plants, late, late_at)
+            if not 1 <= n <= samples:
+                continue
+            due = scheduled(t0, i, plants, tick, speed)
             wait = due - time.time()
             if wait > 0:
                 time.sleep(wait)
@@ -110,17 +119,34 @@ def k3d_cpu() -> dict[str, list[float]]:
             for name, cpu, mem in (line.split() for line in text.splitlines())}
 
 
+class DetectorWatch:
+    """Per poll: detector replicas; across polls, every partition-assignment log line (a pod's lines are read while
+    it lives, so a pod removed by scale-down keeps the lines already seen)."""
+
+    def __init__(self):
+        self.assignments: set[str] = set()
+
+    def __call__(self) -> dict:
+        k = ["kubectl", "--context", "k3d-kingswalk", "-n", "kingswalk"]
+        out = subprocess.run(k + ["get", "deployment", "detector", "-o", "jsonpath={.status.readyReplicas}"],
+                             capture_output=True, text=True).stdout
+        logs = subprocess.run(k + ["logs", "-l", "app=detector", "--prefix", "--timestamps", "--tail=-1",
+                                   "--max-log-requests", "12"], capture_output=True, text=True).stdout
+        self.assignments |= {line for line in logs.splitlines() if "assigned partitions" in line}
+        return {"replicas": int(out or 0)}
+
+
 class Monitor(threading.Thread):
-    def __init__(self, bootstrap: str, cpu=docker_cpu):
+    def __init__(self, bootstrap: str, cpu=docker_cpu, watch=None):
         super().__init__(daemon=True)
-        self.cpu = cpu
+        self.cpu, self.watch = cpu, watch
         self.consumers = {g: Consumer({"bootstrap.servers": bootstrap, "group.id": g}) for g in GROUPS}
         self.watcher = Consumer({"bootstrap.servers": bootstrap, "group.id": "load-monitor"})
         self.series: list[dict] = []
         self.stop = threading.Event()
 
     def sample(self) -> dict:
-        s = {"t": time.time(), "lag": group_lag(self.consumers, self.watcher), "cpu": self.cpu()}
+        s = {"t": time.time(), "lag": group_lag(self.consumers, self.watcher), "cpu": self.cpu(), **(self.watch() if self.watch else {})}
         self.series.append(s)
         return s
 
@@ -142,11 +168,13 @@ def pct_sql(expr: str) -> str:
     return ", ".join(f"percentile_cont({q}) WITHIN GROUP (ORDER BY {expr})" for q in (0.5, 0.95, 0.99)) + f", max({expr})"
 
 
-def score(url: str, tag: str, t0: float, plants: int, samples: int, speed: float, skew: float) -> dict:
+def score(url: str, tag: str, t0: float, plants: int, samples: int, speed: float, skew: float, late: int = 0,
+          late_at: int = 1) -> dict:
     """Seconds; lag = ingested_at (on the host clock) minus the sample's scheduled send time."""
     iv = interval(speed)
+    off = f"CASE WHEN substr(e.plant_id, 6)::int >= {plants - late} THEN {offset(plants - 1, plants, late, late_at)} ELSE 0 END"
     lag = (f"extract(epoch FROM e.ingested_at) - {skew} - ({t0} + (substr(e.plant_id, 6)::int / {plants}::float "
-           f"+ e.sample - 1) * {iv})")
+           f"+ e.sample + {off} - 1) * {iv})")
     with psycopg.connect(url) as conn:
         q = lambda sql: conn.execute(sql, (tag,)).fetchone()
         stored = q("SELECT count(*) FROM event_log e WHERE run_id = %s")[0]
@@ -161,14 +189,15 @@ def score(url: str, tag: str, t0: float, plants: int, samples: int, speed: float
             "AND e.run_id = a.run_id AND e.sample = greatest(t.window_end_sample, a.raised_sample) "
             "WHERE a.run_id = %s AND t.path = 'specialist' GROUP BY t.alarm_id) f", (tag,)).fetchone()
         room = f"onset_sample + {min(W_GRID) - 1} <= {samples}"  # else the run ends before the smallest window fills
-        unshelved, late = q(f"SELECT count(*) FILTER (WHERE {room}), count(*) FILTER (WHERE NOT ({room})) FROM alarm "
-                            "WHERE run_id = %s AND NOT shelved")
+        unshelved, too_late = q(f"SELECT count(*) FILTER (WHERE {room}), count(*) FILTER (WHERE NOT ({room})) "
+                                "FROM alarm WHERE run_id = %s AND NOT shelved")
         triaged = q(f"SELECT count(*) FROM alarm a WHERE run_id = %s AND NOT shelved AND {room} AND EXISTS "
                     "(SELECT 1 FROM triage t WHERE t.alarm_id = a.alarm_id AND t.path = 'specialist')")[0]
     keys = ("p50", "p95", "p99", "max")
     return {"stored": stored, "ingest_lag_s": dict(zip(keys, ingest)), "last_sample_lag_s": last,
             "alarms": alarm[0], "alarm_s": dict(zip(keys, alarm[1:])), "unshelved_alarms": unshelved,
-            "triaged_alarms": triaged, "alarms_too_late_for_a_window": late, "first_triage_s": dict(zip(keys, first[1:]))}
+            "triaged_alarms": triaged, "alarms_too_late_for_a_window": too_late,
+            "first_triage_s": dict(zip(keys, first[1:]))}
 
 
 def verdict(cell: dict) -> dict:
@@ -188,6 +217,66 @@ def verdict(cell: dict) -> dict:
     return {"result": "fail" if why else "pass", "why": why}
 
 
+def recovery_s(series: list[dict], t_step: float, t_end: float, ceiling: float) -> float | None:
+    """Seconds from the step until detector lag stays under `ceiling` messages to the end of sending; None if never."""
+    window = [s for s in series if t_step <= s["t"] <= t_end]
+    over = [s["t"] for s in window if s["lag"]["detector"] >= ceiling]
+    if not over:
+        return 0.0
+    after = [s["t"] for s in window if s["t"] > over[-1]]
+    return round(after[0] - t_step, 1) if after else None
+
+
+def replica_minutes(series: list[dict], t0: float, t_end: float) -> float:
+    window = [s for s in series if t0 <= s["t"] <= t_end]
+    return round(sum(a["replicas"] * (b["t"] - a["t"]) for a, b in zip(window, window[1:])) / 60, 2)
+
+
+def step_score(url: str, cell: dict, late_at: int, ref: str | None) -> dict:
+    """The unit 14 autoscaler metrics (rule fixed 2026-12-06): post-step alarm delay, lag recovery, replica-minutes,
+    assignments, and alarm agreement with a reference run of the same profile."""
+    iv, tag = interval(cell["speed"]), cell["run_id"]
+    t_step = cell["t0"] + (late_at - 1) * iv
+    t_end = cell["t0"] + (cell["samples_per_plant"] + late_at - 1) * iv
+    rate = cell["plants"] * cell["speed"] / sim.SAMPLE_S
+    with psycopg.connect(url) as conn:
+        post = conn.execute(f"SELECT count(*), {pct_sql('extract(epoch FROM a.stored_at - e.ingested_at)')} FROM alarm a "
+                            "JOIN event_log e ON e.plant_id = a.plant_id AND e.run_id = a.run_id AND e.sample = "
+                            "a.raised_sample WHERE a.run_id = %s AND extract(epoch FROM e.ingested_at) - %s >= %s",
+                            (tag, cell["pg_skew_s"], t_step)).fetchone()
+        keys = lambda run: set(conn.execute("SELECT plant_id, onset_sample, source FROM alarm WHERE run_id = %s",
+                                            (run,)).fetchall())
+        mine, theirs = keys(tag), keys(ref) if ref else None
+    out = {"t_step": t_step, "post_step_alarms": post[0],
+           "post_step_alarm_s": dict(zip(("p50", "p95", "p99", "max"), post[1:])),
+           "lag_recovery_s": recovery_s(cell["series"], t_step, t_end, LAG_P99_S * rate),
+           "replica_minutes": replica_minutes(cell["series"], cell["t0"], t_end), "reference": ref}
+    if theirs is not None:
+        out |= {"agreement": round(len(mine & theirs) / max(1, len(theirs)), 4), "extra_alarms": len(mine - theirs),
+                "reference_alarms": len(theirs)}
+    return out
+
+
+def worst(runs: list[dict]) -> dict:
+    """An autoscaler judged by its worse runs: lowest agreement, highest post-step alarm p95 and replica-minutes."""
+    return {"agreement": min(r["agreement"] for r in runs),
+            "p95": max(r["post_step_alarm_s"]["p95"] or 0 for r in runs),
+            "replica_minutes": max(r["replica_minutes"] for r in runs)}
+
+
+def winner(a: list[dict], b: list[dict], names=("hpa", "keda")) -> tuple[str, str]:
+    """The unit 14 rule, fixed before any run (DECISIONS 2026-12-06): agreement (> 1 point), then the 5 s alarm SLO,
+    then p95 (> 20% gap), then replica-minutes. Returns (winner, the step that decided)."""
+    x, y = worst(a), worst(b)
+    if abs(x["agreement"] - y["agreement"]) > 0.01:
+        return names[x["agreement"] < y["agreement"]], "agreement"
+    if (x["p95"] < ALARM_P95_S) != (y["p95"] < ALARM_P95_S):
+        return names[x["p95"] >= ALARM_P95_S], "alarm SLO"
+    if abs(x["p95"] - y["p95"]) > 0.2 * max(x["p95"], y["p95"]):
+        return names[x["p95"] > y["p95"]], "alarm p95"
+    return names[x["replica_minutes"] > y["replica_minutes"]], "replica-minutes"
+
+
 def summarize(series: list[dict]) -> dict:
     """Per group: max lag and lag at the end; per service: max and mean CPU %, max memory."""
     lag = {g: {"max": max(s["lag"][g] for s in series), "end": series[-1]["lag"][g]} for g in GROUPS}
@@ -201,16 +290,16 @@ def summarize(series: list[dict]) -> dict:
 
 
 def run(bootstrap: str, tag: str, plants: int, samples: int, speed: float, note: str, drain_s: float,
-        url: str | None = None, cpu=docker_cpu) -> dict:
+        url: str | None = None, cpu=docker_cpu, watch=None, late: int = 0, late_at: int = 1) -> dict:
     url = url or db.database_url()
     runs = base_runs()
     with psycopg.connect(url) as conn:
         size0 = conn.execute("SELECT pg_total_relation_size('event_log'), count(*) FROM event_log").fetchone()
     skew = pg_skew_s(url)
-    mon = Monitor(bootstrap, cpu)
+    mon = Monitor(bootstrap, cpu, watch)
     mon.sample()
     mon.start()
-    gen = generate(bootstrap, tag, plants, samples, speed, runs)
+    gen = generate(bootstrap, tag, plants, samples, speed, runs, late, late_at)
     sent_at = time.time()
     while time.time() - sent_at < drain_s:  # drained: every group caught up and the dispatcher's streams ended
         time.sleep(POLL_S)
@@ -224,7 +313,7 @@ def run(bootstrap: str, tag: str, plants: int, samples: int, speed: float, note:
     cell = {"run_id": tag, "note": note, "speed": speed, "plants": plants, "samples_per_plant": samples,
             "rate_samples_per_s": round(plants * speed / sim.SAMPLE_S, 1), "onset": ONSET, "seeds": [SEEDS[0], SEEDS[-1]],
             "pg_skew_s": round(skew, 3), **gen, "drained": drained, "drain_s": round(time.time() - sent_at),
-            **score(url, tag, gen["t0"], plants, samples, speed, skew),
+            "late_plants": late, "late_at": late_at, **score(url, tag, gen["t0"], plants, samples, speed, skew, late, late_at),
             "event_log_bytes_per_row": round((size1[0] - size0[0]) / max(1, size1[1] - size0[1])),
             **summarize(mon.series), "series": mon.series}
     cell["verdict"] = verdict(cell)
@@ -242,15 +331,24 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--drain", type=float, default=900, help="seconds to wait for the stack to catch up")
     p.add_argument("--bootstrap", default="127.0.0.1:19092")
     p.add_argument("--k3d", action="store_true", help="against the k3d cluster (Kafka 19093, Postgres 5437)")
+    p.add_argument("--late", type=int, default=0, help="step profile: this many of the plants start late")
+    p.add_argument("--late-at", type=int, default=60, help="sample of the others at which the late plants start")
+    p.add_argument("--reference", help="run id of the same profile at fixed replicas, for alarm agreement")
     a = p.parse_args(argv)
     if a.command == "prepare":
         print(f"{sum(map(len, base_runs().values()))} base samples cached in {CACHE}", file=sys.stderr)
         return
     if not a.tag or not 1 <= a.samples <= BASE_SAMPLES:
         raise SystemExit(f"--tag is required and --samples must be 1-{BASE_SAMPLES}")
-    target = (K3D_BOOTSTRAP, K3D_URL, k3d_cpu) if a.k3d else (a.bootstrap, None, docker_cpu)
-    cell = run(target[0], a.tag, a.plants, a.samples, a.speed, a.note, a.drain, target[1], target[2])
+    watch = DetectorWatch() if a.k3d else None
+    bootstrap, url, cpu = (K3D_BOOTSTRAP, K3D_URL, k3d_cpu) if a.k3d else (a.bootstrap, db.database_url(), docker_cpu)
+    late_at = a.late_at if a.late else 1
+    cell = run(bootstrap, a.tag, a.plants, a.samples, a.speed, a.note, a.drain, url, cpu, watch, a.late, late_at)
     cell["target"] = "k3d" if a.k3d else "compose"
+    if watch:
+        cell["detector_assignments"] = sorted(watch.assignments)
+    if a.late:
+        cell["step"] = step_score(url, cell, late_at, a.reference)
     digest = write_once(Path(f"results/load-{a.tag}.json"), (json.dumps(cell, indent=1, default=str) + "\n").encode())
     print(json.dumps({k: v for k, v in cell.items() if k != "series"}, indent=1, default=str), f"\nsha256 {digest[:12]}")
 

@@ -6,3 +6,4 @@ __pycache__/
 data/raw/
 data/local/
 backups/
+deploy/k8s/keda/keda-*.yaml

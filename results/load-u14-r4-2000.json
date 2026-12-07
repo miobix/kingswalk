@@ -1,0 +1,5039 @@
+{
+ "run_id": "u14-r4-2000",
+ "note": "k3d, detector fixed at 4, compose stopped, LLM off",
+ "speed": 100.0,
+ "plants": 2000,
+ "samples_per_plant": 240,
+ "rate_samples_per_s": 1111.1,
+ "onset": 60,
+ "seeds": [
+  201,
+  220
+ ],
+ "pg_skew_s": 0.0,
+ "t0": 1796562595.4227464,
+ "produced": 480000,
+ "slip_p99_s": 0.0005848407745361328,
+ "slip_max_s": 0.004918813705444336,
+ "drained": true,
+ "drain_s": 6,
+ "late_plants": 0,
+ "late_at": 1,
+ "stored": 480000,
+ "ingest_lag_s": {
+  "p50": 0.23421168327331543,
+  "p95": 0.43671112060546874,
+  "p99": 0.4547121524810791,
+  "max": 0.46814799308776855
+ },
+ "last_sample_lag_s": 0.46088123321533203,
+ "alarms": 2100,
+ "alarm_s": {
+  "p50": 1.167674,
+  "p95": 1.850726,
+  "p99": 2.0760580399999986,
+  "max": "2.302508"
+ },
+ "unshelved_alarms": 2000,
+ "triaged_alarms": 2000,
+ "alarms_too_late_for_a_window": 100,
+ "first_triage_s": {
+  "p50": 0.515836,
+  "p95": 1.4878619,
+  "p99": 1.9022827499999992,
+  "max": "2.114549"
+ },
+ "event_log_bytes_per_row": 0,
+ "group_lag": {
+  "ingest": {
+   "max": 614,
+   "end": 0
+  },
+  "detector": {
+   "max": 1627,
+   "end": 0
+  },
+  "alarm-projection": {
+   "max": 65,
+   "end": 0
+  },
+  "triage-dispatch": {
+   "max": 1500,
+   "end": 0
+  }
+ },
+ "services": {
+  "alarm-projection-7554466547-2vrqr": {
+   "cpu_max": 1.0,
+   "cpu_mean": 0.4,
+   "mem_max_mib": 33
+  },
+  "app-55c5d5495f-xbcbb": {
+   "cpu_max": 0.3,
+   "cpu_mean": 0.3,
+   "mem_max_mib": 53
+  },
+  "db-0": {
+   "cpu_max": 35.7,
+   "cpu_mean": 15.7,
+   "mem_max_mib": 2175
+  },
+  "detector-69dd8884d9-5jkkp": {
+   "cpu_max": 96.3,
+   "cpu_mean": 31.2,
+   "mem_max_mib": 153
+  },
+  "detector-69dd8884d9-btcp7": {
+   "cpu_max": 96.4,
+   "cpu_mean": 26.8,
+   "mem_max_mib": 149
+  },
+  "detector-69dd8884d9-dhm62": {
+   "cpu_max": 32.5,
+   "cpu_mean": 27.5,
+   "mem_max_mib": 117
+  },
+  "detector-69dd8884d9-fbk6d": {
+   "cpu_max": 29.5,
+   "cpu_mean": 25.7,
+   "mem_max_mib": 117
+  },
+  "ingest-96df7d954-59qh4": {
+   "cpu_max": 33.5,
+   "cpu_mean": 29.0,
+   "mem_max_mib": 35
+  },
+  "kafka-0": {
+   "cpu_max": 54.7,
+   "cpu_mean": 47.6,
+   "mem_max_mib": 1663
+  },
+  "redis-0": {
+   "cpu_max": 9.7,
+   "cpu_mean": 4.2,
+   "mem_max_mib": 15
+  },
+  "triage-546859787c-6r2kl": {
+   "cpu_max": 43.4,
+   "cpu_mean": 9.1,
+   "mem_max_mib": 288
+  },
+  "triage-dispatch-5dbd7699c4-fzs77": {
+   "cpu_max": 5.7,
+   "cpu_mean": 1.6,
+   "mem_max_mib": 169
+  }
+ },
+ "series": [
+  {
+   "t": 1796562592.9408996,
+   "lag": {
+    "ingest": 0,
+    "detector": 0,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.2,
+     52
+    ],
+    "db-0": [
+     2.4,
+     1648
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     96.3,
+     153
+    ],
+    "detector-69dd8884d9-btcp7": [
+     96.4,
+     149
+    ],
+    "ingest-96df7d954-59qh4": [
+     0.4,
+     34
+    ],
+    "kafka-0": [
+     1.8,
+     1533
+    ],
+    "redis-0": [
+     9.7,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     3.8,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.3,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562598.416627,
+   "lag": {
+    "ingest": 331,
+    "detector": 1304,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.5,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     52
+    ],
+    "db-0": [
+     33.0,
+     2169
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     51.3,
+     137
+    ],
+    "detector-69dd8884d9-btcp7": [
+     41.3,
+     140
+    ],
+    "ingest-96df7d954-59qh4": [
+     0.4,
+     34
+    ],
+    "kafka-0": [
+     2.3,
+     1533
+    ],
+    "redis-0": [
+     4.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.7,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     2.6,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562603.8434808,
+   "lag": {
+    "ingest": 361,
+    "detector": 661,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.5,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     52
+    ],
+    "db-0": [
+     33.0,
+     2169
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     51.3,
+     137
+    ],
+    "detector-69dd8884d9-btcp7": [
+     41.3,
+     140
+    ],
+    "ingest-96df7d954-59qh4": [
+     0.4,
+     34
+    ],
+    "kafka-0": [
+     2.3,
+     1533
+    ],
+    "redis-0": [
+     4.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.7,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     2.6,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562609.7687683,
+   "lag": {
+    "ingest": 444,
+    "detector": 721,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.5,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     18.0,
+     2173
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     51.3,
+     137
+    ],
+    "detector-69dd8884d9-btcp7": [
+     4.4,
+     137
+    ],
+    "detector-69dd8884d9-dhm62": [
+     25.9,
+     107
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     24.4,
+     106
+    ],
+    "ingest-96df7d954-59qh4": [
+     0.4,
+     34
+    ],
+    "kafka-0": [
+     2.1,
+     1533
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.5,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562615.152316,
+   "lag": {
+    "ingest": 425,
+    "detector": 553,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.5,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     18.0,
+     2173
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     51.3,
+     137
+    ],
+    "detector-69dd8884d9-btcp7": [
+     4.4,
+     137
+    ],
+    "detector-69dd8884d9-dhm62": [
+     25.9,
+     107
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     24.4,
+     106
+    ],
+    "ingest-96df7d954-59qh4": [
+     0.4,
+     34
+    ],
+    "kafka-0": [
+     2.1,
+     1533
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.5,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562620.5032425,
+   "lag": {
+    "ingest": 368,
+    "detector": 935,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.5,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     18.0,
+     2173
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     51.3,
+     137
+    ],
+    "detector-69dd8884d9-btcp7": [
+     4.4,
+     137
+    ],
+    "detector-69dd8884d9-dhm62": [
+     25.9,
+     107
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     24.4,
+     106
+    ],
+    "ingest-96df7d954-59qh4": [
+     0.4,
+     34
+    ],
+    "kafka-0": [
+     2.1,
+     1533
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.5,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562625.9161499,
+   "lag": {
+    "ingest": 384,
+    "detector": 781,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.5,
+     2174
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     13.8,
+     105
+    ],
+    "detector-69dd8884d9-btcp7": [
+     16.5,
+     110
+    ],
+    "detector-69dd8884d9-dhm62": [
+     16.5,
+     109
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     16.5,
+     108
+    ],
+    "ingest-96df7d954-59qh4": [
+     26.5,
+     35
+    ],
+    "kafka-0": [
+     48.2,
+     1540
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.6,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562631.3125803,
+   "lag": {
+    "ingest": 378,
+    "detector": 866,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.5,
+     2174
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     13.8,
+     105
+    ],
+    "detector-69dd8884d9-btcp7": [
+     16.5,
+     110
+    ],
+    "detector-69dd8884d9-dhm62": [
+     16.5,
+     109
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     16.5,
+     108
+    ],
+    "ingest-96df7d954-59qh4": [
+     26.5,
+     35
+    ],
+    "kafka-0": [
+     48.2,
+     1540
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.6,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562636.6913488,
+   "lag": {
+    "ingest": 354,
+    "detector": 988,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.5,
+     2174
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     13.8,
+     105
+    ],
+    "detector-69dd8884d9-btcp7": [
+     16.5,
+     110
+    ],
+    "detector-69dd8884d9-dhm62": [
+     16.5,
+     109
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     16.5,
+     108
+    ],
+    "ingest-96df7d954-59qh4": [
+     26.5,
+     35
+    ],
+    "kafka-0": [
+     48.2,
+     1540
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.6,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562642.1010764,
+   "lag": {
+    "ingest": 367,
+    "detector": 410,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     9.9,
+     2175
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     17.9,
+     108
+    ],
+    "detector-69dd8884d9-btcp7": [
+     17.0,
+     112
+    ],
+    "detector-69dd8884d9-dhm62": [
+     17.7,
+     111
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     16.4,
+     110
+    ],
+    "ingest-96df7d954-59qh4": [
+     26.5,
+     35
+    ],
+    "kafka-0": [
+     49.2,
+     1548
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.6,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562647.478871,
+   "lag": {
+    "ingest": 343,
+    "detector": 1181,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     9.9,
+     2175
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     17.9,
+     108
+    ],
+    "detector-69dd8884d9-btcp7": [
+     17.0,
+     112
+    ],
+    "detector-69dd8884d9-dhm62": [
+     17.7,
+     111
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     16.4,
+     110
+    ],
+    "ingest-96df7d954-59qh4": [
+     26.5,
+     35
+    ],
+    "kafka-0": [
+     49.2,
+     1548
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.6,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562653.0684643,
+   "lag": {
+    "ingest": 551,
+    "detector": 588,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     9.9,
+     2175
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     17.9,
+     108
+    ],
+    "detector-69dd8884d9-btcp7": [
+     17.0,
+     112
+    ],
+    "detector-69dd8884d9-dhm62": [
+     17.7,
+     111
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     16.4,
+     110
+    ],
+    "ingest-96df7d954-59qh4": [
+     26.5,
+     35
+    ],
+    "kafka-0": [
+     49.2,
+     1548
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.6,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562658.4330952,
+   "lag": {
+    "ingest": 512,
+    "detector": 818,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     9.4,
+     2168
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     21.4,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     17.9,
+     113
+    ],
+    "detector-69dd8884d9-dhm62": [
+     17.4,
+     114
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     16.5,
+     112
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.2,
+     35
+    ],
+    "kafka-0": [
+     49.0,
+     1552
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.6,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.5,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562664.0703313,
+   "lag": {
+    "ingest": 278,
+    "detector": 1417,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     9.4,
+     2168
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     21.4,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     17.9,
+     113
+    ],
+    "detector-69dd8884d9-dhm62": [
+     17.4,
+     114
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     16.5,
+     112
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.2,
+     35
+    ],
+    "kafka-0": [
+     49.0,
+     1552
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.6,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.5,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562669.502502,
+   "lag": {
+    "ingest": 311,
+    "detector": 1068,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     9.9,
+     2164
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     24.1,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     21.7,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     20.6,
+     115
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.8,
+     113
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.2,
+     35
+    ],
+    "kafka-0": [
+     50.3,
+     1558
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.5,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562674.9261081,
+   "lag": {
+    "ingest": 338,
+    "detector": 988,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     9.9,
+     2164
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     24.1,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     21.7,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     20.6,
+     115
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.8,
+     113
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.2,
+     35
+    ],
+    "kafka-0": [
+     50.3,
+     1558
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.5,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562680.366904,
+   "lag": {
+    "ingest": 386,
+    "detector": 1008,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     9.9,
+     2164
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     24.1,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     21.7,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     20.6,
+     115
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.8,
+     113
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.2,
+     35
+    ],
+    "kafka-0": [
+     50.3,
+     1558
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.5,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562685.80565,
+   "lag": {
+    "ingest": 428,
+    "detector": 708,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.6,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.0,
+     2164
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     26.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     24.2,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     25.1,
+     115
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.8,
+     113
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.7,
+     35
+    ],
+    "kafka-0": [
+     51.1,
+     1563
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.7,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562691.182304,
+   "lag": {
+    "ingest": 401,
+    "detector": 1031,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.6,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.0,
+     2164
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     26.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     24.2,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     25.1,
+     115
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.8,
+     113
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.7,
+     35
+    ],
+    "kafka-0": [
+     51.1,
+     1563
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.7,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562696.5451143,
+   "lag": {
+    "ingest": 358,
+    "detector": 930,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.6,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.0,
+     2164
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     26.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     24.2,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     25.1,
+     115
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.8,
+     113
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.7,
+     35
+    ],
+    "kafka-0": [
+     51.1,
+     1563
+    ],
+    "redis-0": [
+     0.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.7,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562701.912985,
+   "lag": {
+    "ingest": 324,
+    "detector": 1183,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.2,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     9.8,
+     2161
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     26.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     23.6,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     22.9,
+     115
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.8,
+     113
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.5,
+     35
+    ],
+    "kafka-0": [
+     49.9,
+     1568
+    ],
+    "redis-0": [
+     0.5,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.7,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562707.3246095,
+   "lag": {
+    "ingest": 338,
+    "detector": 1480,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.2,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     9.8,
+     2161
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     26.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     23.6,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     22.9,
+     115
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.8,
+     113
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.5,
+     35
+    ],
+    "kafka-0": [
+     49.9,
+     1568
+    ],
+    "redis-0": [
+     0.5,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.7,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562712.7233849,
+   "lag": {
+    "ingest": 338,
+    "detector": 928,
+    "alarm-projection": 0,
+    "triage-dispatch": 600
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.2,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     9.8,
+     2161
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     26.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     23.6,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     22.9,
+     115
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.8,
+     113
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.5,
+     35
+    ],
+    "kafka-0": [
+     49.9,
+     1568
+    ],
+    "redis-0": [
+     0.5,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.7,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562718.1278336,
+   "lag": {
+    "ingest": 341,
+    "detector": 955,
+    "alarm-projection": 0,
+    "triage-dispatch": 800
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.5,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.1,
+     2161
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     25.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     23.8,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     25.2,
+     117
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.5,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.1,
+     35
+    ],
+    "kafka-0": [
+     50.0,
+     1576
+    ],
+    "redis-0": [
+     0.8,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.4,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562723.547606,
+   "lag": {
+    "ingest": 364,
+    "detector": 932,
+    "alarm-projection": 0,
+    "triage-dispatch": 800
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.5,
+     32
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.1,
+     2161
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     25.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     23.8,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     25.2,
+     117
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.5,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.1,
+     35
+    ],
+    "kafka-0": [
+     50.0,
+     1576
+    ],
+    "redis-0": [
+     0.8,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.4,
+     267
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     143
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562728.9984908,
+   "lag": {
+    "ingest": 421,
+    "detector": 869,
+    "alarm-projection": 65,
+    "triage-dispatch": 1078
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     1.0,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     18.5,
+     2161
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     28.2,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.0,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     28.1,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.5,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.1,
+     35
+    ],
+    "kafka-0": [
+     54.0,
+     1581
+    ],
+    "redis-0": [
+     3.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     17.6,
+     277
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     1.7,
+     153
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562734.4765933,
+   "lag": {
+    "ingest": 507,
+    "detector": 844,
+    "alarm-projection": 10,
+    "triage-dispatch": 1287
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     1.0,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     18.5,
+     2161
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     28.2,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.0,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     28.1,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.5,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.1,
+     35
+    ],
+    "kafka-0": [
+     54.0,
+     1581
+    ],
+    "redis-0": [
+     3.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     17.6,
+     277
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     1.7,
+     153
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562740.0798528,
+   "lag": {
+    "ingest": 232,
+    "detector": 939,
+    "alarm-projection": 0,
+    "triage-dispatch": 1300
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     1.0,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     18.5,
+     2161
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     28.2,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.0,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     28.1,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     23.5,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.1,
+     35
+    ],
+    "kafka-0": [
+     54.0,
+     1581
+    ],
+    "redis-0": [
+     3.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     17.6,
+     277
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     1.7,
+     153
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562746.0699067,
+   "lag": {
+    "ingest": 391,
+    "detector": 1467,
+    "alarm-projection": 0,
+    "triage-dispatch": 1300
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.9,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     35.7,
+     2166
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.9,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.2,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     28.1,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.8,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     33.5,
+     35
+    ],
+    "kafka-0": [
+     54.6,
+     1590
+    ],
+    "redis-0": [
+     4.2,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     36.2,
+     285
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     5.7,
+     161
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562751.5912788,
+   "lag": {
+    "ingest": 525,
+    "detector": 1469,
+    "alarm-projection": 5,
+    "triage-dispatch": 1400
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.9,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     35.7,
+     2166
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.9,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.2,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     28.1,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.8,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     33.5,
+     35
+    ],
+    "kafka-0": [
+     54.6,
+     1590
+    ],
+    "redis-0": [
+     4.2,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     36.2,
+     285
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     5.7,
+     161
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562757.0389183,
+   "lag": {
+    "ingest": 575,
+    "detector": 1047,
+    "alarm-projection": 0,
+    "triage-dispatch": 1500
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.9,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     35.7,
+     2166
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.9,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.2,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     28.1,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.8,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     33.5,
+     35
+    ],
+    "kafka-0": [
+     54.6,
+     1590
+    ],
+    "redis-0": [
+     4.2,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     36.2,
+     285
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     5.7,
+     161
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562762.465762,
+   "lag": {
+    "ingest": 606,
+    "detector": 847,
+    "alarm-projection": 0,
+    "triage-dispatch": 1500
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.6,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     33.2,
+     2165
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     29.5,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     29.3,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.7,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     33.1,
+     35
+    ],
+    "kafka-0": [
+     53.7,
+     1597
+    ],
+    "redis-0": [
+     4.7,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     39.8,
+     288
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     5.4,
+     164
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562767.8261216,
+   "lag": {
+    "ingest": 562,
+    "detector": 1445,
+    "alarm-projection": 0,
+    "triage-dispatch": 1500
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.6,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     33.2,
+     2165
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     29.5,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     29.3,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.7,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     33.1,
+     35
+    ],
+    "kafka-0": [
+     53.7,
+     1597
+    ],
+    "redis-0": [
+     4.7,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     39.8,
+     288
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     5.4,
+     164
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562773.2630188,
+   "lag": {
+    "ingest": 605,
+    "detector": 1221,
+    "alarm-projection": 0,
+    "triage-dispatch": 1500
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     34.7,
+     2163
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.2,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.6,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     31.5,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.7,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.9,
+     35
+    ],
+    "kafka-0": [
+     54.7,
+     1604
+    ],
+    "redis-0": [
+     5.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     39.8,
+     288
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     2.6,
+     169
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562778.6957514,
+   "lag": {
+    "ingest": 138,
+    "detector": 1087,
+    "alarm-projection": 0,
+    "triage-dispatch": 922
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     34.7,
+     2163
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.2,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.6,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     31.5,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.7,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.9,
+     35
+    ],
+    "kafka-0": [
+     54.7,
+     1604
+    ],
+    "redis-0": [
+     5.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     39.8,
+     288
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     2.6,
+     169
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562784.0706282,
+   "lag": {
+    "ingest": 614,
+    "detector": 1274,
+    "alarm-projection": 0,
+    "triage-dispatch": 700
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     34.7,
+     2163
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.2,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.6,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     31.5,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.7,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.9,
+     35
+    ],
+    "kafka-0": [
+     54.7,
+     1604
+    ],
+    "redis-0": [
+     5.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     39.8,
+     288
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     2.6,
+     169
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562789.5070705,
+   "lag": {
+    "ingest": 153,
+    "detector": 1505,
+    "alarm-projection": 0,
+    "triage-dispatch": 700
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     30.5,
+     2163
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.9,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.8,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     29.7,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.7,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.8,
+     35
+    ],
+    "kafka-0": [
+     51.9,
+     1611
+    ],
+    "redis-0": [
+     5.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     43.4,
+     288
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     4.5,
+     166
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562794.908403,
+   "lag": {
+    "ingest": 153,
+    "detector": 1318,
+    "alarm-projection": 2,
+    "triage-dispatch": 501
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     30.5,
+     2163
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.9,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.8,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     29.7,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.7,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.8,
+     35
+    ],
+    "kafka-0": [
+     51.9,
+     1611
+    ],
+    "redis-0": [
+     5.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     43.4,
+     288
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     4.5,
+     166
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562800.3874185,
+   "lag": {
+    "ingest": 239,
+    "detector": 1078,
+    "alarm-projection": 0,
+    "triage-dispatch": 407
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     30.5,
+     2163
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.9,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.8,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     29.7,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.7,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.8,
+     35
+    ],
+    "kafka-0": [
+     51.9,
+     1611
+    ],
+    "redis-0": [
+     5.4,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     43.4,
+     288
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     4.5,
+     166
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562806.071719,
+   "lag": {
+    "ingest": 559,
+    "detector": 1109,
+    "alarm-projection": 0,
+    "triage-dispatch": 300
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.5,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     21.2,
+     2163
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.0,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.8,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.1,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     28.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     33.3,
+     35
+    ],
+    "kafka-0": [
+     53.4,
+     1620
+    ],
+    "redis-0": [
+     5.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     27.1,
+     288
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     4.6,
+     167
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562811.51635,
+   "lag": {
+    "ingest": 607,
+    "detector": 987,
+    "alarm-projection": 0,
+    "triage-dispatch": 300
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.5,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     21.2,
+     2163
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.0,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.8,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.1,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     28.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     33.3,
+     35
+    ],
+    "kafka-0": [
+     53.4,
+     1620
+    ],
+    "redis-0": [
+     5.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     27.1,
+     288
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     4.6,
+     167
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562816.9351995,
+   "lag": {
+    "ingest": 129,
+    "detector": 1302,
+    "alarm-projection": 0,
+    "triage-dispatch": 397
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.5,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     21.2,
+     2163
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.0,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.8,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.1,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     28.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     33.3,
+     35
+    ],
+    "kafka-0": [
+     53.4,
+     1620
+    ],
+    "redis-0": [
+     5.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     27.1,
+     288
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     4.6,
+     167
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562822.3699315,
+   "lag": {
+    "ingest": 164,
+    "detector": 1173,
+    "alarm-projection": 2,
+    "triage-dispatch": 200
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.6,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     14.5,
+     2160
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.0,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.3,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.9,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     28.8,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.3,
+     35
+    ],
+    "kafka-0": [
+     53.4,
+     1620
+    ],
+    "redis-0": [
+     5.6,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     12.5,
+     271
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     4.6,
+     167
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562827.786828,
+   "lag": {
+    "ingest": 186,
+    "detector": 1075,
+    "alarm-projection": 0,
+    "triage-dispatch": 200
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.6,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     14.5,
+     2160
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.0,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.3,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.9,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     28.8,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.3,
+     35
+    ],
+    "kafka-0": [
+     53.4,
+     1620
+    ],
+    "redis-0": [
+     5.6,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     12.5,
+     271
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     4.6,
+     167
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562833.177121,
+   "lag": {
+    "ingest": 172,
+    "detector": 1280,
+    "alarm-projection": 3,
+    "triage-dispatch": 300
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.6,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     14.5,
+     2160
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.9,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.0,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     27.7,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.5,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.6,
+     35
+    ],
+    "kafka-0": [
+     51.5,
+     1626
+    ],
+    "redis-0": [
+     5.7,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     9.4,
+     272
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     1.8,
+     141
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562838.6503272,
+   "lag": {
+    "ingest": 255,
+    "detector": 1162,
+    "alarm-projection": 0,
+    "triage-dispatch": 300
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.6,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     14.5,
+     2160
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.9,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.0,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     27.7,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.5,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.6,
+     35
+    ],
+    "kafka-0": [
+     51.5,
+     1626
+    ],
+    "redis-0": [
+     5.7,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     9.4,
+     272
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     1.8,
+     141
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562844.0379493,
+   "lag": {
+    "ingest": 243,
+    "detector": 1425,
+    "alarm-projection": 0,
+    "triage-dispatch": 300
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.6,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     14.5,
+     2160
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.9,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.0,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     27.7,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.5,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.6,
+     35
+    ],
+    "kafka-0": [
+     51.5,
+     1626
+    ],
+    "redis-0": [
+     5.7,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     9.4,
+     272
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     1.8,
+     141
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562849.5087063,
+   "lag": {
+    "ingest": 320,
+    "detector": 1158,
+    "alarm-projection": 0,
+    "triage-dispatch": 300
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.5,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     13.2,
+     2160
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.5,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.2,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.9,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.7,
+     35
+    ],
+    "kafka-0": [
+     50.7,
+     1634
+    ],
+    "redis-0": [
+     5.9,
+     15
+    ],
+    "triage-546859787c-6r2kl": [
+     5.4,
+     273
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     2.2,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562854.8833933,
+   "lag": {
+    "ingest": 293,
+    "detector": 787,
+    "alarm-projection": 0,
+    "triage-dispatch": 300
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.5,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     13.2,
+     2160
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.5,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.2,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.9,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.7,
+     35
+    ],
+    "kafka-0": [
+     50.7,
+     1634
+    ],
+    "redis-0": [
+     5.9,
+     15
+    ],
+    "triage-546859787c-6r2kl": [
+     5.4,
+     273
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     2.2,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562860.285321,
+   "lag": {
+    "ingest": 297,
+    "detector": 992,
+    "alarm-projection": 0,
+    "triage-dispatch": 300
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.5,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     13.2,
+     2160
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.5,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.2,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.9,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.7,
+     35
+    ],
+    "kafka-0": [
+     50.7,
+     1634
+    ],
+    "redis-0": [
+     5.9,
+     15
+    ],
+    "triage-546859787c-6r2kl": [
+     5.4,
+     273
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     2.2,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562865.701045,
+   "lag": {
+    "ingest": 311,
+    "detector": 1526,
+    "alarm-projection": 0,
+    "triage-dispatch": 300
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     16.0,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.0,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     32.5,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.9,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.8,
+     35
+    ],
+    "kafka-0": [
+     51.4,
+     1643
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     7.0,
+     273
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.6,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562871.1467054,
+   "lag": {
+    "ingest": 363,
+    "detector": 1358,
+    "alarm-projection": 0,
+    "triage-dispatch": 300
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     16.0,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.0,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     32.5,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.9,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.8,
+     35
+    ],
+    "kafka-0": [
+     51.4,
+     1643
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     7.0,
+     273
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.6,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562876.5482175,
+   "lag": {
+    "ingest": 367,
+    "detector": 1227,
+    "alarm-projection": 0,
+    "triage-dispatch": 300
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     16.0,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.0,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     32.5,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.9,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.8,
+     35
+    ],
+    "kafka-0": [
+     51.4,
+     1643
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     7.0,
+     273
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.6,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562882.1096356,
+   "lag": {
+    "ingest": 545,
+    "detector": 1218,
+    "alarm-projection": 0,
+    "triage-dispatch": 100
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     13.6,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.2,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.0,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     28.8,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     29.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.2,
+     35
+    ],
+    "kafka-0": [
+     52.7,
+     1648
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     6.5,
+     256
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.7,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562887.5383317,
+   "lag": {
+    "ingest": 575,
+    "detector": 1182,
+    "alarm-projection": 0,
+    "triage-dispatch": 100
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     13.6,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.2,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.0,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     28.8,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     29.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.2,
+     35
+    ],
+    "kafka-0": [
+     52.7,
+     1648
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     6.5,
+     256
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.7,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562892.9636571,
+   "lag": {
+    "ingest": 604,
+    "detector": 1475,
+    "alarm-projection": 0,
+    "triage-dispatch": 100
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     13.6,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.2,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.0,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     28.8,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     29.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.2,
+     35
+    ],
+    "kafka-0": [
+     52.7,
+     1648
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     6.5,
+     256
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.7,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562898.3930902,
+   "lag": {
+    "ingest": 137,
+    "detector": 1320,
+    "alarm-projection": 0,
+    "triage-dispatch": 58
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     14.1,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     29.2,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.4,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.7,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.3,
+     35
+    ],
+    "kafka-0": [
+     50.1,
+     1654
+    ],
+    "redis-0": [
+     5.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     6.0,
+     254
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     1.0,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562903.8049984,
+   "lag": {
+    "ingest": 149,
+    "detector": 1146,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     14.1,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     29.2,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.4,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.7,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.3,
+     35
+    ],
+    "kafka-0": [
+     50.1,
+     1654
+    ],
+    "redis-0": [
+     5.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     6.0,
+     254
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     1.0,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562909.247561,
+   "lag": {
+    "ingest": 196,
+    "detector": 1075,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     11.8,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.4,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.7,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.7,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.3,
+     35
+    ],
+    "kafka-0": [
+     50.7,
+     1661
+    ],
+    "redis-0": [
+     5.7,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     3.5,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.8,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562914.6345904,
+   "lag": {
+    "ingest": 186,
+    "detector": 1275,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     11.8,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.4,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.7,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.7,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.3,
+     35
+    ],
+    "kafka-0": [
+     50.7,
+     1661
+    ],
+    "redis-0": [
+     5.7,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     3.5,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.8,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562920.1080103,
+   "lag": {
+    "ingest": 264,
+    "detector": 1557,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     11.8,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.4,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.7,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.7,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.3,
+     35
+    ],
+    "kafka-0": [
+     50.7,
+     1661
+    ],
+    "redis-0": [
+     5.7,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     3.5,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.8,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562925.5244567,
+   "lag": {
+    "ingest": 283,
+    "detector": 1356,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.1,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.7,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.7,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     29.3,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.7,
+     35
+    ],
+    "kafka-0": [
+     49.6,
+     1663
+    ],
+    "redis-0": [
+     5.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.6,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562930.9803336,
+   "lag": {
+    "ingest": 345,
+    "detector": 1117,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.1,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.7,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.7,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     29.3,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.7,
+     35
+    ],
+    "kafka-0": [
+     49.6,
+     1663
+    ],
+    "redis-0": [
+     5.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.6,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562936.3818784,
+   "lag": {
+    "ingest": 347,
+    "detector": 897,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.1,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.7,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.7,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     29.3,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.7,
+     35
+    ],
+    "kafka-0": [
+     49.6,
+     1663
+    ],
+    "redis-0": [
+     5.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.6,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562941.8444192,
+   "lag": {
+    "ingest": 415,
+    "detector": 1194,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.8,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.8,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     30.6,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.4,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.1,
+     35
+    ],
+    "kafka-0": [
+     50.5,
+     1663
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.7,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562947.2273254,
+   "lag": {
+    "ingest": 394,
+    "detector": 1064,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.8,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.8,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     30.6,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.4,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.1,
+     35
+    ],
+    "kafka-0": [
+     50.5,
+     1663
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.7,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562952.7026944,
+   "lag": {
+    "ingest": 479,
+    "detector": 1019,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.8,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.8,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     30.6,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.4,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.1,
+     35
+    ],
+    "kafka-0": [
+     50.5,
+     1663
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.7,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562959.0616345,
+   "lag": {
+    "ingest": 546,
+    "detector": 788,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     9.9,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.1,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.5,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.3,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     29.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.7,
+     35
+    ],
+    "kafka-0": [
+     49.9,
+     1663
+    ],
+    "redis-0": [
+     5.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.7,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562964.5087833,
+   "lag": {
+    "ingest": 597,
+    "detector": 1095,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     9.9,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.1,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     28.5,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     30.3,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     29.3,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.7,
+     35
+    ],
+    "kafka-0": [
+     49.9,
+     1663
+    ],
+    "redis-0": [
+     5.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.7,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562970.0722055,
+   "lag": {
+    "ingest": 279,
+    "detector": 1169,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.5,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.1,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     29.4,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.2,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.8,
+     35
+    ],
+    "kafka-0": [
+     49.2,
+     1663
+    ],
+    "redis-0": [
+     5.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562975.4716525,
+   "lag": {
+    "ingest": 278,
+    "detector": 1036,
+    "alarm-projection": 0,
+    "triage-dispatch": 56
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.5,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.1,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     29.4,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.2,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.8,
+     35
+    ],
+    "kafka-0": [
+     49.2,
+     1663
+    ],
+    "redis-0": [
+     5.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562980.9309366,
+   "lag": {
+    "ingest": 345,
+    "detector": 895,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.5,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     30.3,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.1,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     29.4,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.2,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.8,
+     35
+    ],
+    "kafka-0": [
+     49.2,
+     1663
+    ],
+    "redis-0": [
+     5.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.5,
+     244
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562986.3153944,
+   "lag": {
+    "ingest": 327,
+    "detector": 537,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.3,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.1,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.8,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     28.9,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.5,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.0,
+     35
+    ],
+    "kafka-0": [
+     49.6,
+     1663
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     2.9,
+     241
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.6,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562991.7891634,
+   "lag": {
+    "ingest": 410,
+    "detector": 1535,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.3,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.1,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.8,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     28.9,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.5,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.0,
+     35
+    ],
+    "kafka-0": [
+     49.6,
+     1663
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     2.9,
+     241
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.6,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796562997.1874712,
+   "lag": {
+    "ingest": 411,
+    "detector": 1627,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.3,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.1,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.8,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     28.9,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     26.5,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.0,
+     35
+    ],
+    "kafka-0": [
+     49.6,
+     1663
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     2.9,
+     241
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.6,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796563002.614104,
+   "lag": {
+    "ingest": 435,
+    "detector": 1287,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     11.2,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.1,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     29.3,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     31.0,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     29.5,
+     117
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.1,
+     35
+    ],
+    "kafka-0": [
+     50.9,
+     1663
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.9,
+     241
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     1.3,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796563008.01179,
+   "lag": {
+    "ingest": 433,
+    "detector": 1084,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     11.2,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     32.1,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     29.3,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     31.0,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     29.5,
+     117
+    ],
+    "ingest-96df7d954-59qh4": [
+     32.1,
+     35
+    ],
+    "kafka-0": [
+     50.9,
+     1663
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.9,
+     241
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     1.3,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796563013.3964667,
+   "lag": {
+    "ingest": 416,
+    "detector": 1325,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.8,
+     2159
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.0,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     31.1,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     31.0,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     28.8,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.9,
+     35
+    ],
+    "kafka-0": [
+     50.9,
+     1663
+    ],
+    "redis-0": [
+     5.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.6,
+     241
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796563019.0661988,
+   "lag": {
+    "ingest": 217,
+    "detector": 1071,
+    "alarm-projection": 2,
+    "triage-dispatch": 2
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.8,
+     2159
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.0,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     31.1,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     31.0,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     28.8,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.9,
+     35
+    ],
+    "kafka-0": [
+     50.9,
+     1663
+    ],
+    "redis-0": [
+     5.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.6,
+     241
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796563024.4838562,
+   "lag": {
+    "ingest": 236,
+    "detector": 1332,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.4,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.8,
+     2159
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.0,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     31.1,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     31.0,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     28.8,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     30.9,
+     35
+    ],
+    "kafka-0": [
+     50.9,
+     1663
+    ],
+    "redis-0": [
+     5.9,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     0.6,
+     241
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     0.4,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796563030.0719097,
+   "lag": {
+    "ingest": 0,
+    "detector": 0,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.1,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.5,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.7,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     29.6,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.5,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.3,
+     35
+    ],
+    "kafka-0": [
+     50.7,
+     1663
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     2.1,
+     236
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     1.8,
+     142
+    ]
+   },
+   "replicas": 4
+  },
+  {
+   "t": 1796563032.5080318,
+   "lag": {
+    "ingest": 0,
+    "detector": 0,
+    "alarm-projection": 0,
+    "triage-dispatch": 0
+   },
+   "cpu": {
+    "alarm-projection-7554466547-2vrqr": [
+     0.3,
+     33
+    ],
+    "app-55c5d5495f-xbcbb": [
+     0.3,
+     53
+    ],
+    "db-0": [
+     10.1,
+     2158
+    ],
+    "detector-69dd8884d9-5jkkp": [
+     31.5,
+     111
+    ],
+    "detector-69dd8884d9-btcp7": [
+     27.7,
+     115
+    ],
+    "detector-69dd8884d9-dhm62": [
+     29.6,
+     116
+    ],
+    "detector-69dd8884d9-fbk6d": [
+     27.5,
+     114
+    ],
+    "ingest-96df7d954-59qh4": [
+     31.3,
+     35
+    ],
+    "kafka-0": [
+     50.7,
+     1663
+    ],
+    "redis-0": [
+     6.0,
+     14
+    ],
+    "triage-546859787c-6r2kl": [
+     2.1,
+     236
+    ],
+    "triage-dispatch-5dbd7699c4-fzs77": [
+     1.8,
+     142
+    ]
+   },
+   "replicas": 4
+  }
+ ],
+ "verdict": {
+  "result": "pass",
+  "why": []
+ },
+ "target": "k3d",
+ "detector_assignments": [
+  "[pod/detector-69dd8884d9-5jkkp/detector] 2026-12-06T12:30:42.812092644Z 2026-12-06 12:30:42,811 INFO kingswalk.alarms assigned partitions [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]",
+  "[pod/detector-69dd8884d9-5jkkp/detector] 2026-12-06T12:46:25.876338289Z 2026-12-06 12:46:25,876 INFO kingswalk.alarms assigned partitions [6, 7, 8, 9, 10, 11]",
+  "[pod/detector-69dd8884d9-5jkkp/detector] 2026-12-06T13:09:54.282935545Z 2026-12-06 13:09:54,282 INFO kingswalk.alarms assigned partitions [9, 10, 11]",
+  "[pod/detector-69dd8884d9-btcp7/detector] 2026-12-06T12:46:25.876628086Z 2026-12-06 12:46:25,876 INFO kingswalk.alarms assigned partitions [0, 1, 2, 3, 4, 5]",
+  "[pod/detector-69dd8884d9-btcp7/detector] 2026-12-06T13:09:54.282948301Z 2026-12-06 13:09:54,282 INFO kingswalk.alarms assigned partitions [6, 7, 8]",
+  "[pod/detector-69dd8884d9-dhm62/detector] 2026-12-06T13:09:54.283127529Z 2026-12-06 13:09:54,282 INFO kingswalk.alarms assigned partitions [3, 4, 5]",
+  "[pod/detector-69dd8884d9-fbk6d/detector] 2026-12-06T13:09:54.283081800Z 2026-12-06 13:09:54,282 INFO kingswalk.alarms assigned partitions [0, 1, 2]"
+ ]
+}
