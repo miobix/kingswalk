@@ -163,6 +163,19 @@ spec:
     - name: grpc
       port: 50051
 ---
+# One DNS record per ready triage pod: the dispatcher spreads its streams over them (round_robin).
+apiVersion: v1
+kind: Service
+metadata:
+  name: triage-headless
+  labels: {app: triage}
+spec:
+  clusterIP: None
+  selector: {app: triage}
+  ports:
+    - name: grpc
+      port: 50051
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -226,7 +239,7 @@ spec:
           image: kingswalk:k3d
           imagePullPolicy: Never
           # --speed: plant pace in times real time; sets the Follow deadline and the silence that ends a stream.
-          command: [python, -m, kingswalk.triage, dispatch, --bootstrap, "kafka:9092", --target, "triage:50051", --speed, "$(KINGSWALK_SPEED)"]
+          command: [python, -m, kingswalk.triage, dispatch, --bootstrap, "kafka:9092", --target, "dns:///triage-headless:50051", --speed, "$(KINGSWALK_SPEED)"]
           env:
             - {name: KINGSWALK_SPEED, value: "1"}
             - name: DATABASE_URL

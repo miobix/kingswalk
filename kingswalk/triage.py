@@ -29,6 +29,8 @@ from kingswalk.v1.triage_pb2 import AssessResponse, FollowRequest, FollowRespons
 log = logging.getLogger("kingswalk.triage")
 
 PORT = 50051
+# Clients reconnect this often and so re-resolve and see pods added since; open streams finish (no grace limit).
+MAX_CONNECTION_AGE_MS = 30_000
 POLL_S = 1.0  # ponytail: Follow polls event_log; LISTEN/NOTIFY if the poll load shows up in unit 11
 GROUP = "triage-dispatch"
 IDLE_SAMPLES = 10
@@ -135,7 +137,7 @@ async def serve(port: int = PORT, model: specialist.Exported | None = None, url:
     """Serves until stop is set; ready gets (servicer, bound port) once listening (port 0 picks one)."""
     await asyncio.to_thread(lambda: db.connect(url).close())  # schema
     s = Servicer(model or specialist.Exported.load(), url, explainer)
-    server = grpc.aio.server()
+    server = grpc.aio.server(options=[("grpc.max_connection_age_ms", MAX_CONNECTION_AGE_MS)])
     triage_pb2_grpc.add_TriageServiceServicer_to_server(s, server)
     bound = server.add_insecure_port(f"0.0.0.0:{port}")
     await server.start()
@@ -245,7 +247,7 @@ class Dispatcher:
         c.subscribe([self.topic], on_revoke=lambda _c, parts: self.revoked(parts))
         committed: dict[int, int] = {}
         last = report = time.monotonic()
-        async with grpc.aio.insecure_channel(self.target) as channel:
+        async with grpc.aio.insecure_channel(self.target, options=[("grpc.lb_policy_name", "round_robin")]) as channel:
             stub = triage_pb2_grpc.TriageServiceStub(channel)
             try:
                 while not stop():
