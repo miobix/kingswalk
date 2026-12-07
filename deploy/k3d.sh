@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KingsWalk on k3d. Usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | smoke [llm] | backup [name] | down |
+# KingsWalk on k3d. Usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | down |
 # delete-with-data
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -140,6 +140,62 @@ scale() {
   [ "$mode" = fixed ] || kubectl --context "k3d-$CLUSTER" apply -f "deploy/k8s/local/$mode.yaml"
 }
 
+# Points the triage template at an image and build (one change, so one revision); an empty build removes the variable.
+set_triage() {
+  local env
+  if [ -n "$2" ]; then env="{\"name\":\"KINGSWALK_BUILD\",\"value\":\"$2\"}"
+  else env='{"name":"KINGSWALK_BUILD","$patch":"delete"}'; fi
+  k patch deployment triage -p "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"triage\",
+    \"image\":\"$1\",\"env\":[$env]}]}}}}" >/dev/null
+}
+
+# A new triage build through the gate (local overlay): TAG names it (IMAGE, default the current kingswalk:k3d, tagged
+# kingswalk-triage:TAG). Shadow + the gate replay from the host, then live alarms (a flood pod) for the canary's
+# share, then all pods. A hold or abort sets triage back to stable. About 25 min.
+rollout() {
+  local tag=${1:?usage: rollout TAG [IMAGE]} src=${2:-kingswalk:k3d} speed old_image old_build phase step live=
+  [ "$(k get rollout triage -o jsonpath='{.status.phase}')" = Healthy ] || { echo "triage Rollout missing or not Healthy"; return 1; }
+  ! docker image inspect "kingswalk-triage:$tag" >/dev/null 2>&1 || { echo "kingswalk-triage:$tag exists: use a fresh tag"; return 1; }
+  docker tag "$src" "kingswalk-triage:$tag"
+  k3d image import "kingswalk-triage:$tag" -c "$CLUSTER" >/dev/null
+  old_image=$(k get deployment triage -o jsonpath='{.spec.template.spec.containers[0].image}')
+  old_build=$(k get deployment triage -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="KINGSWALK_BUILD")].value}')
+  speed=$(k get deployment triage-dispatch -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="KINGSWALK_SPEED")].value}')
+  k set env deployment/triage-dispatch KINGSWALK_SPEED=100 >/dev/null
+  k rollout status deployment/triage-dispatch --timeout=120s >/dev/null
+  k annotate rollout triage --overwrite "kingswalk.io/build=$tag" >/dev/null
+  echo "rolling out $tag (stable: $old_image)"
+  set_triage "kingswalk-triage:$tag" "$tag"
+  for _ in $(seq 60); do
+    [ -z "$(k get endpoints triage-shadow -o jsonpath='{.subsets[0].addresses[0].ip}' 2>/dev/null)" ] || break
+    sleep 5
+  done
+  sleep 10  # the dispatcher's shadow channel reconnects within 5 s
+  .venv/Scripts/python -m kingswalk.gate replay --build "$tag"
+  for _ in $(seq 360); do
+    phase=$(k get rollout triage -o jsonpath='{.status.phase}') step=$(k get rollout triage -o jsonpath='{.status.currentStepIndex}')
+    if [ -z "$live" ] && [ "${step:-0}" -ge 1 ] && [ "$phase" != Degraded ]; then
+      live="live-$(echo "$tag" | tr -c 'a-z0-9
+' '-')"
+      k run "$live" --image=kingswalk:k3d --image-pull-policy=Never --restart=Never --command --         python -m kingswalk.flood run --tag "$tag-live" --bootstrap kafka:9092 --speed 100 >/dev/null
+      echo "canary step: live alarms from pod $live"
+    fi
+    case $phase in Healthy|Degraded) break ;; esac
+    sleep 10
+  done
+  for j in $(k get jobs -o name --sort-by=.metadata.creationTimestamp | grep -E '\.(gate|share)\.' | tail -2); do
+    echo "$j: $(k logs "$j" --tail 1 2>/dev/null)"
+  done
+  .venv/Scripts/python -m kingswalk.gate score --build "$tag" >/dev/null && echo "gate read: results/gate-$tag.json"
+  [ -z "$live" ] || k delete pod "$live" --wait=false >/dev/null
+  k set env deployment/triage-dispatch KINGSWALK_SPEED="${speed:-1}" >/dev/null
+  if [ "$phase" = Healthy ]; then echo "PROMOTED $tag"; return 0; fi
+  echo "HELD $tag ($(k get rollout triage -o jsonpath='{.status.message}')): back to $old_image"
+  set_triage "$old_image" "$old_build"
+  triage_settle
+  return 2
+}
+
 # A fault-6 run gives one detector and one pre-trip alarm, each triaged at W 10, 20, 40. With "llm", each alarm
 # also needs an explanation from vLLM (path llm).
 smoke() {
@@ -183,4 +239,4 @@ backup() {
 down() { k3d cluster stop "$CLUSTER"; }
 delete-with-data() { k3d cluster delete "$CLUSTER"; }
 
-"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | smoke [llm] | backup [name] | down | delete-with-data}" "${@:2}"
+"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | down | delete-with-data}" "${@:2}"

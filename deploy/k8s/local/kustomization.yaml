@@ -6,6 +6,9 @@ resources:
   - gpu.yaml
   - hpa.yaml
   - rollout.yaml
+# The generated db Secret's hashed name, also inside the AnalysisTemplates' Jobs.
+configurations:
+  - kustomizeconfig.yaml
 patches:
   - target: {kind: Deployment, name: detector}
     patch: |

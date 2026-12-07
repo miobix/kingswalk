@@ -35,12 +35,14 @@ def half_runs(rieth: Path, half: str) -> list[tuple[int, int, np.ndarray]]:
     return out
 
 
-def replay(rieth: Path, bootstrap: str, tag: str, speed: float, half: str = "tune") -> int:
-    """All the half's runs as concurrent plants, sample by sample, paced at speed times real time; run id = tag."""
-    runs = half_runs(rieth, half)
+def replay(rieth: Path, bootstrap: str, tag: str, speed: float, half: str = "tune", faults: list[int] | None = None,
+           samples: int = SAMPLES) -> int:
+    """The half's runs (optionally some faults only) as concurrent plants, sample by sample up to samples, paced at
+    speed times real time; run id = tag."""
+    runs = [r for r in half_runs(rieth, half) if faults is None or r[0] in faults]
     p = stream.Producer(bootstrap)
     start, n = time.monotonic(), 0
-    for i in range(SAMPLES):
+    for i in range(samples):
         time.sleep(max(0.0, start + i * sim.SAMPLE_S / speed - time.monotonic()))
         for f, r, x in runs:
             p.send(plant(f, r).encode(), SensorSample(
@@ -49,7 +51,7 @@ def replay(rieth: Path, bootstrap: str, tag: str, speed: float, half: str = "tun
             ).SerializeToString())
             n += 1
         if i % 100 == 0:
-            print(f"sample {i + 1}/{SAMPLES}, {n} sent", flush=True)
+            print(f"sample {i + 1}/{samples}, {n} sent", flush=True)
     p.flush()
     return n
 
