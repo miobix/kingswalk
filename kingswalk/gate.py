@@ -30,6 +30,7 @@ FLOOR = 0.949  # unit 9's live tune read at W 40 on these 340 plants (0.9794) mi
 QUIET_S = triage.follow_deadline_s(SPEED) + 10
 SHARE = (0.10, 0.45)
 SHARE_MIN_ALARMS = 20
+SHARE_ENOUGH = 40  # stop reading early once this many; a fresh flood raises almost nothing for ~4 min
 PLANT = re.compile(r"rieth-f(\d+)-r(\d+)$")
 
 
@@ -128,15 +129,21 @@ def check(build: str, url: str | None = None, timeout_s: float = 2400, poll_s: f
             "build": build, "run_id": tag}
 
 
-def share(build: str, url: str | None = None, warmup_s: float = 40, window_s: float = 300) -> dict:
-    """Canary's share of the alarms first answered in the window (after a warm-up for the dispatcher to reconnect)."""
+def share(build: str, url: str | None = None, warmup_s: float = 40, max_s: float = 600, poll_s: float = 15) -> dict:
+    """Canary's share of the alarms first answered after a warm-up (for the dispatcher to reconnect), read until
+    SHARE_ENOUGH of them or max_s."""
     time.sleep(warmup_s)
     with psycopg.connect(url or db.database_url(), autocommit=True) as conn:
         since = conn.execute("SELECT now()").fetchone()[0]
-        time.sleep(window_s)
-        rows = conn.execute(
-            "SELECT config FROM (SELECT DISTINCT ON (alarm_id) alarm_id, config, stored_at FROM triage "
-            "WHERE path = 'specialist' ORDER BY alarm_id, stored_at) t WHERE stored_at >= %s", (since,)).fetchall()
+        end = time.monotonic() + max_s
+        while True:
+            rows = conn.execute(
+                "SELECT config FROM (SELECT DISTINCT ON (alarm_id) alarm_id, config, stored_at FROM triage "
+                "WHERE path = 'specialist' ORDER BY alarm_id, stored_at) t WHERE stored_at >= %s", (since,)).fetchall()
+            print(f"{len(rows)} alarms answered since {since:%H:%M:%S}", flush=True)
+            if len(rows) >= SHARE_ENOUGH or time.monotonic() > end:
+                break
+            time.sleep(poll_s)
     n, mine = len(rows), sum(1 for (c,) in rows if c.startswith(f"{build}/"))
     s = mine / n if n else 0.0
     ok = n >= SHARE_MIN_ALARMS and SHARE[0] <= s <= SHARE[1]
