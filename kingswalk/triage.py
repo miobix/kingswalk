@@ -37,7 +37,7 @@ IDLE_SAMPLES = 10
 HEARTBEATS = {"serve": Path("/tmp/triage.alive"), "dispatch": Path("/tmp/dispatch.alive")}
 DB_DOWN = (psycopg.OperationalError, psycopg.InterfaceError)
 STORE = ("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, anchor_sample, "
-         "window_end_sample) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING")
+         "window_end_sample, config) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING")
 
 
 def result(alarm: Alarm, model: specialist.Exported, x: np.ndarray, anchor: int) -> TriageResult:
@@ -52,6 +52,7 @@ def result(alarm: Alarm, model: specialist.Exported, x: np.ndarray, anchor: int)
 class Servicer(triage_pb2_grpc.TriageServiceServicer):
     def __init__(self, model: specialist.Exported, url: str | None = None, explainer: explain.Explainer | None = None):
         self.model, self.url, self.explainer = model, url, explainer
+        self.config = f"{os.environ.get('KINGSWALK_BUILD') or 'dev'}/{model.sha256[:12]}"
         self.conn: psycopg.AsyncConnection | None = None
         self.counts = {"assessed": 0, "followed": 0, "results": 0, "cancelled": 0, "idle": 0}
 
@@ -79,10 +80,14 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
                                  "AND source = 'detector' AND onset_sample <= %s", (a.plant_id, a.run_id, a.onset_sample))
         return rows[0][0] or a.onset_sample
 
+    def stamp(self, r: TriageResult) -> TriageResult:
+        r.config = self.config
+        return r
+
     async def Assess(self, request, context):
         self.counts["assessed"] += 1
         x = np.array([[*s.xmeas, *s.xmv] for s in request.window]).reshape(-1, 52)
-        return AssessResponse(result=result(request.alarm, self.model, x, request.alarm.onset_sample))
+        return AssessResponse(result=self.stamp(result(request.alarm, self.model, x, request.alarm.onset_sample)))
 
     async def Follow(self, request, context):
         """A result per trained window; with an explainer, one `llm` or `shed` answer after the first of them."""
@@ -108,7 +113,7 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
                         grew = loop.time()
                     if explaining and explaining.done() and not sent:
                         sent = True
-                        yield FollowResponse(result=explaining.result())
+                        yield FollowResponse(result=self.stamp(explaining.result()))
                     if len(rows) < w:
                         if request.idle_s and loop.time() - grew > request.idle_s:
                             self.counts["idle"] += 1  # the run ended or its producer died
@@ -116,14 +121,14 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
                         await asyncio.sleep(POLL_S)
                 if len(rows) < w:
                     break
-                r = result(a, self.model, np.array(rows), start)
+                r = self.stamp(result(a, self.model, np.array(rows), start))
                 self.counts["results"] += 1
                 yield FollowResponse(result=r)
                 if self.explainer and explaining is None and r.window_samples:
                     z = (np.array(rows[:r.window_samples]) - self.model.mu) / self.model.sd
                     explaining = asyncio.create_task(self.explainer.explain(a, r, z, context.time_remaining()))
             if explaining and not sent:
-                yield FollowResponse(result=await explaining)
+                yield FollowResponse(result=self.stamp(await explaining))
         except asyncio.CancelledError:
             self.counts["cancelled"] += 1  # deadline passed or the caller went away
             if explaining:
@@ -189,7 +194,7 @@ class Dispatcher:
                     self.conn = await psycopg.AsyncConnection.connect(self.url or db.database_url(), autocommit=True,
                                                                       connect_timeout=5)
                 await self.conn.execute(STORE, (r.alarm_id, r.path, r.window_samples, r.fault_class, r.confidence,
-                                                r.explanation, r.anchor_sample, r.window_end_sample))
+                                                r.explanation, r.anchor_sample, r.window_end_sample, r.config))
                 self.counts["stored"] += 1
                 return
             except DB_DOWN as e:

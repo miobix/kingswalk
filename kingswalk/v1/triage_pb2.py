@@ -26,7 +26,7 @@ from kingswalk.v1 import alarm_pb2 as kingswalk_dot_v1_dot_alarm__pb2
 from kingswalk.v1 import sensor_pb2 as kingswalk_dot_v1_dot_sensor__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x19kingswalk/v1/triage.proto\x12\x0ckingswalk.v1\x1a\x18kingswalk/v1/alarm.proto\x1a\x19kingswalk/v1/sensor.proto\"_\n\rAssessRequest\x12\"\n\x05\x61larm\x18\x01 \x01(\x0b\x32\x13.kingswalk.v1.Alarm\x12*\n\x06window\x18\x02 \x03(\x0b\x32\x1a.kingswalk.v1.SensorSample\"<\n\x0e\x41ssessResponse\x12*\n\x06result\x18\x01 \x01(\x0b\x32\x1a.kingswalk.v1.TriageResult\"C\n\rFollowRequest\x12\"\n\x05\x61larm\x18\x01 \x01(\x0b\x32\x13.kingswalk.v1.Alarm\x12\x0e\n\x06idle_s\x18\x02 \x01(\x01\"<\n\x0e\x46ollowResponse\x12*\n\x06result\x18\x01 \x01(\x0b\x32\x1a.kingswalk.v1.TriageResult\"\xe1\x01\n\x0cTriageResult\x12\x10\n\x08\x61larm_id\x18\x01 \x01(\t\x12\x13\n\x0b\x66\x61ult_class\x18\x02 \x01(\r\x12\x12\n\nconfidence\x18\x03 \x01(\x01\x12\x13\n\x0b\x65xplanation\x18\x04 \x01(\t\x12)\n\tcitations\x18\x05 \x03(\x0b\x32\x16.kingswalk.v1.Citation\x12\x0c\n\x04path\x18\x06 \x01(\t\x12\x16\n\x0ewindow_samples\x18\x07 \x01(\r\x12\x19\n\x11window_end_sample\x18\x08 \x01(\r\x12\x15\n\ranchor_sample\x18\t \x01(\r\"%\n\x08\x43itation\x12\x0c\n\x04kind\x18\x01 \x01(\t\x12\x0b\n\x03ref\x18\x02 \x01(\t2\x9b\x01\n\rTriageService\x12\x43\n\x06\x41ssess\x12\x1b.kingswalk.v1.AssessRequest\x1a\x1c.kingswalk.v1.AssessResponse\x12\x45\n\x06\x46ollow\x12\x1b.kingswalk.v1.FollowRequest\x1a\x1c.kingswalk.v1.FollowResponse0\x01\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x19kingswalk/v1/triage.proto\x12\x0ckingswalk.v1\x1a\x18kingswalk/v1/alarm.proto\x1a\x19kingswalk/v1/sensor.proto\"_\n\rAssessRequest\x12\"\n\x05\x61larm\x18\x01 \x01(\x0b\x32\x13.kingswalk.v1.Alarm\x12*\n\x06window\x18\x02 \x03(\x0b\x32\x1a.kingswalk.v1.SensorSample\"<\n\x0e\x41ssessResponse\x12*\n\x06result\x18\x01 \x01(\x0b\x32\x1a.kingswalk.v1.TriageResult\"C\n\rFollowRequest\x12\"\n\x05\x61larm\x18\x01 \x01(\x0b\x32\x13.kingswalk.v1.Alarm\x12\x0e\n\x06idle_s\x18\x02 \x01(\x01\"<\n\x0e\x46ollowResponse\x12*\n\x06result\x18\x01 \x01(\x0b\x32\x1a.kingswalk.v1.TriageResult\"\xf1\x01\n\x0cTriageResult\x12\x10\n\x08\x61larm_id\x18\x01 \x01(\t\x12\x13\n\x0b\x66\x61ult_class\x18\x02 \x01(\r\x12\x12\n\nconfidence\x18\x03 \x01(\x01\x12\x13\n\x0b\x65xplanation\x18\x04 \x01(\t\x12)\n\tcitations\x18\x05 \x03(\x0b\x32\x16.kingswalk.v1.Citation\x12\x0c\n\x04path\x18\x06 \x01(\t\x12\x16\n\x0ewindow_samples\x18\x07 \x01(\r\x12\x19\n\x11window_end_sample\x18\x08 \x01(\r\x12\x15\n\ranchor_sample\x18\t \x01(\r\x12\x0e\n\x06\x63onfig\x18\n \x01(\t\"%\n\x08\x43itation\x12\x0c\n\x04kind\x18\x01 \x01(\t\x12\x0b\n\x03ref\x18\x02 \x01(\t2\x9b\x01\n\rTriageService\x12\x43\n\x06\x41ssess\x12\x1b.kingswalk.v1.AssessRequest\x1a\x1c.kingswalk.v1.AssessResponse\x12\x45\n\x06\x46ollow\x12\x1b.kingswalk.v1.FollowRequest\x1a\x1c.kingswalk.v1.FollowResponse0\x01\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -42,9 +42,9 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_FOLLOWRESPONSE']._serialized_start=324
   _globals['_FOLLOWRESPONSE']._serialized_end=384
   _globals['_TRIAGERESULT']._serialized_start=387
-  _globals['_TRIAGERESULT']._serialized_end=612
-  _globals['_CITATION']._serialized_start=614
-  _globals['_CITATION']._serialized_end=651
-  _globals['_TRIAGESERVICE']._serialized_start=654
-  _globals['_TRIAGESERVICE']._serialized_end=809
+  _globals['_TRIAGERESULT']._serialized_end=628
+  _globals['_CITATION']._serialized_start=630
+  _globals['_CITATION']._serialized_end=667
+  _globals['_TRIAGESERVICE']._serialized_start=670
+  _globals['_TRIAGESERVICE']._serialized_end=825
 # @@protoc_insertion_point(module_scope)

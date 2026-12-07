@@ -169,7 +169,8 @@ def test_commit_points_stop_at_the_oldest_alarm_still_followed():
     assert triage.commit_points(seen, {0: {5, 8}, 1: set()}) == {0: 5, 1: 5, 2: 8}
 
 
-def test_dispatch_stores_every_window_skips_shelved_and_commits(db_url, topic):
+def test_dispatch_stores_every_window_skips_shelved_and_commits(db_url, topic, monkeypatch):
+    monkeypatch.setenv("KINGSWALK_BUILD", "k3d-t1")
     p = stream.Producer(BOOTSTRAP, topic)
     for a in (alarm(5), alarm(5, plant="p2", shelved=True), alarm(20, "pretrip")):
         p.send(a.plant_id.encode(), a.SerializeToString())
@@ -193,6 +194,9 @@ def test_dispatch_stores_every_window_skips_shelved_and_commits(db_url, topic):
                             "ORDER BY alarm_id, window_samples").fetchall()
     # The pre-trip alarm has no detector alarm in the alarm table here, so it is anchored at its own onset.
     assert rows == [("p1/r1/20/pretrip", w, 20, 2) for w in (2, 3, 5)] + [("p1/r1/5/detector", w, 5, 2) for w in (2, 3, 5)]
+    with psycopg.connect(db_url) as conn:
+        configs = {r[0] for r in conn.execute("SELECT config FROM triage")}
+    assert configs == {f"k3d-t1/{toy_model().sha256[:12]}"}
     with psycopg.connect(db_url) as conn:
         conn.execute("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, "
                      "anchor_sample, window_end_sample) VALUES ('p1/r1/5/detector', 'llm', 5, 2, 1, 'why', 5, 9)")

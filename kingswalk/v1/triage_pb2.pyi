@@ -37,7 +37,7 @@ class FollowResponse(_message.Message):
     def __init__(self, result: _Optional[_Union[TriageResult, _Mapping]] = ...) -> None: ...
 
 class TriageResult(_message.Message):
-    __slots__ = ("alarm_id", "fault_class", "confidence", "explanation", "citations", "path", "window_samples", "window_end_sample", "anchor_sample")
+    __slots__ = ("alarm_id", "fault_class", "confidence", "explanation", "citations", "path", "window_samples", "window_end_sample", "anchor_sample", "config")
     ALARM_ID_FIELD_NUMBER: _ClassVar[int]
     FAULT_CLASS_FIELD_NUMBER: _ClassVar[int]
     CONFIDENCE_FIELD_NUMBER: _ClassVar[int]
@@ -47,6 +47,7 @@ class TriageResult(_message.Message):
     WINDOW_SAMPLES_FIELD_NUMBER: _ClassVar[int]
     WINDOW_END_SAMPLE_FIELD_NUMBER: _ClassVar[int]
     ANCHOR_SAMPLE_FIELD_NUMBER: _ClassVar[int]
+    CONFIG_FIELD_NUMBER: _ClassVar[int]
     alarm_id: str
     fault_class: int
     confidence: float
@@ -56,7 +57,8 @@ class TriageResult(_message.Message):
     window_samples: int
     window_end_sample: int
     anchor_sample: int
-    def __init__(self, alarm_id: _Optional[str] = ..., fault_class: _Optional[int] = ..., confidence: _Optional[float] = ..., explanation: _Optional[str] = ..., citations: _Optional[_Iterable[_Union[Citation, _Mapping]]] = ..., path: _Optional[str] = ..., window_samples: _Optional[int] = ..., window_end_sample: _Optional[int] = ..., anchor_sample: _Optional[int] = ...) -> None: ...
+    config: str
+    def __init__(self, alarm_id: _Optional[str] = ..., fault_class: _Optional[int] = ..., confidence: _Optional[float] = ..., explanation: _Optional[str] = ..., citations: _Optional[_Iterable[_Union[Citation, _Mapping]]] = ..., path: _Optional[str] = ..., window_samples: _Optional[int] = ..., window_end_sample: _Optional[int] = ..., anchor_sample: _Optional[int] = ..., config: _Optional[str] = ...) -> None: ...
 
 class Citation(_message.Message):
     __slots__ = ("kind", "ref")

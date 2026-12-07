@@ -51,6 +51,8 @@ message TriageResult {
   // First sample of the window: the alarm's onset, or for a pre-trip alarm the onset of the same run's latest
   // detector alarm (the anchor the specialist was trained on) when there is one.
   uint32 anchor_sample = 9;
+  // The build that answered: KINGSWALK_BUILD (the image tag in a rollout) and the specialist file's sha256 prefix.
+  string config = 10;
 }
 
 message Citation {
