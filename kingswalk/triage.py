@@ -223,14 +223,15 @@ class Dispatcher:
             self.inflight.get(part, set()).discard(offset)
 
     async def shadow(self, a: Alarm) -> None:
-        """The same alarm on the build under test, rows to triage_shadow; not waited for (no shadow running, no rows)
-        and outside the commit rule (a restart loses the shadow's open streams)."""
+        """The same alarm on the build under test, rows to triage_shadow; not waited for and outside the commit rule
+        (a restart loses the shadow's open streams). A failed stream leaves a `failed` row naming the gRPC status."""
         try:
             async for resp in self.shadow_stub.Follow(FollowRequest(alarm=a, idle_s=self.stream_idle_s),
                                                       timeout=self.deadline_s):
                 await self.store(resp.result, shadow=True)
-        except grpc.aio.AioRpcError:
+        except grpc.aio.AioRpcError as e:
             self.counts["shadow_failed"] += 1
+            await self.store(TriageResult(alarm_id=a.alarm_id, path="failed", explanation=e.code().name), shadow=True)
 
     def start(self, stub, m) -> None:
         part, offset = m.partition(), m.offset()

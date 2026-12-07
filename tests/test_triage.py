@@ -279,4 +279,7 @@ def test_dispatch_without_a_running_shadow_fails_fast_and_triages_as_usual(db_ur
         return counts
 
     counts = triage.run_async(go())
-    assert counts["stored"] == 3 and counts["shadow_failed"] == 1 and counts["shadow_stored"] == 0
+    assert counts["stored"] == 3 and counts["shadow_failed"] == 1 and counts["shadow_stored"] == 1
+    with psycopg.connect(db_url) as conn:
+        rows = conn.execute("SELECT alarm_id, path, window_samples, explanation FROM triage_shadow").fetchall()
+    assert rows == [("p1/r1/5/detector", "failed", 0, "UNAVAILABLE")]
