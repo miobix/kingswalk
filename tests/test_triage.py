@@ -225,3 +225,58 @@ def test_dispatch_deadline_is_counted_and_not_retried(db_url, topic):
     counts, server = triage.run_async(go())
     assert counts["deadline"] == 1 and counts["stored"] == 0
     assert server["followed"] == 1 and server["cancelled"] == 1
+
+
+def shifted(m: specialist.Exported) -> specialist.Exported:
+    """A worse build: reads each signal from its neighbour's column (class 2's lift lands on signal 1)."""
+    bad = functools.partial(lambda label, x: label(np.roll(x, -1, axis=1)), m.label)
+    worse = specialist.Exported.__new__(specialist.Exported)
+    worse.__dict__ |= m.__dict__ | {"label": bad, "sha256": "f" * 64}
+    return worse
+
+
+def test_dispatch_shadow_stores_apart_and_logs_disagreement(db_url, topic):
+    p = stream.Producer(BOOTSTRAP, topic)
+    p.send(b"p1", alarm(5).SerializeToString())
+    p.flush()
+    db.connect(db_url).close()
+    put(db_url, raw(2, 20), 5)
+
+    async def go():
+        s, port, stop, task = await served(db_url)
+        sh, sport, sstop, stask = await served(db_url, shifted(toy_model()))
+        d = triage.Dispatcher(BOOTSTRAP, f"127.0.0.1:{port}", 20, db_url, topic, f"{topic}.triage",
+                              shadow_target=f"127.0.0.1:{sport}")
+        counts = await d.run(idle_s=3)
+        stop.set(), sstop.set()
+        await asyncio.gather(task, stask)
+        return counts
+
+    counts = triage.run_async(go())
+    assert counts["stored"] == 3 and counts["shadow_stored"] == 3 and counts["shadow_failed"] == 0
+    with psycopg.connect(db_url) as conn:
+        current = conn.execute("SELECT fault_class FROM triage_current").fetchall()
+        dis = conn.execute("SELECT window_samples, stable_class, shadow_class, disagree, shadow_config "
+                           "FROM triage_disagreement ORDER BY 1").fetchall()
+    assert current == [(2,)]  # the shadow's answers never reach the current view
+    assert dis == [(w, 2, 1, True, "dev/ffffffffffff") for w in (2, 3, 5)]
+
+
+def test_dispatch_without_a_running_shadow_fails_fast_and_triages_as_usual(db_url, topic):
+    p = stream.Producer(BOOTSTRAP, topic)
+    p.send(b"p1", alarm(5).SerializeToString())
+    p.flush()
+    db.connect(db_url).close()
+    put(db_url, raw(2, 20), 5)
+
+    async def go():
+        s, port, stop, task = await served(db_url)
+        d = triage.Dispatcher(BOOTSTRAP, f"127.0.0.1:{port}", 20, db_url, topic, f"{topic}.triage",
+                              shadow_target="127.0.0.1:1")
+        counts = await d.run(idle_s=3)
+        stop.set()
+        await task
+        return counts
+
+    counts = triage.run_async(go())
+    assert counts["stored"] == 3 and counts["shadow_failed"] == 1 and counts["shadow_stored"] == 0
