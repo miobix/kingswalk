@@ -153,7 +153,7 @@ set_triage() {
 # kingswalk-triage:TAG). Shadow + the gate replay from the host, then live alarms (a flood pod) for the canary's
 # share, then all pods. A hold or abort sets triage back to stable. About 25 min.
 rollout() {
-  local tag=${1:?usage: rollout TAG [IMAGE]} src=${2:-kingswalk:k3d} speed old_image old_build phase step live=
+  local tag=${1:?usage: rollout TAG [IMAGE]} src=${2:-kingswalk:k3d} speed old_image old_build phase live
   [ "$(k get rollout triage -o jsonpath='{.status.phase}')" = Healthy ] || { echo "triage Rollout missing or not Healthy"; return 1; }
   ! docker image inspect "kingswalk-triage:$tag" >/dev/null 2>&1 || { echo "kingswalk-triage:$tag exists: use a fresh tag"; return 1; }
   docker tag "$src" "kingswalk-triage:$tag"
@@ -172,14 +172,13 @@ rollout() {
   done
   sleep 10  # the dispatcher's shadow channel reconnects within 5 s
   .venv/Scripts/python -m kingswalk.gate replay --build "$tag"
-  for _ in $(seq 360); do
-    phase=$(k get rollout triage -o jsonpath='{.status.phase}') step=$(k get rollout triage -o jsonpath='{.status.currentStepIndex}')
-    if [ -z "$live" ] && [ "${step:-0}" -ge 1 ] && [ "$phase" != Degraded ]; then
-      live="live-$(echo "$tag" | tr -c 'a-z0-9
+  # Live alarms for the canary step, started now: a fresh flood raises almost none for its first ~4 min.
+  live="live-$(echo "$tag" | tr -c 'a-z0-9
 ' '-')"
-      k run "$live" --image=kingswalk:k3d --image-pull-policy=Never --restart=Never --command --         python -m kingswalk.flood run --tag "$tag-live" --bootstrap kafka:9092 --speed 100 >/dev/null
-      echo "canary step: live alarms from pod $live"
-    fi
+  k run "$live" --image=kingswalk:k3d --image-pull-policy=Never --restart=Never --command --     python -m kingswalk.flood run --tag "$tag-live" --bootstrap kafka:9092 --speed 100 >/dev/null
+  echo "replay sent; live alarms from pod $live"
+  for _ in $(seq 360); do
+    phase=$(k get rollout triage -o jsonpath='{.status.phase}')
     case $phase in Healthy|Degraded) break ;; esac
     sleep 10
   done
@@ -187,7 +186,7 @@ rollout() {
     echo "$j: $(k logs "$j" --tail 1 2>/dev/null)"
   done
   .venv/Scripts/python -m kingswalk.gate score --build "$tag" >/dev/null && echo "gate read: results/gate-$tag.json"
-  [ -z "$live" ] || k delete pod "$live" --wait=false >/dev/null
+  k delete pod "$live" --wait=false >/dev/null
   k set env deployment/triage-dispatch KINGSWALK_SPEED="${speed:-1}" >/dev/null
   if [ "$phase" = Healthy ]; then echo "PROMOTED $tag"; return 0; fi
   echo "HELD $tag ($(k get rollout triage -o jsonpath='{.status.message}')): back to $old_image"
