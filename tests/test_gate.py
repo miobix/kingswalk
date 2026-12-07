@@ -53,3 +53,10 @@ def test_cases_pair_the_first_post_onset_detector_alarm_at_w40(db_url):
         got = dict(zip([p for p, _ in gate.plants()], gate.cases(conn, tag)))
     assert got[p6] == (6, 6, None, "DEADLINE_EXCEEDED")
     assert got[gate.plant(1, 1)] == (1, None, None, None) and len(got) == 340
+
+
+def test_a_build_below_the_fixed_floor_is_held_even_when_no_worse_than_stable():
+    both_wrong = [(1, 2, 2, None)]
+    assert gate.decide(same(323) + both_wrong * 17)["verdict"] == "pass"  # 0.95
+    held = gate.decide(same(322) + both_wrong * 18)  # 0.947: b = c = 0
+    assert held["verdict"] == "hold" and held["reasons"] == ["below the floor: canary accuracy 0.9471 < 0.949"]

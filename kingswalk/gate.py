@@ -1,6 +1,7 @@
 """Unit 15's rollout gate: the build under test runs as a shadow while a fixed subset of Rieth tune runs is replayed
 through the cluster; per plant, both builds' answers at W 40 on the first detector alarm after onset are paired and
-the build is held if it is worse (exact one-sided binomial on the discordant pairs) or the read is inconclusive.
+the build is held if it is worse (exact one-sided binomial on the discordant pairs), below a fixed accuracy floor, or
+the read is inconclusive.
 Then, at the canary step, the canary's share of live alarms shows traffic reached it."""
 
 import argparse
@@ -25,6 +26,7 @@ W = 40
 MIN_ANSWERED = 227
 MAX_UNREACHED = 17
 ALPHA = 0.05
+FLOOR = 0.949  # unit 9's live tune read at W 40 on these 340 plants (0.9794) minus 3 points
 QUIET_S = triage.follow_deadline_s(SPEED) + 10
 SHARE = (0.10, 0.45)
 SHARE_MIN_ALARMS = 20
@@ -64,12 +66,16 @@ def decide(cases: list[tuple[int, int | None, int | None, str | None]]) -> dict:
         n["b"] += s_ok and not k_ok
         n["c"] += k_ok and not s_ok
     p = tail_p(n["b"], n["c"])
+    paired = n["plants"] - n["unreached"] - n["neither"]
+    acc = n["canary_correct"] / paired if paired else 0.0
     reasons = ([f"inconclusive: {n['stable_answered']} stable answers < {MIN_ANSWERED}"]
                if n["stable_answered"] < MIN_ANSWERED else [])
     reasons += [f"inconclusive: {n['unreached']} plants never reached the shadow > {MAX_UNREACHED}"] * (
         n["unreached"] > MAX_UNREACHED)
     reasons += [f"worse: b {n['b']} > c {n['c']}, p {p:.4f} <= {ALPHA}"] * (n["b"] > n["c"] and p <= ALPHA)
-    return {"verdict": "hold" if reasons else "pass", "reasons": reasons, "p": p, "counts": n}
+    reasons += [f"below the floor: canary accuracy {acc:.4f} < {FLOOR}"] * (paired > 0 and acc < FLOOR)
+    return {"verdict": "hold" if reasons else "pass", "reasons": reasons, "p": p, "canary_accuracy": acc,
+            "stable_accuracy": n["stable_correct"] / paired if paired else 0.0, "counts": n}
 
 
 def cases(conn: psycopg.Connection, tag: str) -> list[tuple[int, int | None, int | None, str | None]]:
