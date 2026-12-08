@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# KingsWalk on k3d. Usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | down |
-# delete-with-data
+# KingsWalk on k3d. Usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] |
+# monitor | down | delete-with-data
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
@@ -236,8 +236,18 @@ backup() {
   fi
 }
 
+# Monitoring UIs on 127.0.0.1 until Ctrl+C (local overlay). A forward dies with its pod: run it again.
+monitor() {
+  trap 'kill $(jobs -p) 2>/dev/null' EXIT
+  k port-forward svc/grafana 3006:3000 >/dev/null &
+  k port-forward svc/prometheus 9091:9090 >/dev/null &
+  k port-forward svc/alertmanager 9094:9093 >/dev/null &
+  echo "Grafana http://127.0.0.1:3006 | Prometheus http://127.0.0.1:9091 | Alertmanager http://127.0.0.1:9094 (Ctrl+C stops)"
+  wait
+}
+
 # Volumes live inside the node container: stopping keeps them, deleting the cluster erases them.
 down() { k3d cluster stop "$CLUSTER"; }
 delete-with-data() { k3d cluster delete "$CLUSTER"; }
 
-"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | down | delete-with-data}" "${@:2}"
+"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | monitor | down | delete-with-data}" "${@:2}"

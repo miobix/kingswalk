@@ -1,4 +1,5 @@
-# This PC: base plus the GPU (device plugin, weights, vLLM) and the detector's CPU HPA. CI runs base without them.
+# This PC: base plus the GPU (device plugin, weights, vLLM), the detector HPA, the triage Rollout, monitoring.
+# CI runs base without them.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -6,6 +7,20 @@ resources:
   - gpu.yaml
   - hpa.yaml
   - rollout.yaml
+  - monitoring.yaml
+configMapGenerator:
+  - name: prometheus-config
+    namespace: kingswalk
+    files: [monitoring/prometheus.yml, monitoring/alerts.yml]
+  - name: alertmanager-config
+    namespace: kingswalk
+    files: [monitoring/alertmanager.yml]
+  - name: grafana-datasources
+    namespace: kingswalk
+    files: [monitoring/grafana/datasources/prometheus.yml]
+  - name: grafana-dashboards
+    namespace: kingswalk
+    files: [monitoring/grafana/dashboards/provider.yml, monitoring/grafana/dashboards/kingswalk.json]
 # The generated db Secret's hashed name, also inside the AnalysisTemplates' Jobs.
 configurations:
   - kustomizeconfig.yaml

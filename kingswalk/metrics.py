@@ -12,6 +12,12 @@ TRIAGE_LATENCY = Histogram(
     ["priority", "path"], buckets=(0.25, 0.5, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 45, 60, 90, 120))
 ALARM_DELAY = Histogram("kingswalk_alarm_delay_seconds", "Raising sample produced to its alarm raised", ["source"],
                         buckets=(0.1, 0.25, 0.5, 1, 2, 3, 5, 7.5, 10, 20, 30, 60))
+# Series exist from start-up, so rate() sees the first observations too.
+for _s in ("detector", "pretrip"):
+    ALARM_DELAY.labels(_s)
+for _p in ("high", "medium"):
+    for _path in ("specialist", "llm", "shed"):
+        TRIAGE_LATENCY.labels(_p, _path)
 
 
 class Counts(dict):

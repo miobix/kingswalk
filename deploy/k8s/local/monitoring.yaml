@@ -1,0 +1,216 @@
+# Prometheus, Alertmanager, Grafana and two exporters, local overlay only. Config files in monitoring/ (generated
+# ConfigMaps: a change rolls the pod). UIs by port-forward only: deploy/k3d.sh monitor.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: prometheus, namespace: kingswalk}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: prometheus, namespace: kingswalk}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: prometheus, namespace: kingswalk}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: prometheus}
+subjects:
+  - {kind: ServiceAccount, name: prometheus, namespace: kingswalk}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: prometheus, namespace: kingswalk}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: prometheus, namespace: kingswalk, labels: {app: prometheus}}
+spec:
+  selector: {app: prometheus}
+  ports: [{name: http, port: 9090}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: prometheus, namespace: kingswalk, labels: {app: prometheus}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}  # one writer on the TSDB volume
+  selector: {matchLabels: {app: prometheus}}
+  template:
+    metadata: {labels: {app: prometheus}}
+    spec:
+      serviceAccountName: prometheus
+      securityContext: {fsGroup: 65534, runAsUser: 65534, runAsNonRoot: true}
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.15.1@sha256:fa3302279710be2f21a8301ec17a8b4f2301fd829bd113839b3b6b02b6f191a2
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            # Bounded twice: by age and below the 2 Gi volume.
+            - --storage.tsdb.retention.time=7d
+            - --storage.tsdb.retention.size=1500MB
+            - --web.external-url=http://127.0.0.1:9091
+          ports: [{name: http, containerPort: 9090}]
+          readinessProbe:
+            httpGet: {path: /-/ready, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /-/healthy, port: http}
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/prometheus}
+            - {name: data, mountPath: /prometheus}
+      volumes:
+        - name: config
+          configMap: {name: prometheus-config}
+        - name: data
+          persistentVolumeClaim: {claimName: prometheus}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: alertmanager, namespace: kingswalk, labels: {app: alertmanager}}
+spec:
+  selector: {app: alertmanager}
+  ports: [{name: http, port: 9093}]
+---
+# Alert state in memory only: a restart forgets silences, and firing alerts come back on the next evaluation.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: alertmanager, namespace: kingswalk, labels: {app: alertmanager}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: alertmanager}}
+  template:
+    metadata: {labels: {app: alertmanager}}
+    spec:
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.34.2@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b
+          args:
+            - --config.file=/etc/alertmanager/alertmanager.yml
+            - --storage.path=/alertmanager
+            - --web.external-url=http://127.0.0.1:9094
+          ports: [{name: http, containerPort: 9093}]
+          readinessProbe:
+            httpGet: {path: /-/ready, port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/alertmanager}
+            - {name: data, mountPath: /alertmanager}
+      volumes:
+        - name: config
+          configMap: {name: alertmanager-config}
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: grafana, namespace: kingswalk, labels: {app: grafana}}
+spec:
+  selector: {app: grafana}
+  ports: [{name: http, port: 3000}]
+---
+# Stateless: data sources and the dashboard are provisioned from files; edits in the UI are lost on restart.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: grafana, namespace: kingswalk, labels: {app: grafana}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: grafana}}
+  template:
+    metadata: {labels: {app: grafana}}
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:13.2.6@sha256:b21409d7951ddcfd63a4b49083e4ef2cc35bc1437d071813bf82bfb238b00bca
+          env:
+            # Reached only through a 127.0.0.1 port-forward: no login.
+            - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "true"}
+            - {name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Admin}
+            - {name: GF_AUTH_DISABLE_LOGIN_FORM, value: "true"}
+            - {name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /etc/grafana/provisioning/dashboards/kingswalk.json}
+            - {name: GF_ANALYTICS_REPORTING_ENABLED, value: "false"}
+            - {name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false"}
+          ports: [{name: http, containerPort: 3000}]
+          readinessProbe:
+            httpGet: {path: /api/health, port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: datasources, mountPath: /etc/grafana/provisioning/datasources}
+            - {name: dashboards, mountPath: /etc/grafana/provisioning/dashboards}
+      volumes:
+        - name: datasources
+          configMap: {name: grafana-datasources}
+        - name: dashboards
+          configMap: {name: grafana-dashboards}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: kafka-exporter, namespace: kingswalk, labels: {app: kafka-exporter}}
+spec:
+  selector: {app: kafka-exporter}
+  ports: [{name: http, port: 9308}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: kafka-exporter, namespace: kingswalk, labels: {app: kafka-exporter}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: kafka-exporter}}
+  template:
+    metadata: {labels: {app: kafka-exporter}}
+    spec:
+      containers:
+        - name: kafka-exporter
+          image: danielqsj/kafka-exporter:v1.12.0@sha256:c3e9a1ee6bdaea3f912e59d6faf2acde71264fa6182823bdd4626dd67fbc3451
+          args: [--kafka.server=kafka:9092]
+          ports: [{name: http, containerPort: 9308}]
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: gpu-exporter, namespace: kingswalk, labels: {app: gpu-exporter}}
+spec:
+  selector: {app: gpu-exporter}
+  ports: [{name: http, port: 9835}]
+---
+# Sees the GPU through the nvidia runtime without requesting it, so vLLM can still claim the only one (unit 16 spike).
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: gpu-exporter, namespace: kingswalk, labels: {app: gpu-exporter}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: gpu-exporter}}
+  template:
+    metadata: {labels: {app: gpu-exporter}}
+    spec:
+      runtimeClassName: nvidia
+      containers:
+        - name: gpu-exporter
+          image: utkuozdemir/nvidia_gpu_exporter:2.1.0@sha256:3d5e7a9fbd43165f86a317845debeb686fdd3a0fa3950d37bc0a75e352269d6f
+          env:
+            - {name: NVIDIA_VISIBLE_DEVICES, value: all}
+            - {name: NVIDIA_DRIVER_CAPABILITIES, value: utility}
+          ports: [{name: http, containerPort: 9835}]
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
