@@ -23,6 +23,7 @@ deploy/k3d.sh up        # about 2 minutes on a fresh cluster; API on 127.0.0.1:8
 deploy/k3d.sh smoke     # a simulated fault run, detected and triaged inside the cluster
 deploy/k3d.sh llm on    # vLLM on the GPU in the cluster (first time: weights download); llm off frees the GPU
 deploy/k3d.sh smoke llm # the same run, with an LLM explanation for each alarm
+deploy/k3d.sh rollout T # a new triage build, checked before it goes live (see "Releasing a new triage build")
 deploy/k3d.sh backup    # a database dump in backups/k3d/, restored into a scratch database to prove it
 deploy/k3d.sh down      # stops the cluster and keeps its data; delete-with-data erases it
 ```
@@ -131,6 +132,44 @@ docker compose run --rm -T app python -m kingswalk.flood run --tag myflood --boo
 .venv\Scripts\python -m kingswalk.flood score --tag myflood --out results\mine.json
 ```
 (`KINGSWALK_LLM_URL=http://vllm:8000/v1/chat/completions` and `KINGSWALK_SPEED=100` before `docker compose up`.)
+
+## Releasing a new triage build
+In the k3d cluster, new triage code goes live only through one command, which tests it before it serves anyone:
+```
+deploy/k3d.sh rollout TAG [IMAGE]   # IMAGE defaults to kingswalk:k3d; TAG must be new; about 25-35 minutes
+```
+1. **Side by side, unseen.** One pod of the new build starts beside the four live ones. Every alarm is also sent to
+   it; its answers go to a separate table (`triage_shadow`) and never reach anyone. The 340 tune-split benchmark
+   runs of the 17 detectable faults are replayed (samples 1-320, 100 times real time) under run id `gate-TAG`.
+2. **Gate.** For each run, the live build's and the new build's answers 2 hours after the first alarm are compared
+   with the true fault. The new build is held if it gets clearly more wrong than the live build (one-sided exact
+   test on the runs where only one of them is right, P ≤ 0.05), if it is right on fewer than 94.9% of the runs, or
+   if the comparison is too thin to read (fewer than 227 live answers, or more than 17 runs that never reached the
+   new build). These rules were fixed before the first gate ran.
+3. **One pod of four.** If it passes, one live pod is replaced by the new build and real alarms (a simulated flood)
+   must reach it: at least 20 alarms answered, of which the new build answered between 10% and 45%.
+4. **All pods.** Then all four pods run it.
+
+A hold at any step puts triage back on the previous build. The script prints each check's result and writes
+`results/gate-TAG.json`. Disagreements between the two builds can be read from the `triage_disagreement` view.
+Each triage answer records which build and classifier gave it (`config`).
+
+| Release | Live build right | New build right | Result |
+|---|---|---|---|
+| Same build, new tag | 333 of 340 | 333 of 340 | released |
+| Deliberately broken build (`scripts/worse_build.sh`) | 333 | 20 | held at step 2, put back |
+| The real build over the broken one | 20 | 333 | released |
+
+Things to know:
+- `deploy/k3d.sh up` keeps triage on whatever build is live; rebuilding the image never changes triage by itself.
+- `load on` / `load off` change only triage's settings (environment), and skip the checks to do so. That is the
+  one allowed skip: never use it to put new code live.
+- A failing gate holds every build, including a fix for a broken live build (the 94.9% bar still applies). If the
+  live build itself is broken, the way out is a deliberate skip, done by hand and written down in
+  `docs/DECISIONS.md`: point the `triage` Deployment at the fixed image, then
+  `kubectl -n kingswalk patch rollout triage --subresource status --type merge -p '{"status":{"promoteFull":true}}'`.
+- The gate data is the tune split, where classifier choices are tried. A build tuned on it will look better here
+  than it is; it also needs a read on the confirm split before it is trusted.
 
 ## How much it can take
 Simulated plants replayed at 10 and 100 times real time, LLM off, on a 12-CPU Docker Desktop with nothing else
