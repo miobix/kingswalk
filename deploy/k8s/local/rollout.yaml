@@ -1,6 +1,7 @@
 # Triage under Argo Rollouts (local only; CI keeps the plain Deployment). The Deployment stays the pod template and
 # is held at 0; changing it (deploy/k3d.sh rollout TAG) starts a rollout: a shadow pod beside stable until the gate
-# decides, then 1 canary pod of 4 until its share of live alarms is read, then all of them. Either Job failing aborts.
+# decides, then 1 canary pod of 4 until its share of live alarms and its Prometheus SLO numbers are read, then all
+# of them. Any analysis failing aborts.
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
 metadata:
@@ -32,10 +33,12 @@ spec:
                 metadata: {labels: {role: shadow}}
         - setWeight: 25
         - analysis:
-            templates: [{templateName: triage-canary-share}]
+            templates: [{templateName: triage-canary-share}, {templateName: triage-canary-metrics}]
             args:
               - name: build
                 valueFrom: {fieldRef: {fieldPath: "metadata.annotations['kingswalk.io/build']"}}
+              - name: canary-hash
+                valueFrom: {podTemplateHashValue: Latest}
 ---
 # Ours, not the experiment's generated Service: a fixed name the dispatcher can hold, with no clash between rollouts.
 apiVersion: v1
@@ -110,3 +113,39 @@ spec:
                           secretKeyRef: {name: db, key: url}
                     resources:
                       requests: {cpu: 50m, memory: 128Mi}
+---
+# The canary pods' latency (non-LLM answers, all priorities: HIGH alarms are too few on one pod) and deadline share
+# from Prometheus (unit 16; thresholds pre-registered in DECISIONS). Too little traffic matches neither condition:
+# Inconclusive pauses the Rollout and `rollout TAG` treats that as held.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: triage-canary-metrics
+  namespace: kingswalk
+spec:
+  args:
+    - name: canary-hash
+  metrics:
+    - name: canary-p95
+      initialDelay: 6m
+      count: 1
+      successCondition: len(result) > 0 && result[0] <= 10
+      failureCondition: len(result) > 0 && result[0] > 10
+      provider:
+        prometheus:
+          address: http://prometheus.kingswalk.svc.cluster.local:9090
+          query: |
+            histogram_quantile(0.95, sum by (le) (increase(kingswalk_triage_latency_seconds_bucket{job="triage", role="serve", pod_hash="{{args.canary-hash}}", path!="llm"}[6m])))
+            and on() sum(increase(kingswalk_triage_latency_seconds_count{job="triage", role="serve", pod_hash="{{args.canary-hash}}", path!="llm"}[6m])) >= 15
+    - name: canary-deadline
+      initialDelay: 6m
+      count: 1
+      successCondition: len(result) > 0 && result[0] <= 0.05
+      failureCondition: len(result) > 0 && result[0] > 0.05
+      provider:
+        prometheus:
+          address: http://prometheus.kingswalk.svc.cluster.local:9090
+          query: |
+            sum(increase(kingswalk_events_total{job="triage", role="serve", pod_hash="{{args.canary-hash}}", event="cancelled"}[6m]))
+            / sum(increase(kingswalk_events_total{job="triage", role="serve", pod_hash="{{args.canary-hash}}", event="followed"}[6m]))
+            and on() sum(increase(kingswalk_events_total{job="triage", role="serve", pod_hash="{{args.canary-hash}}", event="followed"}[6m])) >= 10

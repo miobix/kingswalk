@@ -153,7 +153,7 @@ set_triage() {
 # kingswalk-triage:TAG). Shadow + the gate replay from the host, then live alarms (a flood pod) for the canary's
 # share, then all pods. A hold or abort sets triage back to stable. About 25 min.
 rollout() {
-  local tag=${1:?usage: rollout TAG [IMAGE]} src=${2:-kingswalk:k3d} speed old_image old_build phase live jobs j
+  local tag=${1:?usage: rollout TAG [IMAGE]} src=${2:-kingswalk:k3d} speed old_image old_build phase live jobs j ar
   [ "$(k get rollout triage -o jsonpath='{.status.phase}')" = Healthy ] || { echo "triage Rollout missing or not Healthy"; return 1; }
   ! docker image inspect "kingswalk-triage:$tag" >/dev/null 2>&1 || { echo "kingswalk-triage:$tag exists: use a fresh tag"; return 1; }
   docker tag "$src" "kingswalk-triage:$tag"
@@ -181,12 +181,16 @@ rollout() {
   echo "replay sent; live alarms from pod $live"
   for _ in $(seq 360); do
     phase=$(k get rollout triage -o jsonpath='{.status.phase}')
-    case $phase in Healthy|Degraded) break ;; esac
+    # Paused: an analysis came back Inconclusive (too little canary traffic). Not promoted: held like a failure.
+    case $phase in Healthy|Degraded|Paused) break ;; esac
     sleep 10
   done
   for j in $(k get jobs -o name --sort-by=.metadata.creationTimestamp | grep -E '\.(gate|share)\.'); do
     case $jobs in *" $j "*) ;; *) echo "$j: $(k logs "$j" --tail 1 2>/dev/null)" ;; esac
   done
+  ar=$(k get analysisrun --sort-by=.metadata.creationTimestamp -o name | tail -1)
+  [ -z "$ar" ] || k get "$ar" -o jsonpath='{range .status.metricResults[*]}{.name}: {.phase} {.measurements[-1:].value}{"\n"}{end}' |
+    grep -E '^canary-' || true
   .venv/Scripts/python -m kingswalk.gate score --build "$tag" >/dev/null && echo "gate read: results/gate-$tag.json"
   k delete pod "$live" --wait=false >/dev/null
   k set env deployment/triage-dispatch KINGSWALK_SPEED="${speed:-1}" >/dev/null
