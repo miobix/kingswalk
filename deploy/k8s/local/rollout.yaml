@@ -114,7 +114,7 @@ spec:
                     resources:
                       requests: {cpu: 50m, memory: 128Mi}
 ---
-# The canary pods' latency (non-LLM answers, all priorities: HIGH alarms are too few on one pod) and deadline share
+# The canary pods' HIGH-alarm latency (non-LLM answers, the 10 s SLO's clock) and deadline share
 # from Prometheus (unit 16; thresholds pre-registered in DECISIONS). Too little traffic matches neither condition:
 # Inconclusive pauses the Rollout and `rollout TAG` treats that as held.
 apiVersion: argoproj.io/v1alpha1
@@ -126,7 +126,7 @@ spec:
   args:
     - name: canary-hash
   metrics:
-    - name: canary-p95
+    - name: canary-high-p95
       initialDelay: 6m
       count: 1
       successCondition: len(result) > 0 && result[0] <= 10
@@ -135,8 +135,8 @@ spec:
         prometheus:
           address: http://prometheus.kingswalk.svc.cluster.local:9090
           query: |
-            histogram_quantile(0.95, sum by (le) (increase(kingswalk_triage_latency_seconds_bucket{job="triage", role="serve", pod_hash="{{args.canary-hash}}", path!="llm"}[6m])))
-            and on() sum(increase(kingswalk_triage_latency_seconds_count{job="triage", role="serve", pod_hash="{{args.canary-hash}}", path!="llm"}[6m])) >= 15
+            histogram_quantile(0.95, sum by (le) (increase(kingswalk_triage_latency_seconds_bucket{job="triage", role="serve", pod_hash="{{args.canary-hash}}", priority="high", path!="llm"}[6m])))
+            and on() sum(increase(kingswalk_triage_latency_seconds_count{job="triage", role="serve", pod_hash="{{args.canary-hash}}", priority="high", path!="llm"}[6m])) >= 15
     - name: canary-deadline
       initialDelay: 6m
       count: 1

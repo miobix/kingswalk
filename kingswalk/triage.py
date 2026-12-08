@@ -85,10 +85,17 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
         r.config = self.config
         return r
 
-    def send(self, a: Alarm, r: TriageResult, complete: float) -> FollowResponse:
-        """The answer stamped, with its latency from the moment its window's last sample was stored (epoch s)."""
+    async def raised_at(self, a: Alarm) -> float:
+        """When the alarm's raising sample was stored (epoch s); now if it is not stored yet."""
+        rows = await self._query("SELECT extract(epoch FROM ingested_at)::float8 FROM event_log WHERE plant_id = %s "
+                                 "AND run_id = %s AND sample = %s", (a.plant_id, a.run_id, a.raised_sample))
+        return rows[0][0] if rows else time.time()
+
+    def send(self, a: Alarm, r: TriageResult, complete: float, raised: float) -> FollowResponse:
+        """The answer stamped, with its latency from when it was first possible (the scorer's clock): its window's last
+        sample stored, or the alarm's raising sample stored if later (a pre-trip alarm anchored on an earlier window)."""
         priority = Alarm.Priority.Name(a.priority).removeprefix("PRIORITY_").lower()
-        metrics.TRIAGE_LATENCY.labels(priority, r.path).observe(max(0.0, time.time() - complete))
+        metrics.TRIAGE_LATENCY.labels(priority, r.path).observe(max(0.0, time.time() - max(complete, raised)))
         return FollowResponse(result=self.stamp(r))
 
     async def Assess(self, request, context):
@@ -105,6 +112,7 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
         sent = False
         try:
             start = await self.anchor(a)
+            raised = await self.raised_at(a)
             rows: list[list[float]] = []
             stored: list[float] = []  # each row's ingested_at, epoch s
             first = 0.0  # the explained window's completion
@@ -123,7 +131,7 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
                         grew = loop.time()
                     if explaining and explaining.done() and not sent:
                         sent = True
-                        yield self.send(a, explaining.result(), first)
+                        yield self.send(a, explaining.result(), first, raised)
                     if len(rows) < w:
                         if request.idle_s and loop.time() - grew > request.idle_s:
                             self.counts["idle"] += 1  # the run ended or its producer died
@@ -133,13 +141,13 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
                     break
                 r = result(a, self.model, np.array(rows), start)
                 self.counts["results"] += 1
-                yield self.send(a, r, stored[w - 1])
+                yield self.send(a, r, stored[w - 1], raised)
                 if self.explainer and explaining is None and r.window_samples:
                     z = (np.array(rows[:r.window_samples]) - self.model.mu) / self.model.sd
                     first = stored[r.window_samples - 1]
                     explaining = asyncio.create_task(self.explainer.explain(a, r, z, context.time_remaining()))
             if explaining and not sent:
-                yield self.send(a, await explaining, first)
+                yield self.send(a, await explaining, first, raised)
         except asyncio.CancelledError:
             self.counts["cancelled"] += 1  # deadline passed or the caller went away
             if explaining:
