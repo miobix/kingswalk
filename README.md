@@ -25,8 +25,16 @@ deploy/k3d.sh llm on    # vLLM on the GPU in the cluster (first time: weights do
 deploy/k3d.sh smoke llm # the same run, with an LLM explanation for each alarm
 deploy/k3d.sh rollout T # a new triage build, checked before it goes live (see "Releasing a new triage build")
 deploy/k3d.sh backup    # a database dump in backups/k3d/, restored into a scratch database to prove it
+deploy/k3d.sh monitor   # Grafana 127.0.0.1:3006, Prometheus 127.0.0.1:9091, Alertmanager 127.0.0.1:9094 (Ctrl+C ends)
+deploy/k3d.sh drill ingest T  # stops ingest under load, waits for its alerts, restarts it, waits until they clear
 deploy/k3d.sh down      # stops the cluster and keeps its data; delete-with-data erases it
 ```
+The cluster watches itself: every service reports its counts and latencies to Prometheus, the Grafana dashboard shows
+consumer lag, stored-message failures, triage and alarm latency against their targets and GPU memory, and nine alert
+rules (each tested in CI) show in Alertmanager's page; there are no notifications. `docs/RUNBOOK.md` says what each
+alert means and what to do. A second drill makes one sample fail to store until it is set aside, then follows the
+runbook to put it back. Each drill writes when each alert fired and cleared to `results/drill-T.json`: stopping
+ingest raised its alerts within 3 minutes and cleared them 17 s after it restarted.
 In the cluster, raw sensor rows are kept 7 days and the database is dumped nightly (newest 14 kept);
 `backup NAME` keeps a dump outside that rotation. vLLM is off by default (the GPU is shared with the desktop), and `up`
 turns it off again; stop compose's vLLM before `llm on`, since only one fits on the card.
@@ -147,7 +155,10 @@ deploy/k3d.sh rollout TAG [IMAGE]   # IMAGE defaults to kingswalk:k3d; TAG must 
    if the comparison is too thin to read (fewer than 227 live answers, or more than 17 runs that never reached the
    new build). These rules were fixed before the first gate ran.
 3. **One pod of four.** If it passes, one live pod is replaced by the new build and real alarms (a simulated flood)
-   must reach it: at least 20 alarms answered, of which the new build answered between 10% and 45%.
+   must reach it: at least 20 alarms answered, of which the new build answered between 10% and 45%. After 6 minutes,
+   Prometheus is asked about that pod alone: its first answers to HIGH alarms must take 10 s or less (95th
+   percentile, at least 15 answers) and it must miss at most 5% of its alarm deadlines. Too little traffic to tell
+   also holds.
 4. **All pods.** Then all four pods run it.
 
 A hold at any step puts triage back on the previous build. The script prints each check's result and writes
@@ -159,6 +170,8 @@ Each triage answer records which build and classifier gave it (`config`).
 | Same build, new tag | 333 of 340 | 333 of 340 | released |
 | Deliberately broken build (`scripts/worse_build.sh`) | 333 | 20 | held at step 2, put back |
 | The real build over the broken one | 20 | 333 | released |
+| Current build, with the step-3 latency check | 333 | 333 | released (HIGH answers 0.97 s) |
+| Deliberately slow build (`scripts/slow_build.sh`: 12 s before each HIGH answer) | 333 | 333 | held at step 3 (14.7 s), put back |
 
 Things to know:
 - `deploy/k3d.sh up` keeps triage on whatever build is live; rebuilding the image never changes triage by itself.
@@ -281,7 +294,7 @@ first answer to a HIGH alarm took 192 s (95th percentile) against a 10 s target.
 
 ## Docs
 `docs/STATUS.md` (current state), `docs/SPEC.md` (what has been built), `docs/DECISIONS.md` (why), `docs/DATA.md`
-(data sources, terms, citations).
+(data sources, terms, citations), `docs/RUNBOOK.md` (what to do when an alert fires).
 
 ## Data
 Uses the Tennessee Eastman Process (Downs and Vogel, 1993), the Braatz group's closed-loop simulator code, and the

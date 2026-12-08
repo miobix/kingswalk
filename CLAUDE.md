@@ -23,11 +23,17 @@ first every session, if present.
   `svc/vllm` to 127.0.0.1:8031, `python -m kingswalk.gpucap --tag T`. Flood in the cluster: a one-off pod from
   `kingswalk:k3d` running `kingswalk.flood run ... --bootstrap kafka:9092` (the simulator is only in the image).
 - Triage builds in k3d (Argo Rollouts, local overlay): new code goes live only via `deploy/k3d.sh rollout TAG [IMAGE]`
-  (fresh tag; shadow + gate on 340 tune plants, then 1 of 4 pods on live alarms; about 30 min; exit 0 promoted, 2
-  held and set back). `up` keeps triage's live image; `load on|off` are the only bypass (settings only, promoteFull).
-  Gate rule in `kingswalk/gate.py` changes only by a new DECISIONS entry before the run it affects. Known-worse build:
-  `scripts/worse_build.sh`. Keep the gate reads with `backup <tag>` like any cluster eval read. Procedure (worse build,
-  bypass to stable, reading the Jobs, backup): `triage-rollout` skill.
+  (fresh tag; shadow + gate on 340 tune plants, then 1 of 4 pods on live alarms with the Prometheus canary step;
+  about 30 min; exit 0 promoted, 2 held or inconclusive and set back). `up` keeps triage's live image; `load on|off`
+  are the only bypass (settings only, promoteFull). Gate rule in `kingswalk/gate.py` and the `triage-canary-metrics`
+  thresholds change only by a new DECISIONS entry before the run they affect. Known-worse build:
+  `scripts/worse_build.sh`; known-slow: `scripts/slow_build.sh`. Keep the gate reads with `backup <tag>` like any
+  cluster eval read. Procedure (worse build, bypass to stable, reading the Jobs, backup): `triage-rollout` skill.
+- Monitoring in k3d (local overlay): `deploy/k3d.sh monitor` port-forwards Grafana 127.0.0.1:3006, Prometheus
+  127.0.0.1:9091, Alertmanager 127.0.0.1:9094 (UI only, no notifications). Rules in
+  `deploy/k8s/local/monitoring/alerts.yml`; every alert needs a promtool test in `alerts_test.yml` (CI job `alerts`)
+  and a section in `docs/RUNBOOK.md` whose anchor matches its `runbook_url`. Drills: `deploy/k3d.sh drill ingest|dlq
+  TAG` (fresh tag; about 3-4 min each) -> `results/drill-TAG.json`; the fix runs even when the drill fails.
 - Tests need the db up (`docker compose up -d --wait db`): `.venv\Scripts\python -m pytest tests -q` (Python 3.14 venv).
 - Simulator: `docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --fault 4:160`
   (JSON lines). Record runs come from the image only; a change to its output must update `sim/golden.sha256`.
@@ -35,7 +41,9 @@ first every session, if present.
   `sensor.samples`; `python -m kingswalk.stream --group G` reads it back. Schema in `proto/`; after editing it,
   regenerate `kingswalk/v1/` (command in README; a test fails if stale). Fields are only added (`buf breaking` in CI).
 - Ingest: the `ingest` service (`python -m kingswalk.ingest run`) writes `sensor.samples` into `event_log`;
-  `replay` sends dead-lettered messages back. Tests that consume use their own group, never `ingest`.
+  `replay` sends dead-lettered messages back and stops before the first still-invalid one; `replay --skip-invalid`
+  skips those on purpose (recorded in `dlq_replay`). In k3d, replay from `deploy/ingest` (it has the db secret).
+  Tests that consume use their own group, never `ingest`.
 - Alarms: the `detector` service (`python -m kingswalk.alarms run`, Redis 127.0.0.1:6380) raises to `alarms`; the
   `alarm-projection` service (`ingest run --source alarms`) writes the `alarm` table. `data/detector.npz` is
   hash-pinned (rebuild: `detect --export`). Pre-trip T: `alarms pretrip --half tune|confirm` in the image with

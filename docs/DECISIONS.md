@@ -612,3 +612,57 @@
   share Jobs, `results/gate-TAG.json`), how to tell a gate hold from a share hold, and the backup that keeps the read
   past the 7-day retention. They are now one procedure, the `triage-rollout` skill, referenced from CLAUDE.md. Why:
   the bypass and the image check are easy to get wrong, and a rollout ended before its backup loses the read.
+
+## 2026-12-08 Unit 16: monitoring
+- **Own manifests for Prometheus, Alertmanager and Grafana over kube-prometheus-stack (user).** The industry tools are
+  kept (Prometheus exposition format, Alertmanager, Grafana provisioning, kafka_exporter, promtool); only the install
+  differs. The stack's operator, CRDs, node-exporter (it would see only the Docker VM) and its ~40 default alerts are
+  more than a stack that runs in bursts needs; one rules file serves Prometheus and promtool. Confidence 75%.
+- **No notifications (user):** alerts are read in the Alertmanager UI. The project is not run live; a chat receiver
+  is a known extension. No burn-rate alerts: nothing runs continuously, so an error budget has no steady traffic.
+  Thresholds come from the SLO rows instead; shedding is by design and does not alert.
+- **GPU exporter spike:** nvidia_gpu_exporter runs under CDI on WSL2 with `runtimeClassName: nvidia` and no GPU
+  request: memory used 1.194e9 B, equal to the host's `nvidia-smi` (1,139 MiB); XID and uptime are unsupported on
+  WSL2. DCGM not tried. With vLLM at 0 the desktop holds about 1.1 GiB, so GpuHeldWhileLlmOff starts at 3 GiB.
+- **Triage fail-fast, root cause of unit 15's carry-over** (83 of 407 streams to the 83 s deadline with vLLM at 0):
+  the HTTP call was refused in 0.03 s; the explainer's queue was the cause. Workers took a rate-limit token (1/s,
+  shared) before checking the breaker, so an open circuit drained the queue at 1/s, and nothing shed a queued job at
+  its deadline. Fix: shed at the deadline, and shed on an open circuit before the token. Both tests catch their
+  mutant. Unit 10's and unit 14's flood reads never took either path (0 `deadline`, 0 `circuit open` sheds), so they
+  stand (85%; a fresh flood read would settle it).
+- **Pods scraped by label through relabelling** (podIP:9464), so applying the overlay never touches the triage pod
+  template and never starts a rollout. Histogram series are created at start-up: a series appears only at its first
+  observation, so `rate()` read NaN until then.
+- **Alert thresholds fixed before any live run:** ConsumerLagHigh 25,000 = 30 s at 833 samples/s; TriageHighSlow and
+  TriageHighLlmSlow at the 10 s and 30 s SLOs; ConsumerStalled leaves out triage-dispatch (it commits only below the
+  oldest alarm it follows, so it is flat for long at speed 1); ServiceDown also uses `absent()` because a Deployment
+  at 0 has no target. A promtool test caught a wrong claim: on a flat series `increase()` reads 0 from its second
+  point, so the stall test models a consumer that commits, then stops. Watchdog added (side-agent note): it covers
+  Prometheus down or unable to reach Alertmanager, where the UI would show an empty, healthy-looking list. No dead
+  man's switch: it needs a receiver outside, and there is none.
+- **Prometheus analysis in the Rollout (user: wanted, to show a metric-gated canary).** Registered before any rollout
+  used it: canary pods only, HIGH non-LLM p95 ≤ 10 s with at least 15 answers, cancelled / followed ≤ 0.05 with at
+  least 10 followed, one reading after 6 min; inconclusive holds. The accuracy gate (`kingswalk/gate.py`) and the
+  share rule are unchanged. Amended once before any run (side-agent note: unit 15's floods had too few HIGH alarms
+  for the canary, so p95 over all priorities), then restored to HIGH-only (user) when the first run showed 52 HIGH
+  answers in the window: unit 15's floods had been cut short before the pre-trip alarms, and the 6 min delay now
+  waits for them.
+- **`u16-metrics-1` held at 106 s, a measurement bug:** pre-trip alarms are anchored on an earlier detector window
+  stored up to about 2 min before the alarm is raised, so a clock from the window's last sample counted that wait.
+  Canary rows: pre-trip p95 122.3 s from the window vs 1.4 s from the later of window and raising sample (the
+  scorer's clock and the SLO's). Clock fixed with a test (the old clock reads 300 s on it). The thresholds stayed;
+  holding a good build on a bad number is the fail-safe direction.
+- **Proofs:** `u16-metrics-2` promoted (gate 333/333, share 15 of 56, canary-high-p95 0.97 s with 36 HIGH answers);
+  `u16-slow-1` (`scripts/slow_build.sh`, 12 s before each HIGH stream's first answer) passed the gate and share and
+  was held at 14.74 s, then put back. Every HIGH answer was late, not a third as predicted: pre-trip windows are
+  already complete when the stream starts, so W 20 and W 40 follow the delayed W 10 at once.
+- **Drills:** `u16-ingest-1` and `u16-dlq-2` (SPEC §18). The DLQ drill uses a check constraint on today's partition
+  as a stand-in for a bad migration; a future-dated record was dropped on paper, since each retry is a fresh record
+  with a fresh timestamp and would land on the first retry. `u16-dlq-1` failed at its fix (replay in a bare pod had
+  no database URL); cleaned up by replaying from the ingest pod, which the drill and the runbook now do.
+- **Explicit skip for invalid messages in the DLQ (user, over an automatic skip; side-agent note):** a garbage message
+  dead-letters again on replay, so DLQMessage could never clear. Dropping one is now an operator's decision: plain
+  replay stops before it, `--skip-invalid` records the skip. Cost accepted: it blocks the valid messages behind it
+  until someone decides. The always-skip mutant fails the test.
+- Process: one multi-anchor edit to `drill.py` was a heredoc replacement script (rule 6); it applied cleanly. Suite
+  138 passed, 6 skipped.

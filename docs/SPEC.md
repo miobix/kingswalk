@@ -565,3 +565,65 @@
   | `u15-worse-1` (`scripts/worse_build.sh`: windows rolled one column) | 333 | 20 | 314 / 1 | not reached | held at the experiment, back to stable |
   | `u15-better-1` (real build over the worse one) | 20 | 333 | 1 / 314 | 15 of 59 | promoted |
   Disagreement 0 of 407 (no-op) and about 95% at every W (worse and reverse); no shadow failures in any run.
+
+## 18. Unit 16: monitoring
+- **Metrics in every service** (`kingswalk/metrics.py`, `prometheus_client` 0.26.0): `/metrics` on port 9464 from
+  each service's `main` only (tests bind nothing). `kingswalk_events_total{component,event}` (the services' existing
+  counts, declared keys start at 0), `kingswalk_triage_latency_seconds{priority,path}` (from when an answer was
+  possible, the later of the window's last sample and the alarm's raising sample stored, to the answer sent; the
+  triage scorer's clock), `kingswalk_alarm_delay_seconds{source}` (raising record's Kafka timestamp to the raise).
+  Histogram series are created at start-up so `rate()` sees them before the first observation.
+- **Explainer sheds at the deadline:** a job still queued at its stream's deadline is shed (`shed deadline`), and
+  workers shed on an open circuit before taking a rate-limit token. With vLLM at 0, streams no longer wait out the
+  Follow deadline.
+- **Monitoring in the local overlay** (`deploy/k8s/local/monitoring.yaml`, configs in `deploy/k8s/local/monitoring/`
+  as generated ConfigMaps, images pinned by digest): Prometheus v3.15.1 (Role on pods in `kingswalk`, PVC 2 Gi,
+  7 days or 1,500 MB), Alertmanager v0.34.2 (one receiver, `ui`: no notifications), Grafana 13.2.6 (provisioned
+  data source and dashboard `kingswalk.json`, anonymous viewer), kafka-exporter v1.12.0, nvidia_gpu_exporter 2.1.0
+  (`runtimeClassName: nvidia`, no GPU request, so vLLM can still claim the card). Our pods are scraped by `app` label
+  at podIP:9464 through relabelling (the triage pod template is untouched); targets keep `pod_hash` and `role`. vLLM
+  is scraped while a pod runs. CI's overlay has no monitoring.
+- **`deploy/k3d.sh monitor`:** port-forwards Grafana 127.0.0.1:3006, Prometheus 127.0.0.1:9091, Alertmanager
+  127.0.0.1:9094 until Ctrl+C.
+- **Alerts** (`deploy/k8s/local/monitoring/alerts.yml`, each with a `runbook_url` into `docs/RUNBOOK.md`):
+  | Alert | Fires when | Severity |
+  |---|---|---|
+  | ServiceDown | a service or exporter `up == 0`, or a service has no target (scaled to 0), for 1 min | critical |
+  | ConsumerLagHigh | ingest or detector over 25,000 behind on `sensor.samples`, for 2 min | warning |
+  | ConsumerStalled | ingest, detector or alarm-projection behind with no commit in 2 min, for 1 min | warning |
+  | DLQMessage | a `.dlq` topic's end offset beyond its replay group's commit (else its oldest offset) | warning |
+  | TriageHighSlow | HIGH non-LLM answer p95 over 5 min > 10 s, for 2 min | critical |
+  | TriageHighLlmSlow | HIGH LLM explanation p95 > 30 s, for 2 min | warning |
+  | TriageDeadlineMissed | any dispatcher Follow deadline in the last 5 min | warning |
+  | GpuHeldWhileLlmOff | GPU memory > 3 GiB with no vLLM target, for 5 min | warning |
+  | Watchdog | always (missing = alerting is down) | none |
+  `alerts_test.yml`: 11 promtool tests (firing and quiet cases). CI job `alerts`: `promtool check config`,
+  `promtool test rules`, `amtool check-config`.
+- **Canary metric step** (AnalysisTemplate `triage-canary-metrics`, Argo's `prometheus` provider), beside
+  `triage-canary-share` in the setWeight 25 analysis, on the canary pods only (`pod_hash` from
+  `podTemplateHashValue: Latest`), one reading after 6 min over a 6 min window. **canary-high-p95:** HIGH non-LLM
+  p95 ≤ 10 s passes, > 10 s fails, inconclusive under 15 answers. **canary-deadline:** cancelled / followed ≤ 0.05
+  passes, inconclusive under 10 followed. Inconclusive pauses the Rollout; `rollout TAG` treats Paused as a hold (set
+  back, exit 2) and prints each metric's phase and value.
+- **Proofs** (`results/gate-u16-*.json`):
+  | Rollout | Gate | Share | canary-high-p95 | Outcome |
+  |---|---|---|---|---|
+  | `u16-metrics-1` (step 2 code, old latency clock) | 333 / 333 | 12 of 48 | 106 s | held (clock bug, fixed) |
+  | `u16-metrics-2` (clock fixed) | 333 / 333 | 15 of 56 | 0.97 s | promoted |
+  | `u16-slow-1` (`scripts/slow_build.sh`: 12 s before each HIGH stream's first answer) | 333 / 333 | 15 of 60 | 14.74 s | held, put back |
+  canary-deadline 0 in all three.
+- **Drills** (`deploy/k3d.sh drill ingest|dlq TAG`, `kingswalk/drill.py`): break one thing, poll Alertmanager every
+  5 s, apply the runbook fix (in a `finally`), wait until every alert the drill raised clears; write
+  `results/drill-TAG.json`. `ingest`: ingest to 0 while 70 plants x 480 samples are published; fix: scale to 1.
+  `dlq`: a check constraint on today's `event_log` partition rejects one drill plant, one valid sample from it is
+  sent; fix: drop the constraint, replay from the ingest pod.
+  | Drill | Fired (s) | Fix at (s) | Cleared (s) |
+  |---|---|---|---|
+  | `u16-ingest-1` | ConsumerStalled 74, ServiceDown 105, ConsumerLagHigh 178 (peak lag 33,600) | 178 | all 195 |
+  | `u16-dlq-2` | DLQMessage 174 (after 3 retries) | 174 | 186 |
+- **Replay with invalid messages:** `ingest replay` reruns ingest's validation on each dead-lettered message and
+  stops before the first one still invalid (`StoppedAtInvalid`: partition, offset, error, count replayed; not
+  committed, exit non-zero). `replay --skip-invalid` records each such message as `skipped` in `dlq_replay` with its
+  error and moves past it. Nothing is deleted from the topic (30-day retention).
+- **`docs/RUNBOOK.md`:** one section per alert (meaning, impact, steps), the DLQ one as inspect, decide, replay,
+  then `--skip-invalid` on purpose.
