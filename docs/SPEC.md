@@ -533,7 +533,8 @@
   Service `triage-headless` with gRPC `round_robin`, and the server sets `grpc.max_connection_age_ms` 30,000 so a
   running dispatcher re-resolves and reaches pods added later. The shadow pod is behind its own Service
   `triage-shadow` (selector `role: shadow`) and turns its LLM off from that label (`KINGSWALK_ROLE`, Downward API).
-- **Shadow in the dispatcher:** `triage dispatch --shadow-target triage-shadow:50051` opens a second `Follow` per
+- **Shadow in the dispatcher:** `triage dispatch --shadow-target triage-shadow:50051` (or `KINGSWALK_SHADOW_TARGET`,
+  set by `deploy/k3d.sh rollout` for the rollout only; cycle 3 end) opens a second `Follow` per
   alarm (no wait-for-ready, reconnect backoff at most 5 s); its answers go to `triage_shadow` (same columns as
   `triage`). A failed shadow stream stores a `path = 'failed'` row with the gRPC status. View `triage_disagreement`:
   stable vs shadow fault class per (alarm, window) for the specialist path.
@@ -592,7 +593,7 @@
   | ConsumerLagHigh | ingest or detector over 25,000 behind on `sensor.samples`, for 2 min | warning |
   | ConsumerStalled | ingest, detector or alarm-projection behind with no commit in 2 min, for 1 min | warning |
   | DLQMessage | a `.dlq` topic's end offset beyond its replay group's commit (else its oldest offset) | warning |
-  | TriageHighSlow | HIGH non-LLM answer p95 over 5 min > 10 s, for 2 min | critical |
+  | TriageHighSlow | HIGH specialist answer p95 (shed excluded, cycle 3 end) over 5 min > 10 s, for 2 min | critical |
   | TriageHighLlmSlow | HIGH LLM explanation p95 > 30 s, for 2 min | warning |
   | TriageDeadlineMissed | any dispatcher Follow deadline in the last 5 min | warning |
   | GpuHeldWhileLlmOff | GPU memory > 3 GiB with no vLLM target, for 5 min | warning |
@@ -601,7 +602,7 @@
   `promtool test rules`, `amtool check-config`.
 - **Canary metric step** (AnalysisTemplate `triage-canary-metrics`, Argo's `prometheus` provider), beside
   `triage-canary-share` in the setWeight 25 analysis, on the canary pods only (`pod_hash` from
-  `podTemplateHashValue: Latest`), one reading after 6 min over a 6 min window. **canary-high-p95:** HIGH non-LLM
+  `podTemplateHashValue: Latest`), one reading after 6 min over a 6 min window. **canary-high-p95:** HIGH specialist
   p95 ≤ 10 s passes, > 10 s fails, inconclusive under 15 answers. **canary-deadline:** cancelled / followed ≤ 0.05
   passes, inconclusive under 10 followed. Inconclusive pauses the Rollout; `rollout TAG` treats Paused as a hold (set
   back, exit 2) and prints each metric's phase and value.

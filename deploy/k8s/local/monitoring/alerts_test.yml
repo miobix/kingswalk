@@ -87,9 +87,12 @@ tests:
               runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#dlqmessage
       - {alertname: DLQMessage, eval_time: 2m30s, exp_alerts: []}
 
-  - name: TriageHighSlow, HIGH first answers at 10-15 s, a slow LLM path does not count
+  - name: TriageHighSlow, HIGH first answers at 10-15 s, slow LLM and shed paths do not count
     interval: 15s
     input_series:
+      - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="shed", le="10"}', values: 0x20}
+      - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="shed", le="15"}', values: 0x20}
+      - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="shed", le="+Inf"}', values: 0+5x20}
       - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="specialist", le="10"}', values: 0x20}
       - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="specialist", le="15"}', values: 0+1x20}
       - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="specialist", le="+Inf"}', values: 0+1x20}

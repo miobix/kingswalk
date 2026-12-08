@@ -161,7 +161,7 @@ rollout() {
   old_image=$(k get deployment triage -o jsonpath='{.spec.template.spec.containers[0].image}')
   old_build=$(k get deployment triage -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="KINGSWALK_BUILD")].value}')
   speed=$(k get deployment triage-dispatch -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="KINGSWALK_SPEED")].value}')
-  k set env deployment/triage-dispatch KINGSWALK_SPEED=100 >/dev/null
+  k set env deployment/triage-dispatch KINGSWALK_SPEED=100 KINGSWALK_SHADOW_TARGET=triage-shadow:50051 >/dev/null
   k rollout status deployment/triage-dispatch --timeout=120s >/dev/null
   k annotate rollout triage --overwrite "kingswalk.io/build=$tag" >/dev/null
   echo "rolling out $tag (stable: $old_image)"
@@ -193,7 +193,7 @@ rollout() {
     grep -E '^canary-' || true
   .venv/Scripts/python -m kingswalk.gate score --build "$tag" >/dev/null && echo "gate read: results/gate-$tag.json"
   k delete pod "$live" --wait=false >/dev/null
-  k set env deployment/triage-dispatch KINGSWALK_SPEED="${speed:-1}" >/dev/null
+  k set env deployment/triage-dispatch KINGSWALK_SPEED="${speed:-1}" KINGSWALK_SHADOW_TARGET- >/dev/null
   if [ "$phase" = Healthy ]; then echo "PROMOTED $tag"; return 0; fi
   echo "HELD $tag ($(k get rollout triage -o jsonpath='{.status.message}')): back to $old_image"
   set_triage "$old_image" "$old_build"

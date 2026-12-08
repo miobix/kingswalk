@@ -705,3 +705,20 @@
   notices as first answers; (2) explanation latency regressed (p95 73 s vs 23 s); (3) every alarm stores a failed
   shadow row when no rollout runs (`shadow_failed` 2,931). Each is fixed and measured on tune later, logged as seen
   here. Held-out not burned.
+
+## 2026-12-08 Cycle 3 end: two fixes seen on held-out (shed in HIGH p95, shadow rows with no rollout)
+- **Seen on held-out** (`c3-held-out`, entry above); fixed here, measured on tune before they count. Held-out not
+  burned: no threshold, rule or model changes because of a held-out number; both fixes correct what a query or a
+  setting counts, and neither is tuned.
+- **(1) HIGH p95 counts first answers only.** TriageHighSlow and the canary's `canary-high-p95` (with its minimum
+  traffic of 15) now select `path="specialist"` instead of `path!="llm"`: the histogram's paths are `specialist`,
+  `llm` and `shed`, and a shed notice always follows the specialist answer it carries. Threshold (10 s), window and
+  minimum unchanged. This entry is the canary change's pre-registration for the next rollout. promtool test: slow shed
+  observations beside 10-15 s specialist ones leave the alert's p95 at 14.75 s (with shed counted it reads 15 s:
+  the test fails).
+- **(3) The dispatcher follows the shadow only during a rollout.** The local overlay no longer passes
+  `--shadow-target`; the flag defaults to `KINGSWALK_SHADOW_TARGET`, which `deploy/k3d.sh rollout` sets with
+  `KINGSWALK_SPEED=100` (the same dispatcher restart it already made) and removes with the speed restore. Rejected:
+  skipping the shadow when its gRPC channel is not ready, which would turn a shadow that dies mid-gate into missing
+  rows (counted wrong) instead of `UNAVAILABLE` rows (counted unreached), so it changes the gate's reading.
+- (2) explanation latency is not addressed here: it needs its own investigation on tune.

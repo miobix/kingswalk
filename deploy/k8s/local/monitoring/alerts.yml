@@ -47,9 +47,9 @@ groups:
           summary: "{{ $value }} message(s) in {{ $labels.topic }} not replayed (SLO: DLQ depth 0)"
           runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#dlqmessage
 
-      # Specialist and shed answers: the first answer of a HIGH alarm, from its window's last sample stored.
+      # Specialist answers: the first answer of a HIGH alarm (a shed notice comes after it), from its window's last sample stored.
       - alert: TriageHighSlow
-        expr: histogram_quantile(0.95, sum by (le) (rate(kingswalk_triage_latency_seconds_bucket{priority="high", path!="llm"}[5m]))) > 10
+        expr: histogram_quantile(0.95, sum by (le) (rate(kingswalk_triage_latency_seconds_bucket{priority="high", path="specialist"}[5m]))) > 10
         for: 2m
         labels: {severity: critical}
         annotations:
