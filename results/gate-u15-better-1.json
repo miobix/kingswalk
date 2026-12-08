@@ -1,0 +1,41 @@
+{
+ "verdict": "pass",
+ "reasons": [],
+ "p": 1.0,
+ "canary_accuracy": 0.9794117647058823,
+ "stable_accuracy": 0.058823529411764705,
+ "counts": {
+  "plants": 340,
+  "unreached": 0,
+  "neither": 0,
+  "stable_answered": 340,
+  "canary_answered": 340,
+  "stable_correct": 20,
+  "canary_correct": 333,
+  "b": 1,
+  "c": 314
+ },
+ "build": "u15-better-1",
+ "run_id": "gate-u15-better-1",
+ "w": 40,
+ "samples": 320,
+ "speed": 100,
+ "disagreement": {
+  "10": {
+   "pairs": 407,
+   "disagree": 387,
+   "rate": 0.9508599508599509
+  },
+  "20": {
+   "pairs": 407,
+   "disagree": 389,
+   "rate": 0.9557739557739557
+  },
+  "40": {
+   "pairs": 407,
+   "disagree": 387,
+   "rate": 0.9508599508599509
+  }
+ },
+ "shadow_failures": {}
+}
