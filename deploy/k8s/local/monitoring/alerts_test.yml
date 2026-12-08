@@ -1,0 +1,170 @@
+# promtool test rules alerts_test.yml (CI). One test per alert: quiet before, firing after, and its quiet case.
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+
+tests:
+  - name: ServiceDown, a pod stops answering
+    interval: 15s
+    input_series:
+      - {series: 'up{job="ingest", instance="ingest-1"}', values: 1x4 0x10}
+      - {series: 'up{job="detector", instance="detector-1"}', values: 1x14}
+      - {series: 'up{job="alarm-projection", instance="projection-1"}', values: 1x14}
+      - {series: 'up{job="triage", instance="triage-1"}', values: 1x14}
+      - {series: 'up{job="triage-dispatch", instance="dispatch-1"}', values: 1x14}
+    alert_rule_test:
+      - {alertname: ServiceDown, eval_time: 1m, exp_alerts: []}
+      - alertname: ServiceDown
+        eval_time: 2m30s
+        exp_alerts:
+          - exp_labels: {job: ingest, instance: ingest-1, severity: critical}
+            exp_annotations:
+              summary: ingest is down or not scraped (ingest-1)
+              runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#servicedown
+
+  - name: ServiceDown, a Deployment scaled to 0 leaves no target
+    interval: 15s
+    input_series:
+      - {series: 'up{job="detector", instance="detector-1"}', values: 1x10}
+      - {series: 'up{job="alarm-projection", instance="projection-1"}', values: 1x10}
+      - {series: 'up{job="triage", instance="triage-1"}', values: 1x10}
+      - {series: 'up{job="triage-dispatch", instance="dispatch-1"}', values: 1x10}
+    alert_rule_test:
+      - {alertname: ServiceDown, eval_time: 45s, exp_alerts: []}
+      - alertname: ServiceDown
+        eval_time: 1m30s
+        exp_alerts:
+          - exp_labels: {job: ingest, severity: critical}
+            exp_annotations:
+              summary: ingest is down or not scraped ()
+              runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#servicedown
+
+  - name: ConsumerLagHigh, ingest falls 30k samples behind, detector stays under
+    interval: 15s
+    input_series:
+      - {series: 'kafka_consumergroup_lag{consumergroup="ingest", topic="sensor.samples", partition="0"}', values: 0x4 30000x16}
+      - {series: 'kafka_consumergroup_lag{consumergroup="detector", topic="sensor.samples", partition="0"}', values: 20000x20}
+    alert_rule_test:
+      - {alertname: ConsumerLagHigh, eval_time: 2m, exp_alerts: []}
+      - alertname: ConsumerLagHigh
+        eval_time: 3m30s
+        exp_alerts:
+          - exp_labels: {consumergroup: ingest, severity: warning}
+            exp_annotations:
+              summary: "ingest is 30k samples behind (SLO: 30 s at 100x)"
+              runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#consumerlaghigh
+
+  - name: ConsumerStalled, detector stops committing at 1 min while behind, projection behind but moving
+    interval: 15s
+    input_series:
+      - {series: 'kafka_consumergroup_lag{consumergroup="detector", topic="sensor.samples", partition="0"}', values: 100x24}
+      - {series: 'kafka_consumergroup_current_offset{consumergroup="detector", topic="sensor.samples", partition="0"}', values: 0+10x4 50x20}
+      - {series: 'kafka_consumergroup_lag{consumergroup="alarm-projection", topic="alarms", partition="0"}', values: 5x20}
+      - {series: 'kafka_consumergroup_current_offset{consumergroup="alarm-projection", topic="alarms", partition="0"}', values: 0+10x20}
+    alert_rule_test:
+      - {alertname: ConsumerStalled, eval_time: 3m30s, exp_alerts: []}
+      - alertname: ConsumerStalled
+        eval_time: 4m15s
+        exp_alerts:
+          - exp_labels: {consumergroup: detector, severity: warning}
+            exp_annotations:
+              summary: detector is behind and has committed nothing for 3 min
+              runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#consumerstalled
+
+  - name: DLQMessage, two messages dead-lettered, then replayed
+    interval: 15s
+    input_series:
+      - {series: 'kafka_topic_partition_current_offset{topic="sensor.samples.dlq", partition="0"}', values: 0x3 2x10}
+      - {series: 'kafka_topic_partition_oldest_offset{topic="sensor.samples.dlq", partition="0"}', values: 0x13}
+      - {series: 'kafka_consumergroup_current_offset{consumergroup="sensor.samples.dlq-replay", topic="sensor.samples.dlq", partition="0"}', values: _x8 2x5}
+    alert_rule_test:
+      - {alertname: DLQMessage, eval_time: 30s, exp_alerts: []}
+      - alertname: DLQMessage
+        eval_time: 1m
+        exp_alerts:
+          - exp_labels: {topic: sensor.samples.dlq, severity: warning}
+            exp_annotations:
+              summary: "2 message(s) in sensor.samples.dlq not replayed (SLO: DLQ depth 0)"
+              runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#dlqmessage
+      - {alertname: DLQMessage, eval_time: 2m30s, exp_alerts: []}
+
+  - name: TriageHighSlow, HIGH first answers at 10-15 s, a slow LLM path does not count
+    interval: 15s
+    input_series:
+      - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="specialist", le="10"}', values: 0x20}
+      - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="specialist", le="15"}', values: 0+1x20}
+      - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="specialist", le="+Inf"}', values: 0+1x20}
+      - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="llm", le="10"}', values: 0x20}
+      - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="llm", le="15"}', values: 0x20}
+      - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="llm", le="+Inf"}', values: 0+1x20}
+    alert_rule_test:
+      - {alertname: TriageHighSlow, eval_time: 1m30s, exp_alerts: []}
+      - alertname: TriageHighSlow
+        eval_time: 3m
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "HIGH triage p95 is 14.75s (SLO: under 10 s)"
+              runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#triagehighslow
+
+  - name: TriageHighLlmSlow, HIGH explanations at 30-60 s
+    interval: 15s
+    input_series:
+      - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="llm", le="30"}', values: 0x20}
+      - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="llm", le="60"}', values: 0+1x20}
+      - {series: 'kingswalk_triage_latency_seconds_bucket{priority="high", path="llm", le="+Inf"}', values: 0+1x20}
+    alert_rule_test:
+      - {alertname: TriageHighLlmSlow, eval_time: 1m30s, exp_alerts: []}
+      - alertname: TriageHighLlmSlow
+        eval_time: 3m
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "HIGH LLM explanation p95 is 58.5s (SLO: under 30 s when not shed)"
+              runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#triagehighllmslow
+
+  - name: TriageDeadlineMissed, three streams hit the deadline, then nothing for 5 min
+    interval: 15s
+    input_series:
+      - {series: 'kingswalk_events_total{component="dispatch", event="deadline", job="triage-dispatch", instance="dispatch-1"}', values: 0x4 3x40}
+    alert_rule_test:
+      - {alertname: TriageDeadlineMissed, eval_time: 1m, exp_alerts: []}
+      - alertname: TriageDeadlineMissed
+        eval_time: 2m
+        exp_alerts:
+          - exp_labels: {component: dispatch, event: deadline, job: triage-dispatch, instance: dispatch-1, severity: warning}
+            exp_annotations:
+              summary: triage stream(s) hit the Follow deadline in the last 5 min
+              runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#triagedeadlinemissed
+      - {alertname: TriageDeadlineMissed, eval_time: 7m, exp_alerts: []}
+
+  - name: GpuHeldWhileLlmOff, 4 GB held with no vLLM pod
+    interval: 15s
+    input_series:
+      - {series: 'nvidia_smi_memory_used_bytes{uuid="gpu-0"}', values: 4e9x40}
+    alert_rule_test:
+      - {alertname: GpuHeldWhileLlmOff, eval_time: 4m, exp_alerts: []}
+      - alertname: GpuHeldWhileLlmOff
+        eval_time: 5m30s
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "3.725GiB of GPU memory in use with no vLLM pod: a vLLM start would fail"
+              runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#gpuheldwhilellmoff
+
+  - name: GpuHeldWhileLlmOff, quiet while vLLM runs
+    interval: 15s
+    input_series:
+      - {series: 'nvidia_smi_memory_used_bytes{uuid="gpu-0"}', values: 7e9x40}
+      - {series: 'up{job="vllm", instance="vllm-1"}', values: 1x40}
+    alert_rule_test:
+      - {alertname: GpuHeldWhileLlmOff, eval_time: 8m, exp_alerts: []}
+
+  - name: Watchdog fires with no input at all
+    alert_rule_test:
+      - alertname: Watchdog
+        eval_time: 0m
+        exp_alerts:
+          - exp_labels: {severity: none}
+            exp_annotations:
+              summary: Monitoring works end to end; if this alert is missing, alerting itself is down
+              runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#watchdog
