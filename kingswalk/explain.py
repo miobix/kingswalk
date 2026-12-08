@@ -6,7 +6,7 @@ import asyncio
 import logging
 import re
 import time
-from collections import Counter, deque
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -14,7 +14,7 @@ import numpy as np
 import redis
 import redis.asyncio as aredis
 
-from kingswalk import g1
+from kingswalk import g1, metrics
 from kingswalk.v1.alarm_pb2 import Alarm
 from kingswalk.v1.triage_pb2 import TriageResult
 
@@ -139,7 +139,8 @@ class Explainer:
         self.medium: deque[Job] = deque()
         self.queued = asyncio.Semaphore(0)
         self.workers: list[asyncio.Task] = []
-        self.counts: Counter = Counter()
+        self.counts = metrics.Counts("explain", "explained", "contradicted", "shed deadline", "shed circuit open",
+                                     "shed queue full", "shed evicted")
 
     def shed(self, job: Job, reason: str) -> None:
         self.counts[f"shed {reason}"] += 1
@@ -164,7 +165,10 @@ class Explainer:
             (self.high if high else self.medium).append(job)
             self.queued.release()
         try:
-            return await job.future
+            return await asyncio.wait_for(asyncio.shield(job.future), max(0.0, job.deadline - loop.time()))
+        except TimeoutError:  # still queued or waiting for a token: answer before the caller's deadline
+            self.shed(job, "deadline")
+            return job.future.result()
         except asyncio.CancelledError:
             job.future.cancel()  # a worker skips it
             raise
@@ -175,6 +179,9 @@ class Explainer:
             await self.queued.acquire()
             job = (self.high or self.medium).popleft()
             if job.future.done():
+                continue
+            if self.breaker.is_open():  # drain at once, not one shared token per second
+                self.shed(job, "circuit open")
                 continue
             if self.bucket:
                 await self.bucket.take()

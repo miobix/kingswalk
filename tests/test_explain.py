@@ -124,6 +124,52 @@ def test_a_call_that_would_outlive_the_deadline_is_shed_not_made():
     assert asyncio.run(go()).explanation.startswith("shed: deadline") and calls == []
 
 
+def test_a_job_still_queued_at_its_deadline_is_shed_before_it():
+    gate = threading.Event()
+
+    def ask(text, timeout):
+        gate.wait(5)
+        return "fits"
+
+    async def go():
+        e = explain.Explainer(ask, workers=1)
+        busy = asyncio.create_task(e.explain(pri(alarm(1), True), spec("a1"), Z, 30))
+        await asyncio.sleep(0.05)  # the only worker is stuck on a1
+        t = time.monotonic()
+        try:
+            r = await asyncio.wait_for(e.explain(pri(alarm(2), True), spec("a2"), Z, 2.0), 3)  # 1 s after the margin
+        finally:
+            gate.set()
+        took = time.monotonic() - t
+        await busy
+        await e.close()
+        return r, took
+
+    r, took = asyncio.run(go())
+    assert r.explanation.startswith("shed: deadline") and 0.8 < took < 1.5
+
+
+def test_an_open_circuit_drains_the_queue_without_waiting_for_tokens():
+    class SlowBucket:
+        async def take(self):
+            await asyncio.sleep(0.5)  # one shared token every 0.5 s
+
+    def ask(text, timeout):
+        raise ConnectionError("vllm at 0")
+
+    async def go():
+        e = explain.Explainer(ask, bucket=SlowBucket(), breaker=explain.Breaker(after=1, for_s=60), workers=1)
+        t = time.monotonic()
+        out = await asyncio.gather(*[e.explain(pri(alarm(i), True), spec(f"a{i}"), Z, 30) for i in range(5)])
+        took = time.monotonic() - t
+        await e.close()
+        return out, took
+
+    out, took = asyncio.run(go())
+    assert [r.explanation.split(";")[0] for r in out] == ["shed: llm error ConnectionError"] + ["shed: circuit open"] * 4
+    assert took < 1.0  # one token, not five
+
+
 def test_bucket_paces_calls_in_redis_and_fails_open_without_it():
     async def go():
         store = aredis.Redis.from_url(REDIS, socket_timeout=0.5)

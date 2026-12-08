@@ -1,0 +1,17 @@
+{
+ "tag": "u16-dlq-2",
+ "drill": "dlq",
+ "partition": "event_log_20261208",
+ "fix_at_s": 174,
+ "fix": "drop the constraint, then replay from the ingest pod (it has the database secret)",
+ "replayed_error": "CheckViolation: new row for relation \"event_log_20261208\" violates check constraint \"drill_reject\"",
+ "row_stored_after_replay": true,
+ "fired_s": {
+  "DLQMessage": 174
+ },
+ "cleared_s": {
+  "DLQMessage": 186
+ },
+ "also_fired_s": {},
+ "complete": true
+}

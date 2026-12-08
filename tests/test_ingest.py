@@ -117,6 +117,19 @@ def test_poison_goes_straight_to_the_dlq(topic, db_url):
     assert all(h["x-attempt"] == "1" and h["x-origin"] == topic for h, _, _ in dead)
     assert "undecodable" in dead[0][0]["x-error"] and "xmv=1" in dead[1][0]["x-error"]
 
+    # Replay would only dead-letter them again: it stops before the first, twice (not committed past it), until the
+    # operator skips them on purpose; skipped ones are recorded, never sent back.
+    assert len(read_all(topic)) == 3  # the peek group is now at the end of the source topic
+    for _ in range(2):
+        with pytest.raises(ingest.StoppedAtInvalid, match=r"offset 0 is still invalid \(undecodable"):
+            ingest.replay_dlq(BOOTSTRAP, db_url, topic, by="test", idle_s=3)
+    assert rows(db_url, "dlq_replay") == 0
+    assert ingest.replay_dlq(BOOTSTRAP, db_url, topic, by="test", idle_s=3, skip_invalid=True) == 0
+    assert ingest.replay_dlq(BOOTSTRAP, db_url, topic, by="test", idle_s=3) == 0
+    assert read_all(topic) == []  # nothing sent back
+    with db.connect(db_url) as c:
+        assert c.execute("SELECT to_topic, count(*) FROM dlq_replay GROUP BY 1").fetchall() == [("skipped", 2)]
+
 
 def test_refused_rows_retry_then_dead_letter_then_replay_after_the_fix(topic, db_url):
     with db.connect(db_url) as c:

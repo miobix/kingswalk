@@ -19,7 +19,7 @@ import psycopg
 from confluent_kafka import Consumer, KafkaException, TopicPartition
 from google.protobuf.message import DecodeError
 
-from kingswalk import alarms, db, explain, sim, specialist, stream
+from kingswalk import alarms, db, explain, metrics, sim, specialist, stream
 from kingswalk.alarms import TOPIC as ALARMS
 from kingswalk.detect import CONSECUTIVE
 from kingswalk.v1 import triage_pb2_grpc
@@ -55,7 +55,7 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
         self.model, self.url, self.explainer = model, url, explainer
         self.config = f"{os.environ.get('KINGSWALK_BUILD') or 'dev'}/{model.sha256[:12]}"
         self.conn: psycopg.AsyncConnection | None = None
-        self.counts = {"assessed": 0, "followed": 0, "results": 0, "cancelled": 0, "idle": 0}
+        self.counts = metrics.Counts("triage", "assessed", "followed", "results", "cancelled", "idle")
 
     async def _query(self, sql: str, args: tuple) -> list[tuple]:
         """Retries while Postgres is down; the caller's deadline bounds the wait."""
@@ -85,6 +85,19 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
         r.config = self.config
         return r
 
+    async def raised_at(self, a: Alarm) -> float:
+        """When the alarm's raising sample was stored (epoch s); now if it is not stored yet."""
+        rows = await self._query("SELECT extract(epoch FROM ingested_at)::float8 FROM event_log WHERE plant_id = %s "
+                                 "AND run_id = %s AND sample = %s", (a.plant_id, a.run_id, a.raised_sample))
+        return rows[0][0] if rows else time.time()
+
+    def send(self, a: Alarm, r: TriageResult, complete: float, raised: float) -> FollowResponse:
+        """The answer stamped, with its latency from when it was first possible (the scorer's clock): its window's last
+        sample stored, or the alarm's raising sample stored if later (a pre-trip alarm anchored on an earlier window)."""
+        priority = Alarm.Priority.Name(a.priority).removeprefix("PRIORITY_").lower()
+        metrics.TRIAGE_LATENCY.labels(priority, r.path).observe(max(0.0, time.time() - max(complete, raised)))
+        return FollowResponse(result=self.stamp(r))
+
     async def Assess(self, request, context):
         self.counts["assessed"] += 1
         x = np.array([[*s.xmeas, *s.xmv] for s in request.window]).reshape(-1, 52)
@@ -99,22 +112,26 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
         sent = False
         try:
             start = await self.anchor(a)
+            raised = await self.raised_at(a)
             rows: list[list[float]] = []
+            stored: list[float] = []  # each row's ingested_at, epoch s
+            first = 0.0  # the explained window's completion
             grew = loop.time()
             for w in self.model.ws:
                 while len(rows) < w:
                     got = await self._query(
-                        "SELECT sample, xmeas || xmv FROM event_log WHERE plant_id = %s AND run_id = %s "
-                        "AND sample >= %s AND sample < %s ORDER BY sample",
+                        "SELECT sample, xmeas || xmv, extract(epoch FROM ingested_at)::float8 FROM event_log "
+                        "WHERE plant_id = %s AND run_id = %s AND sample >= %s AND sample < %s ORDER BY sample",
                         (a.plant_id, a.run_id, start + len(rows), start + w))
-                    for n, x in got:
+                    for n, x, t in got:
                         if n != start + len(rows):
                             break  # a gap: wait for the missing sample
                         rows.append(x)
+                        stored.append(t)
                         grew = loop.time()
                     if explaining and explaining.done() and not sent:
                         sent = True
-                        yield FollowResponse(result=self.stamp(explaining.result()))
+                        yield self.send(a, explaining.result(), first, raised)
                     if len(rows) < w:
                         if request.idle_s and loop.time() - grew > request.idle_s:
                             self.counts["idle"] += 1  # the run ended or its producer died
@@ -122,14 +139,15 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
                         await asyncio.sleep(POLL_S)
                 if len(rows) < w:
                     break
-                r = self.stamp(result(a, self.model, np.array(rows), start))
+                r = result(a, self.model, np.array(rows), start)
                 self.counts["results"] += 1
-                yield FollowResponse(result=r)
+                yield self.send(a, r, stored[w - 1], raised)
                 if self.explainer and explaining is None and r.window_samples:
                     z = (np.array(rows[:r.window_samples]) - self.model.mu) / self.model.sd
+                    first = stored[r.window_samples - 1]
                     explaining = asyncio.create_task(self.explainer.explain(a, r, z, context.time_remaining()))
             if explaining and not sent:
-                yield FollowResponse(result=self.stamp(await explaining))
+                yield self.send(a, await explaining, first, raised)
         except asyncio.CancelledError:
             self.counts["cancelled"] += 1  # deadline passed or the caller went away
             if explaining:
@@ -187,8 +205,8 @@ class Dispatcher:
         self.inflight: dict[int, set[int]] = {}
         self.tasks: set[asyncio.Task] = set()
         self.conn: psycopg.AsyncConnection | None = None
-        self.counts = {"followed": 0, "stored": 0, "shelved": 0, "deadline": 0, "failed": 0, "skipped": 0,
-                       "shadow_stored": 0, "shadow_failed": 0}
+        self.counts = metrics.Counts("dispatch", "followed", "stored", "shelved", "deadline", "failed", "skipped",
+                                     "shadow_stored", "shadow_failed")
 
     async def store(self, r: TriageResult, shadow: bool = False) -> None:
         while True:
@@ -332,6 +350,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--shadow-target", help="dispatch: also follow every alarm on this service, rows to triage_shadow")
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    metrics.serve()
 
     async def go():
         stopping = asyncio.Event()

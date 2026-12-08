@@ -1,0 +1,9 @@
+# Alerts are read in the Alertmanager UI (deploy/k3d.sh monitor); no notification receiver.
+route:
+  receiver: ui
+  group_by: [alertname, job]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+receivers:
+  - name: ui

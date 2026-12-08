@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# KingsWalk on k3d. Usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | down |
-# delete-with-data
+# KingsWalk on k3d. Usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] |
+# drill ingest|dlq TAG | monitor | down | delete-with-data
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
@@ -153,7 +153,7 @@ set_triage() {
 # kingswalk-triage:TAG). Shadow + the gate replay from the host, then live alarms (a flood pod) for the canary's
 # share, then all pods. A hold or abort sets triage back to stable. About 25 min.
 rollout() {
-  local tag=${1:?usage: rollout TAG [IMAGE]} src=${2:-kingswalk:k3d} speed old_image old_build phase live jobs j
+  local tag=${1:?usage: rollout TAG [IMAGE]} src=${2:-kingswalk:k3d} speed old_image old_build phase live jobs j ar
   [ "$(k get rollout triage -o jsonpath='{.status.phase}')" = Healthy ] || { echo "triage Rollout missing or not Healthy"; return 1; }
   ! docker image inspect "kingswalk-triage:$tag" >/dev/null 2>&1 || { echo "kingswalk-triage:$tag exists: use a fresh tag"; return 1; }
   docker tag "$src" "kingswalk-triage:$tag"
@@ -181,12 +181,16 @@ rollout() {
   echo "replay sent; live alarms from pod $live"
   for _ in $(seq 360); do
     phase=$(k get rollout triage -o jsonpath='{.status.phase}')
-    case $phase in Healthy|Degraded) break ;; esac
+    # Paused: an analysis came back Inconclusive (too little canary traffic). Not promoted: held like a failure.
+    case $phase in Healthy|Degraded|Paused) break ;; esac
     sleep 10
   done
   for j in $(k get jobs -o name --sort-by=.metadata.creationTimestamp | grep -E '\.(gate|share)\.'); do
     case $jobs in *" $j "*) ;; *) echo "$j: $(k logs "$j" --tail 1 2>/dev/null)" ;; esac
   done
+  ar=$(k get analysisrun --sort-by=.metadata.creationTimestamp -o name | tail -1)
+  [ -z "$ar" ] || k get "$ar" -o jsonpath='{range .status.metricResults[*]}{.name}: {.phase} {.measurements[-1:].value}{"\n"}{end}' |
+    grep -E '^canary-' || true
   .venv/Scripts/python -m kingswalk.gate score --build "$tag" >/dev/null && echo "gate read: results/gate-$tag.json"
   k delete pod "$live" --wait=false >/dev/null
   k set env deployment/triage-dispatch KINGSWALK_SPEED="${speed:-1}" >/dev/null
@@ -236,8 +240,21 @@ backup() {
   fi
 }
 
+# Alert drill: break one thing, wait for its alerts, apply the runbook fix, wait until they clear (kingswalk/drill.py).
+drill() { .venv/Scripts/python -m kingswalk.drill "${1:?usage: drill ingest|dlq TAG}" --tag "${2:?usage: drill ingest|dlq TAG}"; }
+
+# Monitoring UIs on 127.0.0.1 until Ctrl+C (local overlay). A forward dies with its pod: run it again.
+monitor() {
+  trap 'kill $(jobs -p) 2>/dev/null' EXIT
+  k port-forward svc/grafana 3006:3000 >/dev/null &
+  k port-forward svc/prometheus 9091:9090 >/dev/null &
+  k port-forward svc/alertmanager 9094:9093 >/dev/null &
+  echo "Grafana http://127.0.0.1:3006 | Prometheus http://127.0.0.1:9091 | Alertmanager http://127.0.0.1:9094 (Ctrl+C stops)"
+  wait
+}
+
 # Volumes live inside the node container: stopping keeps them, deleting the cluster erases them.
 down() { k3d cluster stop "$CLUSTER"; }
 delete-with-data() { k3d cluster delete "$CLUSTER"; }
 
-"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | down | delete-with-data}" "${@:2}"
+"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | drill ingest|dlq TAG | monitor | down | delete-with-data}" "${@:2}"

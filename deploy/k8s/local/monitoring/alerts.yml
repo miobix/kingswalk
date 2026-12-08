@@ -1,0 +1,91 @@
+# Thresholds from ARCHITECTURE §8's SLOs, logged in DECISIONS before the first live run. Each alert has a section in
+# docs/RUNBOOK.md (runbook_url) and a promtool test in alerts_test.yml.
+groups:
+  - name: kingswalk
+    rules:
+      # A scaled-to-0 Deployment has no pod and so no target: absent() catches what up == 0 cannot.
+      - alert: ServiceDown
+        expr: |
+          up{job=~"ingest|detector|alarm-projection|triage|triage-dispatch|kafka-exporter|gpu-exporter"} == 0
+          or absent(up{job="ingest"}) or absent(up{job="detector"}) or absent(up{job="alarm-projection"})
+          or absent(up{job="triage"}) or absent(up{job="triage-dispatch"})
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.job }} is down or not scraped ({{ $labels.instance }})"
+          runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#servicedown
+
+      # 30 s of the SLO's 833 samples/s; the sensor stream only (alarm volume is far smaller).
+      - alert: ConsumerLagHigh
+        expr: sum by (consumergroup) (kafka_consumergroup_lag{consumergroup=~"ingest|detector", topic="sensor.samples"}) > 25000
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.consumergroup }} is {{ $value | humanize }} samples behind (SLO: 30 s at 100x)"
+          runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#consumerlaghigh
+
+      # Behind and not moving. triage-dispatch is left out: it commits only below the oldest alarm it still follows.
+      - alert: ConsumerStalled
+        expr: |
+          sum by (consumergroup) (kafka_consumergroup_lag{consumergroup=~"ingest|detector|alarm-projection", topic=~"sensor\\.samples|alarms"}) > 0
+          and sum by (consumergroup) (increase(kafka_consumergroup_current_offset{consumergroup=~"ingest|detector|alarm-projection", topic=~"sensor\\.samples|alarms"}[2m])) == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.consumergroup }} is behind and has committed nothing for 3 min"
+          runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#consumerstalled
+
+      # Messages in a DLQ not yet replayed (the replay group commits each one; without it, everything retained).
+      - alert: DLQMessage
+        expr: |
+          sum by (topic) (kafka_topic_partition_current_offset{topic=~".+\\.dlq"})
+          - (sum by (topic) (kafka_consumergroup_current_offset{topic=~".+\\.dlq", consumergroup=~".+\\.dlq-replay"})
+             or sum by (topic) (kafka_topic_partition_oldest_offset{topic=~".+\\.dlq"}))
+          > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} message(s) in {{ $labels.topic }} not replayed (SLO: DLQ depth 0)"
+          runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#dlqmessage
+
+      # Specialist and shed answers: the first answer of a HIGH alarm, from its window's last sample stored.
+      - alert: TriageHighSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(kingswalk_triage_latency_seconds_bucket{priority="high", path!="llm"}[5m]))) > 10
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "HIGH triage p95 is {{ $value | humanizeDuration }} (SLO: under 10 s)"
+          runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#triagehighslow
+
+      - alert: TriageHighLlmSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(kingswalk_triage_latency_seconds_bucket{priority="high", path="llm"}[5m]))) > 30
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "HIGH LLM explanation p95 is {{ $value | humanizeDuration }} (SLO: under 30 s when not shed)"
+          runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#triagehighllmslow
+
+      # A missed Follow deadline is never retried (unit 9): that alarm keeps whatever rows it had.
+      - alert: TriageDeadlineMissed
+        expr: increase(kingswalk_events_total{component="dispatch", event="deadline"}[5m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: triage stream(s) hit the Follow deadline in the last 5 min
+          runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#triagedeadlinemissed
+
+      # The desktop holds about 1.1 GiB with vLLM off; a vLLM start needs the rest (unit 13's KV-memory failures).
+      - alert: GpuHeldWhileLlmOff
+        expr: max(nvidia_smi_memory_used_bytes) > 3 * 1024^3 unless on() count(up{job="vllm"})
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value | humanize1024 }}B of GPU memory in use with no vLLM pod: a vLLM start would fail"
+          runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#gpuheldwhilellmoff
+
+      # Always firing. Missing from the Alertmanager UI = Prometheus is not evaluating rules or cannot reach
+      # Alertmanager (an empty screen otherwise looks healthy). No receiver, so no dead man's switch outside.
+      - alert: Watchdog
+        expr: vector(1)
+        labels: {severity: none}
+        annotations:
+          summary: Monitoring works end to end; if this alert is missing, alerting itself is down
+          runbook_url: https://github.com/miobix/kingswalk/blob/main/docs/RUNBOOK.md#watchdog

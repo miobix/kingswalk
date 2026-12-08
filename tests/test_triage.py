@@ -10,6 +10,7 @@ from confluent_kafka import Consumer, TopicPartition
 
 from conftest import BOOTSTRAP
 from kingswalk import alarms, db, evalset, specialist, stream, triage
+from test_metrics import value
 from kingswalk.v1 import triage_pb2_grpc
 from kingswalk.v1.alarm_pb2 import Alarm
 from kingswalk.v1.sensor_pb2 import SensorSample
@@ -94,7 +95,12 @@ def test_follow_streams_a_result_per_window_as_rows_land(db_url):
         await task
         return got, assessed
 
+    seen = {"priority": "medium", "path": "specialist"}
+    n0 = value("kingswalk_triage_latency_seconds_count", **seen) or 0
+    s0 = value("kingswalk_triage_latency_seconds_sum", **seen) or 0
     got, assessed = triage.run_async(go())
+    assert value("kingswalk_triage_latency_seconds_count", **seen) - n0 == 3  # one per window, from its last row
+    assert 0 < value("kingswalk_triage_latency_seconds_sum", **seen) - s0 < 15
     rs = [g.result for g in got]
     assert [(r.window_samples, r.window_end_sample, r.anchor_sample, r.fault_class) for r in rs] == [
         (2, 6, 5, 4), (3, 7, 5, 4), (5, 9, 5, 4)]
@@ -162,6 +168,32 @@ def test_pretrip_alarm_is_anchored_at_the_runs_detector_alarm(db_url):
 
     # Stamped by the detector wins; else the alarm table (a restarted detector); else the alarm's own onset.
     assert triage.run_async(go()) == (3, 30, 2, 30, 12)
+
+
+def test_latency_of_an_anchored_alarm_starts_when_it_was_raised_not_at_its_old_window(db_url):
+    db.connect(db_url).close()
+    put(db_url, raw(4, 5), 5, run="r-anchored")  # the detector's window, stored 100 s before the pre-trip alarm
+    with psycopg.connect(db_url, autocommit=True) as conn:
+        conn.execute("UPDATE event_log SET ingested_at = now() - interval '100 seconds' WHERE run_id = 'r-anchored'")
+    put(db_url, raw(4, 1), 32, run="r-anchored")  # the raising sample (onset 30 + 2), stored now
+    a = alarm(30, "pretrip", run="r-anchored")
+    a.detector_onset_sample = 5
+
+    async def go():
+        s, port, stop, task = await served(db_url)
+        async with grpc.aio.insecure_channel(f"127.0.0.1:{port}") as ch:
+            got = [r async for r in triage_pb2_grpc.TriageServiceStub(ch).Follow(FollowRequest(alarm=a), timeout=20)]
+        stop.set()
+        await task
+        return got
+
+    seen = {"priority": "medium", "path": "specialist"}
+    n0 = value("kingswalk_triage_latency_seconds_count", **seen) or 0
+    s0 = value("kingswalk_triage_latency_seconds_sum", **seen) or 0
+    got = triage.run_async(go())
+    assert [g.result.anchor_sample for g in got] == [5, 5, 5]
+    assert value("kingswalk_triage_latency_seconds_count", **seen) - n0 == 3
+    assert value("kingswalk_triage_latency_seconds_sum", **seen) - s0 < 15  # not 3 x 100 s
 
 
 def test_commit_points_stop_at_the_oldest_alarm_still_followed():

@@ -1,0 +1,41 @@
+{
+ "verdict": "pass",
+ "reasons": [],
+ "p": 1.0,
+ "canary_accuracy": 0.9794117647058823,
+ "stable_accuracy": 0.9794117647058823,
+ "counts": {
+  "plants": 340,
+  "unreached": 0,
+  "neither": 0,
+  "stable_answered": 340,
+  "canary_answered": 340,
+  "stable_correct": 333,
+  "canary_correct": 333,
+  "b": 0,
+  "c": 0
+ },
+ "build": "u16-metrics-1",
+ "run_id": "gate-u16-metrics-1",
+ "w": 40,
+ "samples": 320,
+ "speed": 100,
+ "disagreement": {
+  "10": {
+   "pairs": 407,
+   "disagree": 0,
+   "rate": 0.0
+  },
+  "20": {
+   "pairs": 407,
+   "disagree": 0,
+   "rate": 0.0
+  },
+  "40": {
+   "pairs": 407,
+   "disagree": 0,
+   "rate": 0.0
+  }
+ },
+ "shadow_failures": {}
+}
