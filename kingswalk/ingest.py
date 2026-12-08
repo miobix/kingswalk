@@ -13,7 +13,7 @@ import psycopg
 from confluent_kafka import TIMESTAMP_NOT_AVAILABLE, Consumer, KafkaException, Message, TopicPartition
 from google.protobuf.message import DecodeError
 
-from kingswalk import db, stream
+from kingswalk import db, metrics, stream
 from kingswalk.v1.alarm_pb2 import Alarm
 from kingswalk.v1.sensor_pb2 import SensorSample
 
@@ -96,7 +96,7 @@ class Ingest:
         self.retry, self.dlq = topics(base)
         self.producer = stream.Producer(bootstrap)
         self.conn: psycopg.Connection | None = None
-        self.counts = {"stored": 0, "retried": 0, "dead": 0}
+        self.counts = metrics.Counts(group, "stored", "retried", "dead")
 
     def attempt(self, msg: Message) -> int:
         return 0 if msg.topic() == self.base else int(headers(msg)["x-attempt"])
@@ -272,6 +272,7 @@ def main(argv: list[str] | None = None) -> None:
         return
     stopping = []
     signal.signal(signal.SIGTERM, lambda *_: stopping.append(1))
+    metrics.serve()
     Ingest(a.bootstrap, base=a.source, group=GROUPS[a.source], sink=a.source).run(a.idle, stop=lambda: bool(stopping), heartbeat=HEARTBEAT)
 
 

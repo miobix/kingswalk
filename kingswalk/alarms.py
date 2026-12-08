@@ -16,9 +16,9 @@ from pathlib import Path
 
 import numpy as np
 import redis
-from confluent_kafka import Consumer, KafkaException
+from confluent_kafka import TIMESTAMP_NOT_AVAILABLE, Consumer, KafkaException
 
-from kingswalk import ingest, sim, stream
+from kingswalk import ingest, metrics, sim, stream
 from kingswalk.detect import ALPHA, BURN_IN, CONSECUTIVE, NAIVE_H, first_alarm, p_values
 from kingswalk.g1 import SIGNAL_TAGS
 from kingswalk.rieth import write_once
@@ -106,7 +106,7 @@ class Alarmer:
                  clock: Callable[[], float] = time.monotonic):
         self.model, self.store, self.t, self.clock = model, store, pretrip_t, clock
         self.plants: dict[str, Plant] = {}
-        self.counts = {"samples": 0, "raised": 0, "repeats": 0, "shelved": 0, "duplicates": 0, "evicted": 0}
+        self.counts = metrics.Counts("detector", "samples", "raised", "repeats", "shelved", "duplicates", "evicted")
         self.store_down_until = 0.0
 
     def _redis(self, call: Callable, default=None):
@@ -244,6 +244,9 @@ def run(bootstrap: str, store=None, source: str = stream.TOPIC, topic: str = TOP
                     log.warning("skipped: %s", e)
                     continue
                 for alarm in a.on_sample(s):
+                    kind, ts = m.timestamp()
+                    if kind != TIMESTAMP_NOT_AVAILABLE:
+                        metrics.ALARM_DELAY.labels(alarm.source).observe(max(0.0, time.time() - ts / 1000))
                     producer.send(alarm.plant_id.encode(), alarm.SerializeToString())
             producer.flush()
             try:
@@ -328,6 +331,7 @@ def main(argv: list[str] | None = None) -> None:
         return
     stopping = []
     signal.signal(signal.SIGTERM, lambda *_: stopping.append(1))
+    metrics.serve()
     run(a.bootstrap, stop=lambda: bool(stopping), heartbeat=HEARTBEAT)
 
 

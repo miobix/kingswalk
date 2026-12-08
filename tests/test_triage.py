@@ -10,6 +10,7 @@ from confluent_kafka import Consumer, TopicPartition
 
 from conftest import BOOTSTRAP
 from kingswalk import alarms, db, evalset, specialist, stream, triage
+from test_metrics import value
 from kingswalk.v1 import triage_pb2_grpc
 from kingswalk.v1.alarm_pb2 import Alarm
 from kingswalk.v1.sensor_pb2 import SensorSample
@@ -94,7 +95,12 @@ def test_follow_streams_a_result_per_window_as_rows_land(db_url):
         await task
         return got, assessed
 
+    seen = {"priority": "medium", "path": "specialist"}
+    n0 = value("kingswalk_triage_latency_seconds_count", **seen) or 0
+    s0 = value("kingswalk_triage_latency_seconds_sum", **seen) or 0
     got, assessed = triage.run_async(go())
+    assert value("kingswalk_triage_latency_seconds_count", **seen) - n0 == 3  # one per window, from its last row
+    assert 0 < value("kingswalk_triage_latency_seconds_sum", **seen) - s0 < 15
     rs = [g.result for g in got]
     assert [(r.window_samples, r.window_end_sample, r.anchor_sample, r.fault_class) for r in rs] == [
         (2, 6, 5, 4), (3, 7, 5, 4), (5, 9, 5, 4)]
