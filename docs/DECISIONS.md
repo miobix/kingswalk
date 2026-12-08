@@ -666,3 +666,20 @@
   until someone decides. The always-skip mutant fails the test.
 - Process: one multi-anchor edit to `drill.py` was a heredoc replacement script (rule 6); it applied cleanly. Suite
   138 passed, 6 skipped.
+
+## 2026-12-08 Cycle 3 end: held-out read in the k3d cluster, settings fixed before reading (user)
+- **Which read:** cycle 3 changed no code that decides a label (detection, specialist and G1 unchanged in their
+  label paths since the cycle 2 close), so the batch held-out reads are not repeated. The read is cycle 2's live
+  triage read on `held_out` (2,100 plants, Rieth testing runs 401-500 per the splits, 960 samples), rerun through the
+  k3d cluster: 4 triage replicas under the Rollout, detector on its CPU HPA, alarm eviction, the explainer's sheds at
+  deadline and on an open circuit, the latency clock from when an answer was possible.
+- **Settings:** `triage_eval replay --half held_out --tag c3-held-out --speed 100 --bootstrap 127.0.0.1:19093` from
+  the host; LLM on (`deploy/k3d.sh llm on`, triage's overlay URL); dispatcher `KINGSWALK_SPEED=100` (Deployment env,
+  not the triage Rollout); triage on its live build `u16-metrics-2`. One run, read once.
+- **Scored exactly as cycle 2** (`triage_eval score --half held_out --tag c3-held-out --speed 100`, cluster database)
+  into `results/triage-held_out-k3d.json`; compared with `results/triage-held_out-specialist-rows.json` (compose,
+  cycle 2) and `results/specialist-held_out.json` (batch). Reported only: alerts that fired during the run (Prometheus
+  `ALERTS`), peak consumer lag, detector replicas, Prometheus's HIGH p95 beside the scorer's.
+- **Before the read:** the tune read rescored from its stored rows is byte-identical to `results/triage-tune.json`.
+- **Lock:** nothing changes because of it; a problem it shows becomes a fix measured on tune or confirm later, logged
+  as seen on held-out. Kept with `deploy/k3d.sh backup c3-held-out`.
