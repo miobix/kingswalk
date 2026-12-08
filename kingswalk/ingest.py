@@ -31,6 +31,10 @@ class Poison(ValueError):
     """A message no retry can fix: it goes straight to the dead-letter topic."""
 
 
+class StoppedAtInvalid(RuntimeError):
+    """Replay reached a dead-lettered message that still fails validation; skipping it is the operator's call."""
+
+
 def sample(value: bytes) -> SensorSample:
     try:
         s = stream.decode(value)
@@ -231,30 +235,42 @@ class Ingest:
 
 
 def replay_dlq(bootstrap: str, url: str | None = None, base: str = stream.TOPIC, by: str | None = None,
-               idle_s: float = 5) -> int:
-    """Sends every dead-lettered message back to its source topic as a fresh message, and records each replay."""
+               idle_s: float = 5, sink: str = stream.TOPIC, skip_invalid: bool = False) -> int:
+    """Sends every dead-lettered message back to its source topic as a fresh message, and records each replay. A
+    message that still fails validation would only dead-letter again: replay stops before it (StoppedAtInvalid, not
+    committed), unless skip_invalid, which records it as `skipped` and moves past it."""
     _, dlq = topics(base)
     by = by or getpass.getuser()
+    to_row = SINKS[sink][0]
     c = Consumer({"bootstrap.servers": bootstrap, "group.id": f"{base}.dlq-replay",
                   "auto.offset.reset": "earliest", "enable.auto.commit": False})
     c.subscribe([dlq])
-    producer, conn, n = stream.Producer(bootstrap), db.connect(url), 0
+    producer, conn, n, skipped = stream.Producer(bootstrap), db.connect(url), 0, 0
     try:
         while (m := c.poll(idle_s)) is not None:
             if m.error():
                 raise KafkaException(m.error())
             h = headers(m)
             to = h.get("x-origin", base)
-            producer.send(m.key(), m.value(), to)
-            producer.flush()
+            try:
+                to_row(m.value())
+            except Poison as e:
+                if not skip_invalid:
+                    raise StoppedAtInvalid(f"{dlq} partition {m.partition()} offset {m.offset()} is still invalid "
+                                           f"({e}); {n} replayed before it. Inspect it, then rerun with "
+                                           "--skip-invalid to skip it on purpose") from None
+                to, skipped = "skipped", skipped + 1
+            else:
+                producer.send(m.key(), m.value(), to)
+                producer.flush()
+                n += 1
             conn.execute("INSERT INTO dlq_replay (source_partition, source_offset, to_topic, error, replayed_by) "
                          "VALUES (%s, %s, %s, %s, %s)", (m.partition(), m.offset(), to, h.get("x-error"), by))
             c.commit(m, asynchronous=False)
-            n += 1
     finally:
         c.close()
         conn.close()
-    log.info("replayed %d messages from %s", n, dlq)
+    log.info("replayed %d and skipped %d invalid messages from %s", n, skipped, dlq)
     return n
 
 
@@ -265,10 +281,15 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--idle", type=float, default=0, help="run: stop after this many idle seconds (0 = never)")
     p.add_argument("--by", help="replay: who replays (recorded); default the OS user")
     p.add_argument("--source", choices=sorted(SINKS), default=stream.TOPIC, help="topic to store (and replay)")
+    p.add_argument("--skip-invalid", action="store_true",
+                   help="replay: record still-invalid messages as skipped instead of stopping at the first one")
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     if a.command == "replay":
-        replay_dlq(a.bootstrap, base=a.source, by=a.by)
+        try:
+            replay_dlq(a.bootstrap, base=a.source, by=a.by, sink=a.source, skip_invalid=a.skip_invalid)
+        except StoppedAtInvalid as e:
+            raise SystemExit(str(e)) from None
         return
     stopping = []
     signal.signal(signal.SIGTERM, lambda *_: stopping.append(1))

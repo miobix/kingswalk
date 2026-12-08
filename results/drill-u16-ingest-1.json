@@ -1,0 +1,21 @@
+{
+ "tag": "u16-ingest-1",
+ "drill": "ingest",
+ "load_samples": 33600,
+ "fix_at_s": 178,
+ "fix": "kubectl scale deployment/ingest --replicas=1",
+ "peak_lag": 33600.0,
+ "fired_s": {
+  "ServiceDown": 105,
+  "ConsumerLagHigh": 178
+ },
+ "cleared_s": {
+  "ServiceDown": 195,
+  "ConsumerLagHigh": 195,
+  "ConsumerStalled": 195
+ },
+ "also_fired_s": {
+  "ConsumerStalled": 74
+ },
+ "complete": true
+}

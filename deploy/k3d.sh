@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # KingsWalk on k3d. Usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] |
-# monitor | down | delete-with-data
+# drill ingest|dlq TAG | monitor | down | delete-with-data
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
@@ -240,6 +240,9 @@ backup() {
   fi
 }
 
+# Alert drill: break one thing, wait for its alerts, apply the runbook fix, wait until they clear (kingswalk/drill.py).
+drill() { .venv/Scripts/python -m kingswalk.drill "${1:?usage: drill ingest|dlq TAG}" --tag "${2:?usage: drill ingest|dlq TAG}"; }
+
 # Monitoring UIs on 127.0.0.1 until Ctrl+C (local overlay). A forward dies with its pod: run it again.
 monitor() {
   trap 'kill $(jobs -p) 2>/dev/null' EXIT
@@ -254,4 +257,4 @@ monitor() {
 down() { k3d cluster stop "$CLUSTER"; }
 delete-with-data() { k3d cluster delete "$CLUSTER"; }
 
-"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | monitor | down | delete-with-data}" "${@:2}"
+"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | drill ingest|dlq TAG | monitor | down | delete-with-data}" "${@:2}"
