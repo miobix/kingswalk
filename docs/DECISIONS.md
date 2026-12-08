@@ -604,3 +604,11 @@
 - Seen, not fixed: with vLLM at 0 replicas, the first stable streams of a run waited for an explanation until the
   83 s deadline before the breaker opened (83 of 407 in the no-op run); unit 13 had triage failing fast there. Every
   one had stored its three specialist answers first, so the gate was unaffected.
+
+## 2026-12-08 Triage rollout procedure (skill)
+- Unit 15's three gate proofs each re-derived the same steps around `deploy/k3d.sh rollout TAG`: which image is live
+  versus `kingswalk:k3d` (rebuilt by `up`, so the default IMAGE can differ from the live build), the settings bypass
+  that put a build on stable (`set_triage` + `triage_settle`), where the verdict is printed (the run's own gate and
+  share Jobs, `results/gate-TAG.json`), how to tell a gate hold from a share hold, and the backup that keeps the read
+  past the 7-day retention. They are now one procedure, the `triage-rollout` skill, referenced from CLAUDE.md. Why:
+  the bypass and the image check are easy to get wrong, and a rollout ended before its backup loses the read.

@@ -26,7 +26,8 @@ first every session, if present.
   (fresh tag; shadow + gate on 340 tune plants, then 1 of 4 pods on live alarms; about 30 min; exit 0 promoted, 2
   held and set back). `up` keeps triage's live image; `load on|off` are the only bypass (settings only, promoteFull).
   Gate rule in `kingswalk/gate.py` changes only by a new DECISIONS entry before the run it affects. Known-worse build:
-  `scripts/worse_build.sh`. Keep the gate reads with `backup <tag>` like any cluster eval read.
+  `scripts/worse_build.sh`. Keep the gate reads with `backup <tag>` like any cluster eval read. Procedure (worse build,
+  bypass to stable, reading the Jobs, backup): `triage-rollout` skill.
 - Tests need the db up (`docker compose up -d --wait db`): `.venv\Scripts\python -m pytest tests -q` (Python 3.14 venv).
 - Simulator: `docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --fault 4:160`
   (JSON lines). Record runs come from the image only; a change to its output must update `sim/golden.sha256`.
