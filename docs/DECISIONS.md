@@ -683,3 +683,25 @@
 - **Before the read:** the tune read rescored from its stored rows is byte-identical to `results/triage-tune.json`.
 - **Lock:** nothing changes because of it; a problem it shows becomes a fix measured on tune or confirm later, logged
   as seen on held-out. Kept with `deploy/k3d.sh backup c3-held-out`.
+
+## 2026-12-08 Cycle 3 end: held-out read in the k3d cluster (results)
+- Run `c3-held-out` 12:48:47-13:17:41Z (2,016,000 samples), dispatcher idle at 13:18:47, scored into
+  `results/triage-held_out-k3d.json`; kept with `backup c3-held-out`; vLLM off, dispatcher back at 1x after.
+- **Labels identical to cycle 2's compose read:** top-1 0.9065 / 0.9396 / 0.9675 at W 10 / 20 / 40 on 1,690 runs,
+  1,690 of 1,690 equal to batch; pre-trip 1,085 alarms, top-1 0.878 / 0.922 / 0.957; no post-onset alarm 10, missing
+  rows 5 (the same five plants, last samples), onset differs 0. Detector noise lower (pre-onset alarms 39 vs 56,
+  fault-free 16 vs 17, apart 78 vs 81). Dispatcher: 2,931 followed, 0 deadline, 0 failed.
+- **Latency (scorer's clock), cycle 2 compose -> cycle 3 k3d:** wall p95 12.1 -> 7.7 s (W 10), 1.7 -> 8.4 s (W 20),
+  1.4 -> 1.2 s (W 40); max 204 -> 10.5 s; lag p95 6 -> 4 samples, max 101 -> 6; pre-trip wall p50 75.9 -> 1.3 s,
+  p95 191.8 -> 2.6 s. Detector HPA went to 2 replicas; peak lag ingest 2,100, detector 2,812 (alert at 25,000).
+- **LLM (reported only):** HIGH explained 948 (976), llm p95 73.4 s (23.4 s), shed deadline 112, queue full 24, one
+  timeout, 1 contradicted (0); MEDIUM explained 184 (262), shed queue full 1,436, evicted 98, deadline 118, circuit
+  open 10. Worse than cycle 2 on explanation latency.
+- **Alerts fired:** TriageHighLlmSlow 12:57:47-13:09:32 (true: HIGH LLM p95 up to 86.6 s); TriageHighSlow
+  12:59:02-13:01:47 (critical) **with the specialist path's HIGH p95 at 2.78 s**: the rule's `path!="llm"` also
+  counts `shed` answers, observed when the shed notice is sent at the deadline (p95 88.5 s, 102 in that 5 min). No
+  lag, stall, DLQ or ServiceDown alert.
+- **Seen on held-out, not changed here (lock):** (1) TriageHighSlow and the canary's canary-high-p95 count shed
+  notices as first answers; (2) explanation latency regressed (p95 73 s vs 23 s); (3) every alarm stores a failed
+  shadow row when no rollout runs (`shadow_failed` 2,931). Each is fixed and measured on tune later, logged as seen
+  here. Held-out not burned.
