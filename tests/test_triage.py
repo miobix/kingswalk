@@ -169,7 +169,8 @@ def test_commit_points_stop_at_the_oldest_alarm_still_followed():
     assert triage.commit_points(seen, {0: {5, 8}, 1: set()}) == {0: 5, 1: 5, 2: 8}
 
 
-def test_dispatch_stores_every_window_skips_shelved_and_commits(db_url, topic):
+def test_dispatch_stores_every_window_skips_shelved_and_commits(db_url, topic, monkeypatch):
+    monkeypatch.setenv("KINGSWALK_BUILD", "k3d-t1")
     p = stream.Producer(BOOTSTRAP, topic)
     for a in (alarm(5), alarm(5, plant="p2", shelved=True), alarm(20, "pretrip")):
         p.send(a.plant_id.encode(), a.SerializeToString())
@@ -193,6 +194,9 @@ def test_dispatch_stores_every_window_skips_shelved_and_commits(db_url, topic):
                             "ORDER BY alarm_id, window_samples").fetchall()
     # The pre-trip alarm has no detector alarm in the alarm table here, so it is anchored at its own onset.
     assert rows == [("p1/r1/20/pretrip", w, 20, 2) for w in (2, 3, 5)] + [("p1/r1/5/detector", w, 5, 2) for w in (2, 3, 5)]
+    with psycopg.connect(db_url) as conn:
+        configs = {r[0] for r in conn.execute("SELECT config FROM triage")}
+    assert configs == {f"k3d-t1/{toy_model().sha256[:12]}"}
     with psycopg.connect(db_url) as conn:
         conn.execute("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, "
                      "anchor_sample, window_end_sample) VALUES ('p1/r1/5/detector', 'llm', 5, 2, 1, 'why', 5, 9)")
@@ -221,3 +225,61 @@ def test_dispatch_deadline_is_counted_and_not_retried(db_url, topic):
     counts, server = triage.run_async(go())
     assert counts["deadline"] == 1 and counts["stored"] == 0
     assert server["followed"] == 1 and server["cancelled"] == 1
+
+
+def shifted(m: specialist.Exported) -> specialist.Exported:
+    """A worse build: reads each signal from its neighbour's column (class 2's lift lands on signal 1)."""
+    bad = functools.partial(lambda label, x: label(np.roll(x, -1, axis=1)), m.label)
+    worse = specialist.Exported.__new__(specialist.Exported)
+    worse.__dict__ |= m.__dict__ | {"label": bad, "sha256": "f" * 64}
+    return worse
+
+
+def test_dispatch_shadow_stores_apart_and_logs_disagreement(db_url, topic):
+    p = stream.Producer(BOOTSTRAP, topic)
+    p.send(b"p1", alarm(5).SerializeToString())
+    p.flush()
+    db.connect(db_url).close()
+    put(db_url, raw(2, 20), 5)
+
+    async def go():
+        s, port, stop, task = await served(db_url)
+        sh, sport, sstop, stask = await served(db_url, shifted(toy_model()))
+        d = triage.Dispatcher(BOOTSTRAP, f"127.0.0.1:{port}", 20, db_url, topic, f"{topic}.triage",
+                              shadow_target=f"127.0.0.1:{sport}")
+        counts = await d.run(idle_s=3)
+        stop.set(), sstop.set()
+        await asyncio.gather(task, stask)
+        return counts
+
+    counts = triage.run_async(go())
+    assert counts["stored"] == 3 and counts["shadow_stored"] == 3 and counts["shadow_failed"] == 0
+    with psycopg.connect(db_url) as conn:
+        current = conn.execute("SELECT fault_class FROM triage_current").fetchall()
+        dis = conn.execute("SELECT window_samples, stable_class, shadow_class, disagree, shadow_config "
+                           "FROM triage_disagreement ORDER BY 1").fetchall()
+    assert current == [(2,)]  # the shadow's answers never reach the current view
+    assert dis == [(w, 2, 1, True, "dev/ffffffffffff") for w in (2, 3, 5)]
+
+
+def test_dispatch_without_a_running_shadow_fails_fast_and_triages_as_usual(db_url, topic):
+    p = stream.Producer(BOOTSTRAP, topic)
+    p.send(b"p1", alarm(5).SerializeToString())
+    p.flush()
+    db.connect(db_url).close()
+    put(db_url, raw(2, 20), 5)
+
+    async def go():
+        s, port, stop, task = await served(db_url)
+        d = triage.Dispatcher(BOOTSTRAP, f"127.0.0.1:{port}", 20, db_url, topic, f"{topic}.triage",
+                              shadow_target="127.0.0.1:1")
+        counts = await d.run(idle_s=3)
+        stop.set()
+        await task
+        return counts
+
+    counts = triage.run_async(go())
+    assert counts["stored"] == 3 and counts["shadow_failed"] == 1 and counts["shadow_stored"] == 1
+    with psycopg.connect(db_url) as conn:
+        rows = conn.execute("SELECT alarm_id, path, window_samples, explanation FROM triage_shadow").fetchall()
+    assert rows == [("p1/r1/5/detector", "failed", 0, "UNAVAILABLE")]

@@ -1,0 +1,112 @@
+# Triage under Argo Rollouts (local only; CI keeps the plain Deployment). The Deployment stays the pod template and
+# is held at 0; changing it (deploy/k3d.sh rollout TAG) starts a rollout: a shadow pod beside stable until the gate
+# decides, then 1 canary pod of 4 until its share of live alarms is read, then all of them. Either Job failing aborts.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: triage
+  namespace: kingswalk
+  labels: {app: triage}
+spec:
+  replicas: 4
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: triage}
+  workloadRef: {apiVersion: apps/v1, kind: Deployment, name: triage, scaleDown: never}
+  strategy:
+    canary:
+      steps:
+        - experiment:
+            analyses:
+              - name: gate
+                templateName: triage-gate
+                requiredForCompletion: true
+                args:
+                  - name: build
+                    valueFrom: {fieldRef: {fieldPath: "metadata.annotations['kingswalk.io/build']"}}
+            templates:
+              - name: shadow
+                specRef: canary
+                replicas: 1
+                # Out of triage-headless (role: serve), into triage-shadow; the label also turns its LLM off.
+                metadata: {labels: {role: shadow}}
+        - setWeight: 25
+        - analysis:
+            templates: [{templateName: triage-canary-share}]
+            args:
+              - name: build
+                valueFrom: {fieldRef: {fieldPath: "metadata.annotations['kingswalk.io/build']"}}
+---
+# Ours, not the experiment's generated Service: a fixed name the dispatcher can hold, with no clash between rollouts.
+apiVersion: v1
+kind: Service
+metadata:
+  name: triage-shadow
+  namespace: kingswalk
+  labels: {app: triage}
+spec:
+  selector: {app: triage, role: shadow}
+  ports:
+    - name: grpc
+      port: 50051
+---
+# Exit 0 passes. The gate waits for the replay `rollout TAG` sends (no replay: hold); rules in kingswalk/gate.py.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: triage-gate
+  namespace: kingswalk
+spec:
+  args:
+    - name: build
+  metrics:
+    - name: gate
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            activeDeadlineSeconds: 2700
+            template:
+              spec:
+                restartPolicy: Never
+                containers:
+                  - name: gate
+                    image: kingswalk:k3d
+                    imagePullPolicy: Never
+                    command: [python, -m, kingswalk.gate, check, --build, "{{args.build}}"]
+                    env:
+                      - name: DATABASE_URL
+                        valueFrom:
+                          secretKeyRef: {name: db, key: url}
+                    resources:
+                      requests: {cpu: 50m, memory: 128Mi}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: triage-canary-share
+  namespace: kingswalk
+spec:
+  args:
+    - name: build
+  metrics:
+    - name: share
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            activeDeadlineSeconds: 900
+            template:
+              spec:
+                restartPolicy: Never
+                containers:
+                  - name: share
+                    image: kingswalk:k3d
+                    imagePullPolicy: Never
+                    command: [python, -m, kingswalk.gate, share, --build, "{{args.build}}"]
+                    env:
+                      - name: DATABASE_URL
+                        valueFrom:
+                          secretKeyRef: {name: db, key: url}
+                    resources:
+                      requests: {cpu: 50m, memory: 128Mi}

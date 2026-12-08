@@ -22,6 +22,11 @@ first every session, if present.
   `load run --k3d ...` (step: `--late N --late-at S --reference T`), `load off` after. GPU cap: `llm on`, port-forward
   `svc/vllm` to 127.0.0.1:8031, `python -m kingswalk.gpucap --tag T`. Flood in the cluster: a one-off pod from
   `kingswalk:k3d` running `kingswalk.flood run ... --bootstrap kafka:9092` (the simulator is only in the image).
+- Triage builds in k3d (Argo Rollouts, local overlay): new code goes live only via `deploy/k3d.sh rollout TAG [IMAGE]`
+  (fresh tag; shadow + gate on 340 tune plants, then 1 of 4 pods on live alarms; about 30 min; exit 0 promoted, 2
+  held and set back). `up` keeps triage's live image; `load on|off` are the only bypass (settings only, promoteFull).
+  Gate rule in `kingswalk/gate.py` changes only by a new DECISIONS entry before the run it affects. Known-worse build:
+  `scripts/worse_build.sh`. Keep the gate reads with `backup <tag>` like any cluster eval read.
 - Tests need the db up (`docker compose up -d --wait db`): `.venv\Scripts\python -m pytest tests -q` (Python 3.14 venv).
 - Simulator: `docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --fault 4:160`
   (JSON lines). Record runs come from the image only; a change to its output must update `sim/golden.sha256`.

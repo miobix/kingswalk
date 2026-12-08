@@ -163,6 +163,19 @@ spec:
     - name: grpc
       port: 50051
 ---
+# One DNS record per ready triage pod: the dispatcher spreads its streams over them (round_robin).
+apiVersion: v1
+kind: Service
+metadata:
+  name: triage-headless
+  labels: {app: triage}
+spec:
+  clusterIP: None
+  selector: {app: triage, role: serve}
+  ports:
+    - name: grpc
+      port: 50051
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -174,11 +187,11 @@ spec:
     matchLabels: {app: triage}
   template:
     metadata:
-      labels: {app: triage}
+      labels: {app: triage, role: serve}
     spec:
       containers:
         - name: triage
-          image: kingswalk:k3d
+          image: kingswalk-triage:k3d
           imagePullPolicy: Never
           command: [python, -m, kingswalk.triage, serve]
           ports:
@@ -191,6 +204,10 @@ spec:
             - {name: REDIS_URL, value: "redis://redis:6379/0"}
             # Empty: specialist only. The local overlay points it at vLLM.
             - {name: LLM_URL, value: ""}
+            # shadow (a rollout's shadow pod): LLM off, whatever LLM_URL says.
+            - name: KINGSWALK_ROLE
+              valueFrom:
+                fieldRef: {fieldPath: "metadata.labels['role']"}
           readinessProbe:
             exec:
               command: [python, -c, "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/triage.alive') > 30)"]
@@ -226,7 +243,7 @@ spec:
           image: kingswalk:k3d
           imagePullPolicy: Never
           # --speed: plant pace in times real time; sets the Follow deadline and the silence that ends a stream.
-          command: [python, -m, kingswalk.triage, dispatch, --bootstrap, "kafka:9092", --target, "triage:50051", --speed, "$(KINGSWALK_SPEED)"]
+          command: [python, -m, kingswalk.triage, dispatch, --bootstrap, "kafka:9092", --target, "dns:///triage-headless:50051", --speed, "$(KINGSWALK_SPEED)"]
           env:
             - {name: KINGSWALK_SPEED, value: "1"}
             - name: DATABASE_URL

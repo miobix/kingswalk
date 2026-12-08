@@ -94,6 +94,7 @@ class Exported:
     def __init__(self, data: bytes, sha256: str | None = None):
         if sha256 is not None and hashlib.sha256(data).hexdigest() != sha256:
             raise ValueError("not the pinned specialist; rebuild with python -m kingswalk.specialist --export")
+        self.sha256 = hashlib.sha256(data).hexdigest()
         a = np.load(io.BytesIO(data))
         self.mu, self.sd, self.ws = a["mu"], a["sd"], [int(w) for w in a["ws"]]
         self.models = {}

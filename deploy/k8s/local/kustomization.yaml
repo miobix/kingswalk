@@ -5,6 +5,10 @@ resources:
   - ../base
   - gpu.yaml
   - hpa.yaml
+  - rollout.yaml
+# The generated db Secret's hashed name, also inside the AnalysisTemplates' Jobs.
+configurations:
+  - kustomizeconfig.yaml
 patches:
   - target: {kind: Deployment, name: detector}
     patch: |
@@ -12,9 +16,20 @@ patches:
         path: /spec/replicas
   - target: {kind: Deployment, name: triage}
     patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 0
       - op: test
         path: /spec/template/spec/containers/0/env/2/name
         value: LLM_URL
       - op: replace
         path: /spec/template/spec/containers/0/env/2
         value: {name: LLM_URL, value: "http://vllm:8000/v1/chat/completions"}
+  - target: {kind: Deployment, name: triage-dispatch}
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/command/-
+        value: --shadow-target
+      - op: add
+        path: /spec/template/spec/containers/0/command/-
+        value: triage-shadow:50051

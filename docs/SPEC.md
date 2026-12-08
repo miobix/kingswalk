@@ -518,3 +518,50 @@
 - **Flood in the cluster** (unit 10's scenario from a one-off pod; `results/flood-u14-flood-2.json`): every SLO met,
   nothing lost, 187 of 198 alarms explained, 11 medium shed by triage's queue; high first triage p95 1.28 s, LLM p95
   9.6 s (compose: 1.41 s and 9.8 s). Peak explanations 1.40/s per 10 s, the token bucket's limit (1/s plus a burst of 4).
+
+## 17. Unit 15: progressive delivery for triage
+- **Argo Rollouts v1.10.2** in namespace `argo-rollouts`, installed by `deploy/k3d.sh up` (local overlay) from its
+  release manifest, fetched once into a git-ignored file, checked by sha256 in the script, applied server-side, image
+  pinned by digest in `deploy/k8s/argo`. CI's overlay has no Rollout.
+- **Rollout `triage`** (`deploy/k8s/local/rollout.yaml`): 4 replicas, `workloadRef` to the `triage` Deployment (held
+  at 0 by the overlay). Steps: (1) experiment: 1 shadow pod of the new template, labelled `role: shadow`, plus the
+  AnalysisTemplate `triage-gate` (required for completion); (2) `setWeight 25` (1 of 4 pods, by replica count, no
+  traffic router); (3) AnalysisTemplate `triage-canary-share`. Both analyses are Jobs from `kingswalk:k3d` running
+  `python -m kingswalk.gate check|share --build B`, B from the Rollout annotation `kingswalk.io/build`. A
+  `kustomizeconfig.yaml` rewrites the hashed db Secret name inside the AnalysisTemplates.
+- **Traffic per pod:** triage pods are labelled `role: serve`; the dispatcher reaches them through the headless
+  Service `triage-headless` with gRPC `round_robin`, and the server sets `grpc.max_connection_age_ms` 30,000 so a
+  running dispatcher re-resolves and reaches pods added later. The shadow pod is behind its own Service
+  `triage-shadow` (selector `role: shadow`) and turns its LLM off from that label (`KINGSWALK_ROLE`, Downward API).
+- **Shadow in the dispatcher:** `triage dispatch --shadow-target triage-shadow:50051` opens a second `Follow` per
+  alarm (no wait-for-ready, reconnect backoff at most 5 s); its answers go to `triage_shadow` (same columns as
+  `triage`). A failed shadow stream stores a `path = 'failed'` row with the gRPC status. View `triage_disagreement`:
+  stable vs shadow fault class per (alarm, window) for the specialist path.
+- **`config`** on every triage answer (proto field 10, column `triage.config`): `<KINGSWALK_BUILD or dev>/<first 12
+  hex of the specialist file's sha256>`.
+- **Separate image name** `kingswalk-triage:<tag>` for triage. Under the Rollout, `up` keeps triage's live image when
+  it re-applies the overlay and never restarts triage; `load on|off` change triage's env and promote past the steps
+  (`status.promoteFull`), settings only.
+- **`deploy/k3d.sh rollout TAG [IMAGE]`:** refuses unless the Rollout is Healthy and TAG is new; tags and imports the
+  image, sets the dispatcher to 100x, annotates the build, points the template at it; waits for the shadow endpoint,
+  replays the gate data from the host (`kingswalk.gate replay`, Kafka 127.0.0.1:19093), then starts the flood
+  scenario from a pod for live alarms; waits for Healthy or Degraded, prints its own Jobs' results, writes
+  `results/gate-TAG.json` (`gate score`), restores the dispatcher's speed. Promoted: exit 0. Held: sets the template
+  back to the previous image and build, settles, exit 2.
+- **Gate rule** (`kingswalk/gate.py`, fixed before any gate run): Rieth tune `faulty_testing` runs 1-20 of the 17
+  observable faults (340 plants), samples 1-320 (onset 160), 100x, run id `gate-<build>`. Per plant, the first
+  detector alarm after onset; each side's specialist answer at W 40; correct = the plant's fault. A missing answer is
+  wrong, except a shadow stream that never connected (`UNAVAILABLE`): left out and counted. Hold if fewer than 227
+  stable answers, more than 17 unreached, b > c with one-sided exact binomial P(X ≥ b; b + c, 0.5) ≤ 0.05, or canary
+  accuracy below 0.949. `check` waits until all 340 plants are landed at sample 320 and the run's alarms are idle
+  for 92.8 s (times out at 40 min with a hold). Disagreement at W 10, 20, 40 and shadow failures per status are
+  logged, not gated.
+- **Live share rule:** from 40 s after the canary step until 40 answered alarms or 10 min, pass if at least 20 alarms
+  were answered and the canary's share (by `config`) is in [0.10, 0.45].
+- **Proofs** (`results/gate-u15-*.json`):
+  | Rollout | Stable correct | Canary correct | b / c | Share | Outcome |
+  |---|---|---|---|---|---|
+  | `u15-noop-1` (same image) | 333 / 340 | 333 / 340 | 0 / 0 | 14 of 54 | promoted |
+  | `u15-worse-1` (`scripts/worse_build.sh`: windows rolled one column) | 333 | 20 | 314 / 1 | not reached | held at the experiment, back to stable |
+  | `u15-better-1` (real build over the worse one) | 20 | 333 | 1 / 314 | 15 of 59 | promoted |
+  Disagreement 0 of 407 (no-op) and about 95% at every W (worse and reverse); no shadow failures in any run.

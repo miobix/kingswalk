@@ -559,3 +559,48 @@
   simulator binary); it reran from a one-off pod in the cluster.
 - `deploy/k3d.sh backup` waited 600 s for the dump Job; with unit 14's load rows in the cluster the dump took longer
   and the script gave up while the Job still ran. The wait is now 1,800 s.
+
+## 2026-12-08 Unit 15: progressive delivery for triage
+- **Argo Rollouts over a hand-written script (user, after a spike).** Throwaway Rollout of the triage image, 4
+  replicas, experiment (shadow pod + analysis Job) → setWeight 25 → analysis, gate a dummy Job: a failing gate
+  aborted with stable untouched; a passing one went 1 canary + 3 stable → 4 canary; a failing analysis at 25% put
+  stable back to 4 pods within about 5 s. The plain alternative (two Deployments and a script) was estimated at about
+  100 lines of bash with every failure path ours to test (confidence 70%). Installed from its release manifest; the
+  release checksums cover only the binaries, so the manifest's sha256 is recorded in `deploy/k3d.sh`.
+- Spike findings built around: the experiment's own fixed-name Service collides with the previous experiment's while
+  it is torn down, so we own `triage-shadow` and select by label; the analysis Job starts before the shadow pod
+  listens, so the gate waits for rows itself; the canary step takes a pod from stable (4 → 3).
+- **A canary pod got no traffic at first** (side-agent note, measured): 400 calls from one gRPC channel to 4 pods
+  went 400/0/0/0 through the Service; `round_robin` over a headless Service gave 99/101/100/100, but a pod added 30 s
+  later got 0 (gRPC does not re-resolve by itself). Fix: server `max_connection_age` 30 s (grace unbounded, so open
+  `Follow` streams finish) + `round_robin` over `triage-headless`. Checked with the real dispatcher already running:
+  a 4th pod added mid-flood got 55 of the next 197 alarms (28%). Confidence 85% that `max_connection_age` is the
+  cause: the control without it used a test client, not the dispatcher.
+- **Config under test = the specialist only (user).** Shadowing LLM prompts would double GPU use (cap about 1.66/s)
+  and an explanation has no cheap paired score. The shadow pod runs with the LLM off.
+- **Gate data = Rieth tune (user).** Held-out is read only at cycle ends and confirm once per decision; a gate reads
+  on every rollout. Limit: specialist choices are tried on tune, so gate scores are optimistic for any build tuned
+  there; such a build also needs a confirm read before it is trusted. The proof builds were not tuned.
+- **Gate rule fixed before any gate run, amended three times, each before any gate run (git order is the evidence):**
+  first 51 plants (runs 1-3 per fault); then all 340 (runs 1-20), since 51 pairs only held drops of about 10 points
+  (340 holds about 2-3); then lost shadow streams (`UNAVAILABLE`) left out and counted, inconclusive above 17, so a
+  shadow still starting cannot hold an identical build while a slow or crashing build still counts as wrong; then a
+  fixed floor of 0.949 canary accuracy, unit 9's live tune read on the same 340 plants (0.9794) minus 3 points (about
+  4 standard errors), so drops under the paired test's reach cannot add up across rollouts. Final rule in SPEC §17.
+- **Live share rule:** at least 20 answered alarms with the canary's share in [0.10, 0.45]; it proves traffic reached
+  the canary and that it answers, label quality is the gate's. The window became "40 s after the step until 40
+  alarms or 10 min" (from a fixed 5 min) before any share read: a fresh flood answers few alarms in its first
+  minutes. The flood now starts when the gate replay ends.
+- **Code reaches triage only through `rollout TAG`** (side-agent note): one mutable image tag meant `up` or any pod
+  restart could put rebuilt code live. Triage has its own image name; `up` keeps the live image and never restarts
+  triage (the first `up` did, and started a full rollout of the same code, which ran end to end). `load on|off` are
+  the one documented bypass (settings only, promoteFull).
+- **Proofs:** no-op promoted (333/340 both sides, 0 of 407 disagreements, canary 14 of 54 live alarms); known-worse
+  (the specialist reading each window rolled by one column, made by `scripts/worse_build.sh`, no committed model)
+  held at the experiment on both rules (20 vs 333, b 314, c 1, P 4.7e-93; below the floor), canary never served,
+  triage back on stable within seconds; reverse (worse made stable through the bypass, real build as canary)
+  promoted (333 vs 20, canary 15 of 59). Mutation check on `gate.decide`: dropping the floor, flipping b > c and
+  removing the unreached cap each failed a test in `tests/test_gate.py`.
+- Seen, not fixed: with vLLM at 0 replicas, the first stable streams of a run waited for an explanation until the
+  83 s deadline before the breaker opened (83 of 407 in the no-op run); unit 13 had triage failing fast there. Every
+  one had stored its three specialist answers first, so the gate was unaffected.

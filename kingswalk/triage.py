@@ -29,13 +29,16 @@ from kingswalk.v1.triage_pb2 import AssessResponse, FollowRequest, FollowRespons
 log = logging.getLogger("kingswalk.triage")
 
 PORT = 50051
+# Clients reconnect this often and so re-resolve and see pods added since; open streams finish (no grace limit).
+MAX_CONNECTION_AGE_MS = 30_000
 POLL_S = 1.0  # ponytail: Follow polls event_log; LISTEN/NOTIFY if the poll load shows up in unit 11
 GROUP = "triage-dispatch"
 IDLE_SAMPLES = 10
 HEARTBEATS = {"serve": Path("/tmp/triage.alive"), "dispatch": Path("/tmp/dispatch.alive")}
 DB_DOWN = (psycopg.OperationalError, psycopg.InterfaceError)
 STORE = ("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, anchor_sample, "
-         "window_end_sample) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING")
+         "window_end_sample, config) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING")
+STORE_SHADOW = STORE.replace("INTO triage ", "INTO triage_shadow ")
 
 
 def result(alarm: Alarm, model: specialist.Exported, x: np.ndarray, anchor: int) -> TriageResult:
@@ -50,6 +53,7 @@ def result(alarm: Alarm, model: specialist.Exported, x: np.ndarray, anchor: int)
 class Servicer(triage_pb2_grpc.TriageServiceServicer):
     def __init__(self, model: specialist.Exported, url: str | None = None, explainer: explain.Explainer | None = None):
         self.model, self.url, self.explainer = model, url, explainer
+        self.config = f"{os.environ.get('KINGSWALK_BUILD') or 'dev'}/{model.sha256[:12]}"
         self.conn: psycopg.AsyncConnection | None = None
         self.counts = {"assessed": 0, "followed": 0, "results": 0, "cancelled": 0, "idle": 0}
 
@@ -77,10 +81,14 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
                                  "AND source = 'detector' AND onset_sample <= %s", (a.plant_id, a.run_id, a.onset_sample))
         return rows[0][0] or a.onset_sample
 
+    def stamp(self, r: TriageResult) -> TriageResult:
+        r.config = self.config
+        return r
+
     async def Assess(self, request, context):
         self.counts["assessed"] += 1
         x = np.array([[*s.xmeas, *s.xmv] for s in request.window]).reshape(-1, 52)
-        return AssessResponse(result=result(request.alarm, self.model, x, request.alarm.onset_sample))
+        return AssessResponse(result=self.stamp(result(request.alarm, self.model, x, request.alarm.onset_sample)))
 
     async def Follow(self, request, context):
         """A result per trained window; with an explainer, one `llm` or `shed` answer after the first of them."""
@@ -106,7 +114,7 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
                         grew = loop.time()
                     if explaining and explaining.done() and not sent:
                         sent = True
-                        yield FollowResponse(result=explaining.result())
+                        yield FollowResponse(result=self.stamp(explaining.result()))
                     if len(rows) < w:
                         if request.idle_s and loop.time() - grew > request.idle_s:
                             self.counts["idle"] += 1  # the run ended or its producer died
@@ -114,14 +122,14 @@ class Servicer(triage_pb2_grpc.TriageServiceServicer):
                         await asyncio.sleep(POLL_S)
                 if len(rows) < w:
                     break
-                r = result(a, self.model, np.array(rows), start)
+                r = self.stamp(result(a, self.model, np.array(rows), start))
                 self.counts["results"] += 1
                 yield FollowResponse(result=r)
                 if self.explainer and explaining is None and r.window_samples:
                     z = (np.array(rows[:r.window_samples]) - self.model.mu) / self.model.sd
                     explaining = asyncio.create_task(self.explainer.explain(a, r, z, context.time_remaining()))
             if explaining and not sent:
-                yield FollowResponse(result=await explaining)
+                yield FollowResponse(result=self.stamp(await explaining))
         except asyncio.CancelledError:
             self.counts["cancelled"] += 1  # deadline passed or the caller went away
             if explaining:
@@ -135,7 +143,7 @@ async def serve(port: int = PORT, model: specialist.Exported | None = None, url:
     """Serves until stop is set; ready gets (servicer, bound port) once listening (port 0 picks one)."""
     await asyncio.to_thread(lambda: db.connect(url).close())  # schema
     s = Servicer(model or specialist.Exported.load(), url, explainer)
-    server = grpc.aio.server()
+    server = grpc.aio.server(options=[("grpc.max_connection_age_ms", MAX_CONNECTION_AGE_MS)])
     triage_pb2_grpc.add_TriageServiceServicer_to_server(s, server)
     bound = server.add_insecure_port(f"0.0.0.0:{port}")
     await server.start()
@@ -170,25 +178,28 @@ def commit_points(seen: dict[int, int], inflight: dict[int, set[int]]) -> dict[i
 
 class Dispatcher:
     def __init__(self, bootstrap: str, target: str, deadline_s: float, url: str | None = None, topic: str = ALARMS,
-                 group: str = GROUP, stream_idle_s: float = 0):
+                 group: str = GROUP, stream_idle_s: float = 0, shadow_target: str | None = None):
         self.bootstrap, self.target, self.deadline_s, self.url = bootstrap, target, deadline_s, url
+        self.shadow_target, self.shadow_stub = shadow_target, None
         self.stream_idle_s = stream_idle_s
         self.topic, self.group = topic, group
         self.seen: dict[int, int] = {}
         self.inflight: dict[int, set[int]] = {}
         self.tasks: set[asyncio.Task] = set()
         self.conn: psycopg.AsyncConnection | None = None
-        self.counts = {"followed": 0, "stored": 0, "shelved": 0, "deadline": 0, "failed": 0, "skipped": 0}
+        self.counts = {"followed": 0, "stored": 0, "shelved": 0, "deadline": 0, "failed": 0, "skipped": 0,
+                       "shadow_stored": 0, "shadow_failed": 0}
 
-    async def store(self, r: TriageResult) -> None:
+    async def store(self, r: TriageResult, shadow: bool = False) -> None:
         while True:
             try:
                 if self.conn is None or self.conn.closed:
                     self.conn = await psycopg.AsyncConnection.connect(self.url or db.database_url(), autocommit=True,
                                                                       connect_timeout=5)
-                await self.conn.execute(STORE, (r.alarm_id, r.path, r.window_samples, r.fault_class, r.confidence,
-                                                r.explanation, r.anchor_sample, r.window_end_sample))
-                self.counts["stored"] += 1
+                await self.conn.execute(STORE_SHADOW if shadow else STORE, (
+                    r.alarm_id, r.path, r.window_samples, r.fault_class, r.confidence, r.explanation, r.anchor_sample,
+                    r.window_end_sample, r.config))
+                self.counts["shadow_stored" if shadow else "stored"] += 1
                 return
             except DB_DOWN as e:
                 log.warning("database unavailable, retrying: %s", str(e).splitlines()[0])
@@ -211,6 +222,17 @@ class Dispatcher:
         finally:
             self.inflight.get(part, set()).discard(offset)
 
+    async def shadow(self, a: Alarm) -> None:
+        """The same alarm on the build under test, rows to triage_shadow; not waited for and outside the commit rule
+        (a restart loses the shadow's open streams). A failed stream leaves a `failed` row naming the gRPC status."""
+        try:
+            async for resp in self.shadow_stub.Follow(FollowRequest(alarm=a, idle_s=self.stream_idle_s),
+                                                      timeout=self.deadline_s):
+                await self.store(resp.result, shadow=True)
+        except grpc.aio.AioRpcError as e:
+            self.counts["shadow_failed"] += 1
+            await self.store(TriageResult(alarm_id=a.alarm_id, path="failed", explanation=e.code().name), shadow=True)
+
     def start(self, stub, m) -> None:
         part, offset = m.partition(), m.offset()
         self.seen[part] = max(offset, self.seen.get(part, -1))
@@ -225,9 +247,10 @@ class Dispatcher:
             return
         self.counts["followed"] += 1
         self.inflight.setdefault(part, set()).add(offset)
-        t = asyncio.create_task(self.follow(stub, a, part, offset))
-        self.tasks.add(t)
-        t.add_done_callback(self.tasks.discard)
+        for coro in [self.follow(stub, a, part, offset)] + ([self.shadow(a)] if self.shadow_stub else []):
+            t = asyncio.create_task(coro)
+            self.tasks.add(t)
+            t.add_done_callback(self.tasks.discard)
 
     def revoked(self, parts) -> None:
         for tp in parts:  # another member re-follows them; rows written meanwhile are idempotent
@@ -245,7 +268,11 @@ class Dispatcher:
         c.subscribe([self.topic], on_revoke=lambda _c, parts: self.revoked(parts))
         committed: dict[int, int] = {}
         last = report = time.monotonic()
-        async with grpc.aio.insecure_channel(self.target) as channel:
+        # A shadow that comes and goes: reconnect within 5 s of it appearing rather than gRPC's default 2 min backoff.
+        shadow = (grpc.aio.insecure_channel(self.shadow_target, options=[("grpc.max_reconnect_backoff_ms", 5000)])
+                  if self.shadow_target else None)
+        self.shadow_stub = shadow and triage_pb2_grpc.TriageServiceStub(shadow)
+        async with grpc.aio.insecure_channel(self.target, options=[("grpc.lb_policy_name", "round_robin")]) as channel:
             stub = triage_pb2_grpc.TriageServiceStub(channel)
             try:
                 while not stop():
@@ -276,6 +303,8 @@ class Dispatcher:
                     t.cancel()
                 await asyncio.gather(*self.tasks, return_exceptions=True)
                 await asyncio.to_thread(c.close)
+                if shadow:
+                    await shadow.close()
                 if self.conn is not None:
                     await self.conn.close()
         log.info("stopped, counts %s", self.counts)
@@ -300,6 +329,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--target", default=f"127.0.0.1:{PORT}", help="dispatch: the triage service")
     p.add_argument("--speed", type=float, default=1, help="dispatch: plant pace in times real time, sets the deadline")
     p.add_argument("--deadline", type=float, help="dispatch: Follow deadline in seconds (default from --speed)")
+    p.add_argument("--shadow-target", help="dispatch: also follow every alarm on this service, rows to triage_shadow")
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -310,12 +340,12 @@ def main(argv: list[str] | None = None) -> None:
         except NotImplementedError:  # Windows: Ctrl+C still stops it
             pass
         if a.command == "serve":
-            llm = os.environ.get("LLM_URL")
+            llm = os.environ.get("LLM_URL") if os.environ.get("KINGSWALK_ROLE") != "shadow" else None
             await serve(a.port, stop=stopping, heartbeat=HEARTBEATS["serve"],
                         explainer=explain.from_url(llm, alarms.redis_url()) if llm else None)
         else:
             await Dispatcher(a.bootstrap, a.target, a.deadline or follow_deadline_s(a.speed),
-                             stream_idle_s=follow_idle_s(a.speed)).run(stop=stopping.is_set,
+                             stream_idle_s=follow_idle_s(a.speed), shadow_target=a.shadow_target).run(stop=stopping.is_set,
                                                                        heartbeat=HEARTBEATS["dispatch"])
 
     run_async(go())
