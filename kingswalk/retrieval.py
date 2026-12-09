@@ -1,0 +1,87 @@
+"""Procedure retrieval eval (EVAL-PLAN §6): MEDIUM cases built in batch from Rieth runs with the pinned detector, one
+per run at its first post-onset detector alarm, each carrying the query made from the alarm's data."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+
+from kingswalk import query
+from kingswalk.alarms import MODEL_SHA256, TOP, Model
+from kingswalk.detect import ALPHA, BURN_IN, CONSECUTIVE, NAIVE_H, first_alarm, p_values
+from kingswalk.evalset import OBSERVABLE, SPLITS
+from kingswalk.g1 import SIGNAL_TAGS
+from kingswalk.rieth import split_id, split_runs, write_once
+
+RESULTS = Path(__file__).resolve().parent.parent / "results"
+APART = (16, 17, 18, 19, 20)  # gold from the model code (D2), reported apart
+
+
+def score_all(model: Model, x: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Model.score on every sample of every run (runs, n, 52) at once: z, fused p-values and the louder detector's
+    contributions, as the streaming detector computes them sample by sample on a gap-free run."""
+    z = (x - model.mu) / model.sd
+    c = z * (z @ model.inv.T)
+    lp = -np.log(p_values(model.first_md, c.sum(axis=2).ravel())).reshape(z.shape[:2])
+    d = z[:, NAIVE_H:] - z[:, :-NAIVE_H] - model.mean_r
+    c_nv = d * (d @ model.inv_r.T)
+    lp_nv = -np.log(p_values(model.first_naive, c_nv.sum(axis=2).ravel())).reshape(d.shape[:2])
+    louder = lp_nv > lp[:, NAIVE_H:]
+    c[:, NAIVE_H:] = np.where(louder[..., None], c_nv, c[:, NAIVE_H:])
+    lp[:, NAIVE_H:] = np.where(louder, lp_nv, lp[:, NAIVE_H:])
+    pv = p_values(model.fused, lp.ravel()).reshape(lp.shape)
+    return z, pv, c
+
+
+def first_alarms(model: Model, x: np.ndarray, start: int) -> list[dict | None]:
+    """Per run, the first detector alarm opening at or after 1-based sample `start`: onset, raising sample, its top
+    contributing signals and the query; None where the detector never alarms."""
+    z, pv, c = score_all(model, x)
+    n = np.arange(1, x.shape[1] + 1)
+    onset = first_alarm((n > BURN_IN) & (pv <= ALPHA), max(start, 1))
+    out = []
+    for r, o in enumerate(onset.tolist()):
+        if not o:
+            out.append(None)
+            continue
+        raised = o + CONSECUTIVE - 1
+        signals = [SIGNAL_TAGS[i] for i in np.argsort(-c[r, raised - 1])[:TOP]]
+        q = query.make(signals, "detector", z[r, o - 1:raised])
+        out.append({"onset": o, "raised": raised, "signals": signals,
+                    "items": [[i.tag, i.direction, i.unit] for i in q.items], "lookup": query.lookup(q),
+                    "text": query.text(q)})
+    return out
+
+
+def build(rieth_dir: Path, split: str = "tune") -> dict:
+    """One case per run of each observable fault in the split; runs without a post-onset alarm counted per fault."""
+    name, onset = SPLITS[split]
+    model = Model.load()
+    cases, misses = [], {}
+    for f in OBSERVABLE:
+        runs, x = split_runs(split, name, rieth_dir, f)
+        got = first_alarms(model, x, onset + 1)
+        misses[f] = sum(g is None for g in got)
+        cases += [{"fault": f, "run": int(r), "apart": f in APART, **g} for r, g in zip(runs.tolist(), got) if g]
+    return {"split": split, "split_id": split_id(), "detector_sha256": MODEL_SHA256,
+            "graph_sha256": hashlib.sha256(query.GRAPH_FILE.read_bytes()).hexdigest(), "priority": "MEDIUM",
+            "fault_onset": onset, "misses": misses, "n": len(cases), "cases": cases}
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="python -m kingswalk.retrieval")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("cases", help="build MEDIUM retrieval cases from Rieth runs")
+    c.add_argument("--split", choices=["tune", "confirm"], default="tune")
+    c.add_argument("--rieth", type=Path, default=Path("data/local/rieth"))
+    c.add_argument("--out", type=Path, default=RESULTS)
+    a = p.parse_args(argv)
+    res = build(a.rieth, a.split)
+    digest = write_once(a.out / f"retrieval-cases-{a.split}.json", json.dumps(res, indent=1).encode() + b"\n")
+    print(f"{res['n']} cases, misses {sum(res['misses'].values())}, sha256 {digest[:12]}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,80 @@
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+
+from kingswalk import alarms, retrieval
+from kingswalk.detect import BURN_IN, CONSECUTIVE, NAIVE_H
+from kingswalk.v1.sensor_pb2 import SensorSample
+from test_alarms import FakeStore
+
+# The CI run (ci.yml): kingswalk.sim --seed 3 --samples 200 --fault 6:100, generated once from the image.
+RUN = Path(__file__).resolve().parent / "data" / "sim-seed3-fault6-100.jsonl"
+RUN_SHA256 = "0b4272e4541d124a"
+FAULT_AT = 100
+
+
+def rows() -> list[dict]:
+    return [json.loads(line) for line in RUN.read_text(encoding="utf-8").splitlines()]
+
+
+def signals() -> np.ndarray:
+    return np.array([[*r["xmeas"], *r["xmv"]] for r in rows()])[None]
+
+
+def streamed() -> list:
+    a = alarms.Alarmer(alarms.Model.load(), FakeStore(), pretrip_t=None)
+    return [al for r in rows() for al in a.on_sample(SensorSample(
+        plant_id=r["plant_id"], run_id=r["run_id"], sample=r["sample"], xmeas=r["xmeas"], xmv=r["xmv"]))]
+
+
+def test_fixture_is_the_ci_run():
+    assert hashlib.sha256(RUN.read_bytes()).hexdigest().startswith(RUN_SHA256)
+    assert [r["sample"] for r in rows()] == list(range(1, 201))
+
+
+def test_batch_scores_equal_the_streaming_detector_on_every_sample():
+    model = alarms.Model.load()
+    x = signals()
+    z, pv, c = retrieval.score_all(model, x)
+    for t in range(x.shape[1]):
+        back = z[0, t - NAIVE_H] if t >= NAIVE_H else None
+        p1, _, c1 = model.score(z[0, t], back)
+        assert np.isclose(pv[0, t], p1, rtol=1e-12, atol=0), t
+        assert np.abs(c[0, t] - c1).max() <= 1e-9 * np.abs(c1).max(), t  # summation order only
+        assert list(np.argsort(-c[0, t])[:3]) == list(np.argsort(-c1)[:3]), t
+
+
+def test_batch_alarm_and_contributors_equal_the_streaming_alarm():
+    live = [a for a in streamed() if a.source == "detector"]
+    assert len(live) == 1
+    (got,) = retrieval.first_alarms(alarms.Model.load(), signals(), BURN_IN + 1)
+    a = live[0]
+    assert (got["onset"], got["raised"]) == (a.onset_sample, a.raised_sample)
+    assert got["onset"] > FAULT_AT and got["raised"] == got["onset"] + CONSECUTIVE - 1
+    assert got["signals"] == list(a.signals)
+    assert [i[0] for i in got["items"]] == list(a.signals)
+    assert got["lookup"] == [f"ARR-{t}-{d}" for t, d, _ in got["items"]]
+
+
+def test_start_skips_earlier_alarms_and_a_quiet_run_has_no_case():
+    model = alarms.Model.load()
+    x = signals()
+    (first,) = retrieval.first_alarms(model, x, BURN_IN + 1)
+    (later,) = retrieval.first_alarms(model, x, first["onset"] + 1)
+    assert later is None or later["onset"] > first["onset"]
+    quiet = np.broadcast_to(model.mu, (1, 200, 52)).copy()
+    assert retrieval.first_alarms(model, quiet, BURN_IN + 1) == [None]
+
+
+def test_direction_comes_from_onset_to_raising_not_the_last_sample(monkeypatch):
+    n, k = 100, 8  # XMEAS(9)
+    pv, c, z = np.ones((1, n)), np.zeros((1, n, 52)), np.zeros((1, n, 52))
+    pv[0, 59:] = 0.001
+    c[0, :, k] = 5.0
+    z[0, 59:62, k] = [3.0, 3.0, -1.0]  # onset 60, raised 62: mean high, raising sample low
+    monkeypatch.setattr(retrieval, "score_all", lambda model, x: (z, pv, c))
+    (got,) = retrieval.first_alarms(None, np.zeros((1, n, 52)), BURN_IN + 1)
+    assert (got["onset"], got["raised"]) == (60, 62)
+    assert got["items"][0][:2] == ["XMEAS(9)", "HI"] and got["lookup"][0] == "ARR-XMEAS(9)-HI"
