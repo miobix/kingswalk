@@ -40,11 +40,3 @@ patches:
       - op: replace
         path: /spec/template/spec/containers/0/env/2
         value: {name: LLM_URL, value: "http://vllm:8000/v1/chat/completions"}
-  - target: {kind: Deployment, name: triage-dispatch}
-    patch: |
-      - op: add
-        path: /spec/template/spec/containers/0/command/-
-        value: --shadow-target
-      - op: add
-        path: /spec/template/spec/containers/0/command/-
-        value: triage-shadow:50051

@@ -1,25 +1,27 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 16 on branch `unit-16-monitoring`: monitoring, PR open. It closes cycle 3.
+**Phase:** cycle 3 closed on branch `cycle-3-end` (held-out read, two fixes measured on tune, hardening pass), PR open.
 
-Cycle 3: one command (`deploy/k3d.sh up`) runs the whole stack on k3d from Kustomize manifests on a GPU-ready node
-image; a simulator run in the cluster is detected and triaged. The event log is split into daily partitions dropped
-after 7 days, a nightly backup proves it restores, and the detector forgets plants silent for a day. CI runs the same
-stack on stock k3s. The GPU is scheduled in the cluster and `deploy/k3d.sh llm on` brings triage's explanations
-in-cluster. Unit 14 measured the scaling curve (knee 2,000 / 4,000 / 6,000 plants at 1 / 2 / 4 detector replicas),
-chose a CPU HPA over KEDA under a pre-registered rule, and put the GPU's cap at about 1.66 explanations/s. Unit 15
-puts new triage builds live only through `deploy/k3d.sh rollout TAG` (Argo Rollouts: shadow pod and accuracy gate,
-then one pod of four on live alarms). Unit 16 adds Prometheus, Alertmanager and Grafana in the cluster, nine alert
-rules tested by promtool in CI with a runbook, a canary step that holds a build slower than the 10 s HIGH SLO (a
-known-slow build was held, a good one promoted), and drills that prove the ingest and DLQ alerts fire and clear.
+Built: cycle 3 (local Kubernetes: `deploy/k3d.sh up` runs the stack on k3d with the GPU scheduled; daily event_log
+partitions kept 7 days and a nightly backup that proves it restores; CI on stock k3s; detector on a CPU HPA, knee
+2,000 / 4,000 / 6,000 plants at 1 / 2 / 4 replicas; triage builds go live only through `deploy/k3d.sh rollout TAG`,
+a shadow accuracy gate then a one-pod canary; Prometheus, Alertmanager and Grafana with nine promtool-tested alerts, a
+runbook and drills). On held-out in the cluster, live answers equal batch on all 1,690 cases and the HIGH first
+answer p95 is 2.6 s. Cycle 2 (compose: Kafka, streaming detection, gRPC triage, LLM explanations under load, load
+test, 833 samples/s) and cycle 1 (simulator, Rieth loader and splits, detection benchmark, fault specialist, gate G1).
 
-Built before: cycle 2 (compose: Kafka, event log with replay, streaming detection, gRPC triage, LLM explanations
-under load, load test; on held-out, live answers equal offline on all 1,690 cases; capacity 833 samples/s on this
-machine) and cycle 1 (simulator, Rieth loader and splits, detection benchmark, fault specialist, gate G1).
+**Open:**
+- Explanation latency regressed in the cluster (HIGH LLM p95 31.7 s on tune, 73 s on held-out, 23.4 s in cycle 2):
+  needs its own look on tune.
+- Eval reads in the cluster must be kept with `deploy/k3d.sh backup <tag>`; `backups/k3d/keep/` is never pruned
+  automatically (3.7 GB, about 1 GB per kept read; prune by hand per SPEC, or move old dumps off this PC).
+- Compose's database keeps 3.3 M load-test rows (deletable by run id).
+- From the hardening pass, not done: cap the cluster's event_log by size as well as days (a week like unit 14's would
+  exceed the 20 Gi PVC); a TTL on the Rollout's gate/share Jobs; prune old `kingswalk-triage:<tag>` images; raise
+  Postgres `max_wal_size`; compose services that crash on a cold start wait for their dependencies.
+- README: add a scope note. The service count is far more than the task needs (one process reading the simulator,
+  writing Postgres and calling the models gives the same labels; the k3d tune read equals batch on 340 of 340). The
+  streaming, serving, cluster, release and monitoring layers were added on purpose to practise them, one per cycle.
+  Say it plainly, never as a list of pattern names (rule 7).
 
-**Open:** compose's database keeps 3.3 M load-test rows (deletable by run id); any eval read run in the cluster must
-be kept with `deploy/k3d.sh backup <tag>` (retention deletes its rows after 7 days); `backups/k3d/keep/` is not
-rotated (about 2.5 GB). The cluster's ingest pod runs the image from before replay's `--skip-invalid` until the next
-`up`. KEDA stays installed in the cluster from unit 14 (unused).
-
-**Next:** cycle 3 end (held-out read, hardening pass), then unit 17.
+**Next unit:** unit 17.

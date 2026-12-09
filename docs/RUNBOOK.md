@@ -91,7 +91,7 @@ first kind; the second would only dead-letter again.
 
 ## TriageHighSlow
 
-**Means:** p95 of the first specialist (or shed) answer to HIGH alarms is over 10 s for 2 min, measured from when an
+**Means:** p95 of the first (specialist) answer to HIGH alarms is over 10 s for 2 min, measured from when an
 answer was possible (the window's last sample, or the alarm's raising sample, stored).
 **Impact:** operators wait past the SLO for HIGH triage.
 

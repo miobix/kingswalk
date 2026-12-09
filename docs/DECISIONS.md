@@ -666,3 +666,141 @@
   until someone decides. The always-skip mutant fails the test.
 - Process: one multi-anchor edit to `drill.py` was a heredoc replacement script (rule 6); it applied cleanly. Suite
   138 passed, 6 skipped.
+
+## 2026-12-08 Cycle 3 end: held-out read in the k3d cluster, settings fixed before reading (user)
+- **Which read:** cycle 3 changed no code that decides a label (detection, specialist and G1 unchanged in their
+  label paths since the cycle 2 close), so the batch held-out reads are not repeated. The read is cycle 2's live
+  triage read on `held_out` (2,100 plants, Rieth testing runs 401-500 per the splits, 960 samples), rerun through the
+  k3d cluster: 4 triage replicas under the Rollout, detector on its CPU HPA, alarm eviction, the explainer's sheds at
+  deadline and on an open circuit, the latency clock from when an answer was possible.
+- **Settings:** `triage_eval replay --half held_out --tag c3-held-out --speed 100 --bootstrap 127.0.0.1:19093` from
+  the host; LLM on (`deploy/k3d.sh llm on`, triage's overlay URL); dispatcher `KINGSWALK_SPEED=100` (Deployment env,
+  not the triage Rollout); triage on its live build `u16-metrics-2`. One run, read once.
+- **Scored exactly as cycle 2** (`triage_eval score --half held_out --tag c3-held-out --speed 100`, cluster database)
+  into `results/triage-held_out-k3d.json`; compared with `results/triage-held_out-specialist-rows.json` (compose,
+  cycle 2) and `results/specialist-held_out.json` (batch). Reported only: alerts that fired during the run (Prometheus
+  `ALERTS`), peak consumer lag, detector replicas, Prometheus's HIGH p95 beside the scorer's.
+- **Before the read:** the tune read rescored from its stored rows is byte-identical to `results/triage-tune.json`.
+- **Lock:** nothing changes because of it; a problem it shows becomes a fix measured on tune or confirm later, logged
+  as seen on held-out. Kept with `deploy/k3d.sh backup c3-held-out`.
+
+## 2026-12-08 Cycle 3 end: held-out read in the k3d cluster (results)
+- Run `c3-held-out` 12:48:47-13:17:41Z (2,016,000 samples), dispatcher idle at 13:18:47, scored into
+  `results/triage-held_out-k3d.json`; kept with `backup c3-held-out`; vLLM off, dispatcher back at 1x after.
+- **Labels identical to cycle 2's compose read:** top-1 0.9065 / 0.9396 / 0.9675 at W 10 / 20 / 40 on 1,690 runs,
+  1,690 of 1,690 equal to batch; pre-trip 1,085 alarms, top-1 0.878 / 0.922 / 0.957; no post-onset alarm 10, missing
+  rows 5 (the same five plants, last samples), onset differs 0. Detector noise lower (pre-onset alarms 39 vs 56,
+  fault-free 16 vs 17, apart 78 vs 81). Dispatcher: 2,931 followed, 0 deadline, 0 failed.
+- **Latency (scorer's clock), cycle 2 compose -> cycle 3 k3d:** wall p95 12.1 -> 7.7 s (W 10), 1.7 -> 8.4 s (W 20),
+  1.4 -> 1.2 s (W 40); max 204 -> 10.5 s; lag p95 6 -> 4 samples, max 101 -> 6; pre-trip wall p50 75.9 -> 1.3 s,
+  p95 191.8 -> 2.6 s. Detector HPA went to 2 replicas; peak lag ingest 2,100, detector 2,812 (alert at 25,000).
+- **LLM (reported only):** HIGH explained 948 (976), llm p95 73.4 s (23.4 s), shed deadline 112, queue full 24, one
+  timeout, 1 contradicted (0); MEDIUM explained 184 (262), shed queue full 1,436, evicted 98, deadline 118, circuit
+  open 10. Worse than cycle 2 on explanation latency.
+- **Alerts fired:** TriageHighLlmSlow 12:57:47-13:09:32 (true: HIGH LLM p95 up to 86.6 s); TriageHighSlow
+  12:59:02-13:01:47 (critical) **with the specialist path's HIGH p95 at 2.78 s**: the rule's `path!="llm"` also
+  counts `shed` answers, observed when the shed notice is sent at the deadline (p95 88.5 s, 102 in that 5 min). No
+  lag, stall, DLQ or ServiceDown alert.
+- **Seen on held-out, not changed here (lock):** (1) TriageHighSlow and the canary's canary-high-p95 count shed
+  notices as first answers; (2) explanation latency regressed (p95 73 s vs 23 s); (3) every alarm stores a failed
+  shadow row when no rollout runs (`shadow_failed` 2,931). Each is fixed and measured on tune later, logged as seen
+  here. Held-out not burned.
+
+## 2026-12-08 Cycle 3 end: two fixes seen on held-out (shed in HIGH p95, shadow rows with no rollout)
+- **Seen on held-out** (`c3-held-out`, entry above); fixed here, measured on tune before they count. Held-out not
+  burned: no threshold, rule or model changes because of a held-out number; both fixes correct what a query or a
+  setting counts, and neither is tuned.
+- **(1) HIGH p95 counts first answers only.** TriageHighSlow and the canary's `canary-high-p95` (with its minimum
+  traffic of 15) now select `path="specialist"` instead of `path!="llm"`: the histogram's paths are `specialist`,
+  `llm` and `shed`, and a shed notice always follows the specialist answer it carries. Threshold (10 s), window and
+  minimum unchanged. This entry is the canary change's pre-registration for the next rollout. promtool test: slow shed
+  observations beside 10-15 s specialist ones leave the alert's p95 at 14.75 s (with shed counted it reads 15 s:
+  the test fails).
+- **(3) The dispatcher follows the shadow only during a rollout.** The local overlay no longer passes
+  `--shadow-target`; the flag defaults to `KINGSWALK_SHADOW_TARGET`, which `deploy/k3d.sh rollout` sets with
+  `KINGSWALK_SPEED=100` (the same dispatcher restart it already made) and removes with the speed restore. Rejected:
+  skipping the shadow when its gRPC channel is not ready, which would turn a shadow that dies mid-gate into missing
+  rows (counted wrong) instead of `UNAVAILABLE` rows (counted unreached), so it changes the gate's reading.
+- (2) explanation latency is not addressed here: it needs its own investigation on tune.
+
+## 2026-12-09 Cycle 3 end: the two held-out fixes measured on tune, settings fixed before reading
+- **What is measured:** the fixes in the entry above, (1) HIGH p95 on `path="specialist"` and (3) the shadow only
+  during a rollout, deployed with `deploy/k3d.sh up` (triage keeps its live build `u16-metrics-2`).
+- **Read A, no rollout:** `triage_eval replay --half tune --tag c3-fix-tune --speed 100 --bootstrap 127.0.0.1:19093`,
+  otherwise the settings of `c3-held-out` (LLM on, dispatcher `KINGSWALK_SPEED=100`); scored with `triage_eval score
+  --half tune --tag c3-fix-tune --speed 100 --out results/triage-tune-k3d.json`. Passes when:
+  (a) labels equal `results/triage-tune.json` (counts, top-1 per W, pre-trip top-1);
+  (b) no `triage_shadow` row for the run's alarms and the dispatcher's `shadow_failed` at 0;
+  (c) TriageHighSlow does not fire while the scorer's HIGH specialist p95 for the run is at or under 10 s.
+  Reported only: the old (`path!="llm"`) and new expressions' peak over the run, LLM latency and sheds.
+- **Read B, during a rollout:** `deploy/k3d.sh rollout c3-fix-noop` with the image `up` built (its serve path is the
+  live build's). Passes when it is promoted with shadow rows on the gate's plants (no `inconclusive` reason) and the
+  dispatcher ends without `KINGSWALK_SHADOW_TARGET`.
+- **If one fails:** the fix is not counted; nothing is tuned on these runs. Both kept with `deploy/k3d.sh backup`.
+
+## 2026-12-09 Cycle 3 end: the two held-out fixes measured on tune (results)
+- **Read A** (`c3-fix-tune`, 05:22:46-05:51:37Z, 403,200 samples, LLM on, dispatcher 100x; dispatcher idle 05:53:43)
+  scored into `results/triage-tune-k3d.json`; kept with `backup c3-fix-tune`. **Passes all three rules:**
+  (a) labels equal `results/triage-tune.json`: counts identical, top-1 0.9176 / 0.9647 / 0.9794 at W 10 / 20 / 40,
+  340 of 340 equal to batch, pre-trip 214 alarms with the same top-1; (b) 586 alarms, 0 `triage_shadow` rows,
+  `shadow_failed` 0 (and `shadow_stored` 0); (c) TriageHighSlow did not fire.
+- **Limit on (1):** tune produced no HIGH shed (HIGH explained 214, shed none), so the old and new p95 expressions read
+  the same here (peak 1.95 s each). Read A shows the new query agrees with the scorer; that shed notices are excluded
+  rests on the promtool test only.
+- **Reported only:** HIGH LLM p95 31.7 s (Prometheus peak 44.2 s; TriageHighLlmSlow 05:32:16-05:35:01, true); MEDIUM
+  explained 123, shed deadline 150, queue full 98. Explanation latency still above cycle 2's 23.4 s; open item (2).
+- **Read B** (`rollout c3-fix-noop`, the `up` image, serve path as the live build): **passes.** Gate pass with 340 of
+  340 plants answered by stable and shadow, 0 unreached, no shadow failures, 0 disagreement at every W (407 pairs);
+  share 15 of 60 (0.25); `canary-high-p95` on the new query 1.6 s with its minimum traffic met; `canary-deadline` 0;
+  PROMOTED. The dispatcher ended without `KINGSWALK_SHADOW_TARGET`; triage now runs `kingswalk-triage:c3-fix-noop`.
+  Kept with `backup c3-fix-noop`.
+- **Outcome:** both fixes count. Held-out not rerun and not burned.
+
+## 2026-12-09 Cycle 3 end: hardening pass
+Checked the k3d cluster and the compose stack after a power loss (09 Dec ~14:10, the cluster and compose came back on
+their own).
+- **Log census (cluster, logs since the restart only; older pod logs were lost):** app 1,146 of 1,150 lines are
+  health checks; detector, ingest and dispatcher one counts line a minute; Kafka reloads `__consumer_offsets` (100
+  partitions, once at start); Redis RDB saves; Grafana routine. Postgres: 74 "checkpoints are occurring too
+  frequently" and 10 cancelled autovacuums, all during the eval reads (proposed: raise `max_wal_size`). Restarts: db,
+  kafka, redis 1-2 each, from the power loss.
+- **Log census (compose):** db's 1,018 error lines are `test_ingest.py`'s injected `bug` constraint (832), duplicate
+  keys and missing partitions from tests (expected); detector (2 tracebacks, Kafka topic create timed out) and triage
+  (5, "the database system is starting up") crashed on the cold start and recovered by restart (proposed: wait for
+  dependencies). Log rotation set (json-file, 10 MB).
+- **Found and fixed: the nightly backup failed after the restart.** The CronJob's catch-up run started before cluster
+  DNS answered (`could not translate host name "db"`), had `backoffLimit: 0`, and left a 0-byte `.part`; retention, with
+  `backoffLimit: 2`, failed once and then passed. Now `backoffLimit: 3` and a `trap` that removes the `.part` on any
+  exit. Proved in the cluster: a copy of the job pointed at a host that does not exist ran 4 attempts, ended Failed and
+  left no `.part`; the same test on the old CronJob left one (removed, with the original). The success path is the
+  same script after the trap; its next run is tonight's.
+- **Fixed: `backups/k3d/keep/` rotated.** `deploy/k3d.sh backup NAME` now keeps the newest 4 named dumps plus every
+  `*-held-out` dump. Safe because retention prunes only event_log: the cluster's `alarm` and `triage` still hold every
+  read (u14 18 runs / 63,198 alarms, u15 4 / 413, u16 4 / 450, gate 7 / 2,849, c3 3 / 3,672), so the newest dump
+  rescores them; what goes is their raw event_log. Removed `pre-u14-rebuild`, `u14-autoscaling`, `u15-gates`,
+  `u16-metrics-1`; 5.0 GB -> 3.7 GB.
+- **Fixed: KEDA uninstalled from the cluster** (unit 14 chose the HPA; no ScaledObject left). Namespace, CRDs and its
+  external-metrics APIService removed; the detector HPA still reads CPU (metrics.k8s.io via metrics-server). `scale
+  keda` stays and reinstalls it from the pinned manifest if a comparison is rerun.
+- **Growth:** cluster db 12 GB of a 20 Gi PVC, nearly all event_log days 06-08 Dec (unit 14-16 load and eval runs;
+  bounded by the 7-day retention, but a week at unit 14's ~5 GB a day would not fit: proposed, cap by size too); compose
+  db 2.7 GB (the 3.3 M load-test rows, already open); 15 finished gate/share Jobs with no TTL; 6 `kingswalk-triage`
+  tags (533 MB each, mostly shared layers). All proposed, not fixed. No stray databases in either.
+- **Pins:** every image by digest or local build, actions by SHA; KEDA and Argo manifests hash-checked. Nothing floating.
+- **Config drift:** the live Prometheus rules and AnalysisTemplate matched the repo after today's `up`.
+- **First run:** the empty-cluster path runs in CI on every PR (`up ci` on stock k3s); not repeated here.
+- **Silent overwrite:** results files and `backup NAME` refuse an existing name (unchanged).
+
+## 2026-12-09 Cycle 3 end: keep/ rotation withdrawn (corrects the hardening pass entry)
+- **Raised by a side agent:** "newest 4" can delete the only copy of a run's raw rows. Correct. The hardening entry's
+  "the newest dump rescores them" is wrong: `triage_eval score`, `gate`, `load` and `flood` join `event_log`, so a run
+  needs its event_log rows, and a newer dump holds them only while the run's days were inside the 7-day retention when
+  that dump was taken. A count-based rule breaks this within a week of reads.
+- **What the rotation deleted is still covered, but one dump is lost:** `c3-fix-noop.dump` (09 Dec 15:26) holds event_log
+  days 02-11 Dec and every `alarm` and `triage` row (checked with `pg_restore -l` and live counts: u14 18 runs /
+  14,448,000 rows, u15 4 / 98,400, u16 75 / 120,002, gate 7, c3 3), so the u14, u15 and u16 dumps were redundant.
+  `pre-u14-rebuild` (648 KB, 06 Dec, a snapshot before a rebuild, cited by no decision) predates that window and is
+  gone; its contents can no longer be checked.
+- **Now:** `deploy/k3d.sh backup NAME` deletes nothing in `keep/`. Pruning is by hand and only for a dump whose runs'
+  event_log days are all in a newer kept dump. Growth (~1 GB per kept read) stays open; moving old dumps off this PC
+  is the user's call. `*-held-out` dumps are never pruned.

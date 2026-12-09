@@ -347,7 +347,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--target", default=f"127.0.0.1:{PORT}", help="dispatch: the triage service")
     p.add_argument("--speed", type=float, default=1, help="dispatch: plant pace in times real time, sets the deadline")
     p.add_argument("--deadline", type=float, help="dispatch: Follow deadline in seconds (default from --speed)")
-    p.add_argument("--shadow-target", help="dispatch: also follow every alarm on this service, rows to triage_shadow")
+    p.add_argument("--shadow-target", default=os.environ.get("KINGSWALK_SHADOW_TARGET") or None,
+                   help="dispatch: also follow every alarm on this service, rows to triage_shadow")
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     metrics.serve()

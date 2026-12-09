@@ -442,11 +442,14 @@
   `retention`, 03:00 UTC) drops whole days older than 7. A database created before this unit keeps its plain table:
   it gains the `day` column (rehearsed on a copy of the compose database: 4,160,682 rows, 0.03 s, no rewrite) and is
   never partitioned or trimmed. A day without a partition is refused (and retried by ingest), never stored elsewhere.
-- **Backups:** CronJob `backup` (03:30 UTC) runs `pg_dump -Fc` into `/var/lib/kingswalk-backups` on the node, which
+- **Backups:** CronJob `backup` (03:30 UTC; up to 3 retries, so a run right after a restart waits out DNS and the
+  database; a failed attempt removes its `.part`) runs `pg_dump -Fc` into `/var/lib/kingswalk-backups` on the node, which
   `deploy/k3d.sh` mounts from `backups/k3d/` on the PC (git-ignored), restores it into a scratch database, fails unless
   the tables match and no table has more rows restored than live, drops the scratch database and keeps the newest 14.
-  `deploy/k3d.sh backup NAME` runs it now and also copies the dump to `backups/k3d/keep/NAME.dump` (outside rotation;
-  refuses an existing name): the rule for any eval read run in the cluster, whose rows retention deletes after 7 days.
+  `deploy/k3d.sh backup NAME` runs it now and also copies the dump to `backups/k3d/keep/NAME.dump` (refuses an existing
+  name; never deleted automatically): the rule for any eval read run in the cluster, whose event_log rows retention
+  deletes after 7 days and which its scoring reads. Pruning `keep/` is by hand, only for a dump whose runs' event_log
+  days are all in a newer kept dump (`pg_restore -l` lists the partitions).
 - **Detector memory:** per-plant state not updated for 24 h (monotonic clock) is evicted, checked once a minute; a
   plant that comes back starts fresh, the same reset as a partition revoke (Redis still blocks repeat alarms).
 - **`deploy/k3d.sh`:** `up [local|ci]` builds the images, creates or starts the cluster, imports the app image (no
@@ -533,7 +536,8 @@
   Service `triage-headless` with gRPC `round_robin`, and the server sets `grpc.max_connection_age_ms` 30,000 so a
   running dispatcher re-resolves and reaches pods added later. The shadow pod is behind its own Service
   `triage-shadow` (selector `role: shadow`) and turns its LLM off from that label (`KINGSWALK_ROLE`, Downward API).
-- **Shadow in the dispatcher:** `triage dispatch --shadow-target triage-shadow:50051` opens a second `Follow` per
+- **Shadow in the dispatcher:** `triage dispatch --shadow-target triage-shadow:50051` (or `KINGSWALK_SHADOW_TARGET`,
+  set by `deploy/k3d.sh rollout` for the rollout only; cycle 3 end) opens a second `Follow` per
   alarm (no wait-for-ready, reconnect backoff at most 5 s); its answers go to `triage_shadow` (same columns as
   `triage`). A failed shadow stream stores a `path = 'failed'` row with the gRPC status. View `triage_disagreement`:
   stable vs shadow fault class per (alarm, window) for the specialist path.
@@ -592,7 +596,7 @@
   | ConsumerLagHigh | ingest or detector over 25,000 behind on `sensor.samples`, for 2 min | warning |
   | ConsumerStalled | ingest, detector or alarm-projection behind with no commit in 2 min, for 1 min | warning |
   | DLQMessage | a `.dlq` topic's end offset beyond its replay group's commit (else its oldest offset) | warning |
-  | TriageHighSlow | HIGH non-LLM answer p95 over 5 min > 10 s, for 2 min | critical |
+  | TriageHighSlow | HIGH specialist answer p95 (shed excluded, cycle 3 end) over 5 min > 10 s, for 2 min | critical |
   | TriageHighLlmSlow | HIGH LLM explanation p95 > 30 s, for 2 min | warning |
   | TriageDeadlineMissed | any dispatcher Follow deadline in the last 5 min | warning |
   | GpuHeldWhileLlmOff | GPU memory > 3 GiB with no vLLM target, for 5 min | warning |
@@ -601,7 +605,7 @@
   `promtool test rules`, `amtool check-config`.
 - **Canary metric step** (AnalysisTemplate `triage-canary-metrics`, Argo's `prometheus` provider), beside
   `triage-canary-share` in the setWeight 25 analysis, on the canary pods only (`pod_hash` from
-  `podTemplateHashValue: Latest`), one reading after 6 min over a 6 min window. **canary-high-p95:** HIGH non-LLM
+  `podTemplateHashValue: Latest`), one reading after 6 min over a 6 min window. **canary-high-p95:** HIGH specialist
   p95 ≤ 10 s passes, > 10 s fails, inconclusive under 15 answers. **canary-deadline:** cancelled / followed ≤ 0.05
   passes, inconclusive under 10 followed. Inconclusive pauses the Rollout; `rollout TAG` treats Paused as a hold (set
   back, exit 2) and prints each metric's phase and value.
@@ -627,3 +631,22 @@
   error and moves past it. Nothing is deleted from the topic (30-day retention).
 - **`docs/RUNBOOK.md`:** one section per alert (meaning, impact, steps), the DLQ one as inspect, decide, replay,
   then `--skip-invalid` on purpose.
+
+## 19. Cycle 3 close: held-out read in the cluster, two fixes, hardening
+- **The read** (settings fixed before reading): cycle 2's live triage read on `held_out` rerun through the k3d
+  cluster (`triage_eval replay --half held_out --tag c3-held-out --speed 100 --bootstrap 127.0.0.1:19093`, LLM on,
+  dispatcher at 100x, triage on its live build, detector on its CPU HPA), scored as cycle 2 into
+  `results/triage-held_out-k3d.json`. Read once; nothing changed because of it.
+  | | W 10 | W 20 | W 40 |
+  |---|---|---|---|
+  | Live top-1, held-out, k3d | 0.907 | 0.940 | 0.967 |
+  | Live top-1, held-out, compose (cycle 2) | 0.907 | 0.940 | 0.967 |
+  | System delay p95, k3d / compose | 7.7 / 12.1 s | 8.4 / 1.7 s | 1.2 / 1.4 s |
+  1,690 of 1,690 equal to batch; pre-trip first answer p95 2.6 s (192 s in compose); HIGH explanation p95 73 s (23 s).
+- **Two fixes seen there, measured on tune** (`results/triage-tune-k3d.json`, `results/gate-c3-fix-noop.json`):
+  TriageHighSlow and `canary-high-p95` count `path="specialist"` only (shed notices excluded); the dispatcher follows
+  the shadow only during `deploy/k3d.sh rollout` (`KINGSWALK_SHADOW_TARGET`, set and removed by it). The tune read in
+  the cluster equals the compose tune read on every label and stores no shadow row; a no-op rollout was promoted with
+  all 340 plants answered by the shadow.
+- **Hardening:** backup CronJob `backoffLimit: 3` and its `.part` removed on any exit; KEDA uninstalled from the
+  cluster (`scale keda` reinstalls it); `backups/k3d/keep/` pruned by hand only.

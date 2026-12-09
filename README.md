@@ -292,6 +292,10 @@ and 96.7% at 30 minutes, 1 hour and 2 hours after the alarm), no sample was lost
 a different fault. That load is above what this machine handles (see above), so the detector fell behind and the
 first answer to a HIGH alarm took 192 s (95th percentile) against a 10 s target.
 
+The same read rerun on the local Kubernetes cluster, with the detector scaling itself out, gives identical answers on
+all 1,690 cases, and the first answer to a HIGH alarm took 2.6 s (95th percentile). Explanations got slower there (95th
+percentile 73 s against 23 s), which is still open.
+
 ## Docs
 `docs/STATUS.md` (current state), `docs/SPEC.md` (what has been built), `docs/DECISIONS.md` (why), `docs/DATA.md`
 (data sources, terms, citations), `docs/RUNBOOK.md` (what to do when an alert fires).
