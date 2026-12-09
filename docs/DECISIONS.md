@@ -722,3 +722,18 @@
   skipping the shadow when its gRPC channel is not ready, which would turn a shadow that dies mid-gate into missing
   rows (counted wrong) instead of `UNAVAILABLE` rows (counted unreached), so it changes the gate's reading.
 - (2) explanation latency is not addressed here: it needs its own investigation on tune.
+
+## 2026-12-09 Cycle 3 end: the two held-out fixes measured on tune, settings fixed before reading
+- **What is measured:** the fixes in the entry above, (1) HIGH p95 on `path="specialist"` and (3) the shadow only
+  during a rollout, deployed with `deploy/k3d.sh up` (triage keeps its live build `u16-metrics-2`).
+- **Read A, no rollout:** `triage_eval replay --half tune --tag c3-fix-tune --speed 100 --bootstrap 127.0.0.1:19093`,
+  otherwise the settings of `c3-held-out` (LLM on, dispatcher `KINGSWALK_SPEED=100`); scored with `triage_eval score
+  --half tune --tag c3-fix-tune --speed 100 --out results/triage-tune-k3d.json`. Passes when:
+  (a) labels equal `results/triage-tune.json` (counts, top-1 per W, pre-trip top-1);
+  (b) no `triage_shadow` row for the run's alarms and the dispatcher's `shadow_failed` at 0;
+  (c) TriageHighSlow does not fire while the scorer's HIGH specialist p95 for the run is at or under 10 s.
+  Reported only: the old (`path!="llm"`) and new expressions' peak over the run, LLM latency and sheds.
+- **Read B, during a rollout:** `deploy/k3d.sh rollout c3-fix-noop` with the image `up` built (its serve path is the
+  live build's). Passes when it is promoted with shadow rows on the gate's plants (no `inconclusive` reason) and the
+  dispatcher ends without `KINGSWALK_SHADOW_TARGET`.
+- **If one fails:** the fix is not counted; nothing is tuned on these runs. Both kept with `deploy/k3d.sh backup`.
