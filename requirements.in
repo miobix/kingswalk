@@ -10,5 +10,3 @@ protobuf==7.36.2
 redis==8.2.0
 grpcio==1.86.0
 prometheus-client==0.26.0
-onnxruntime==1.32.0
-tokenizers==0.23.3

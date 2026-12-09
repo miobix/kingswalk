@@ -1189,3 +1189,8 @@ their own).
   are scored.
 - **Record text not used beyond retrieval.** Procedure search uses lookup; what the agent does with the record it
   finds is the next unit's work.
+- **Embedding libraries moved to dev (side-agent note, before merge).** `onnxruntime` and `tokenizers` (with
+  huggingface-hub and hf-xet) were added to `requirements.in` for the dense score, so they shipped in the app image.
+  Lookup won and no service calls the model, so they now sit in `requirements-dev.in` (scoring and tests only);
+  `kingswalk.embed` imports them only when the model is loaded, so the image imports it without them. If the agent
+  ever serves the model, they move back by a new decision.
