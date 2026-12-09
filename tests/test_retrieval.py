@@ -145,3 +145,77 @@ def test_component_letters_are_their_own_tokens_and_the_article_is_not():
                                                                           "comph", "3d", "2f"]
     docs = [("x", "A feed valve stuck"), ("y", "a valve on a line"), ("z", "D feed valve stuck")]
     assert retrieval.BM25(docs).rank("A feed valve", 1) == ["x"]
+
+
+@pytest.fixture
+def conn(db_url):
+    from kingswalk import db, graph
+    with db.connect(db_url) as c:
+        graph.load(c, json.loads(graph.GRAPH.read_text(encoding="utf-8")))
+        yield c
+
+
+def test_candidates_carry_the_fewest_pipe_hops_and_loop_crossings(conn):
+    # hand-traced on data/plant_graph.json: XMEAS(9) -> CTRL18 -> CTRL10 -> XMV(10) crosses two controllers
+    got = retrieval.candidates(conn, ["XMEAS(9)"])
+    assert {t: got[t] for t in ("XMEAS(9)", "XMEAS(7)", "XMV(10)", "XMEAS(21)", "XMEAS(23)", "XMV(3)", "XMEAS(1)",
+                                "XMEAS(15)", "XMEAS(5)")} == {
+        "XMEAS(9)": (0, 0), "XMEAS(7)": (0, 0), "XMV(10)": (0, 2), "XMEAS(21)": (0, 2), "XMEAS(23)": (1, 0),
+        "XMV(3)": (2, 0), "XMEAS(1)": (2, 0), "XMEAS(15)": (2, 0), "XMEAS(5)": (2, 0)}
+    assert "XMV(6)" not in got and "XMEAS(10)" not in got
+
+
+def test_candidate_sets_on_tune_match_the_count_logged_before_any_score(conn):
+    # DECISIONS 2026-12-09 "candidate count before any score": a separate pure-Python walk over the graph file
+    cases = json.loads((retrieval.RESULTS / "retrieval-cases-tune.json").read_text(encoding="utf-8"))["cases"]
+    pools = [retrieval.candidates(conn, c["signals"]) for c in cases]
+    sizes = sorted(len(p) for p in pools)
+    assert (sizes[0], float(np.median(sizes)), sizes[-1]) == (31, 40.0, 50)
+    left = {}
+    for p in pools:
+        for t in set(retrieval.SIGNAL_TAGS) - set(p):
+            left[t] = left.get(t, 0) + 1
+    assert left == {**dict.fromkeys(["XMV(6)", "XMEAS(10)", *[f"XMEAS({i})" for i in range(29, 37)]], 322),
+                    "XMV(10)": 277, "XMEAS(21)": 277, "XMV(11)": 186, "XMEAS(22)": 186,
+                    **dict.fromkeys(["XMV(8)", "XMEAS(17)", *[f"XMEAS({i})" for i in range(37, 42)]], 12)}
+
+
+def test_rank_by_mean_z_then_hops_then_crossings_and_the_no_graph_floor_takes_all_signals():
+    z = [0.0] * 52
+    i = retrieval.SIGNAL_TAGS.index
+    z[i("XMEAS(1)")], z[i("XMEAS(9)")], z[i("XMV(10)")], z[i("XMEAS(12)")] = -2.0, 1.0, 1.0, 5.0
+    pool = {"XMV(10)": (0, 2), "XMEAS(1)": (2, 0), "XMEAS(9)": (0, 0)}
+    assert retrieval.ranked(z, pool) == ["ARR-XMEAS(1)-LO", "ARR-XMEAS(9)-HI", "ARR-XMV(10)-HI"]
+    # equal |z|: fewer hops, then fewer crossings, beat tag order
+    tie = [1.0] * 52
+    assert retrieval.ranked(tie, {"XMEAS(2)": (3, 0), "XMEAS(30)": (1, 4), "XMV(1)": (1, 0)}) == [
+        "ARR-XMV(1)-HI", "ARR-XMEAS(30)-HI", "ARR-XMEAS(2)-HI"]
+    floor = retrieval.ranked(z)
+    assert len(floor) == 52 and floor[:4] == ["ARR-XMEAS(12)-HI", "ARR-XMEAS(1)-LO", "ARR-XMEAS(9)-HI",
+                                              "ARR-XMV(10)-HI"]
+    assert floor[4] == "ARR-XMEAS(2)-HI"  # zero counts as high, ties in tag order
+
+
+def test_window_means_refuse_a_case_the_detector_no_longer_raises(monkeypatch):
+    x = signals()
+    monkeypatch.setitem(retrieval.SPLITS, "tune", ("faulty_testing", FAULT_AT))
+    monkeypatch.setattr(retrieval, "split_runs", lambda split, name, d, f: (np.array([1]), x))
+    (g,) = retrieval.first_alarms(alarms.Model.load(), x, FAULT_AT + 1)
+    case = {"fault": 6, "run": 1, **{k: v for k, v in g.items() if k != "mean_z"}}
+    got = retrieval.window_means(Path("."), {"split": "tune", "cases": [case]})
+    model = alarms.Model.load()
+    want = ((x[0, g["onset"] - 1:g["raised"]] - model.mu) / model.sd).mean(axis=0)
+    assert np.allclose(got[6, 1], want, rtol=1e-12, atol=0)
+    case["signals"] = g["signals"][::-1]
+    with pytest.raises(SystemExit):
+        retrieval.window_means(Path("."), {"split": "tune", "cases": [case]})
+
+
+def test_score_reports_root_unit_match_for_every_arm_with_extra_arms(tmp_path):
+    gf = tmp_path / "gold.json"
+    gf.write_text(json.dumps({"faults": {"6": {"records": ["ARR-XMEAS(1)-LO"], "units": ["FEED-A"]}}}))
+    built = {"split": "tune", "priority": "MEDIUM", "cases": [
+        {"fault": 6, "apart": False, "lookup": ["ARR-XMEAS(7)-HI"]}]}
+    res = retrieval.score(built, gf, extra={"trace": [["ARR-XMEAS(1)-LO"]]})
+    assert res["main"]["trace"]["recall@1"] == 1.0 and res["main"]["lookup"]["recall@1"] == 0.0
+    assert res["main"]["root_unit"] == {"lookup": 0.0, "most_common": 1.0, "trace": 1.0}  # XMEAS(1) sits on FEED-A

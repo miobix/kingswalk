@@ -4,12 +4,13 @@ per run at its first post-onset detector alarm, each carrying the query made fro
 import argparse
 import hashlib
 import json
+import math
 import re
 from pathlib import Path
 
 import numpy as np
 
-from kingswalk import query
+from kingswalk import db, graph, query
 from kingswalk.alarms import MODEL_SHA256, TOP, Alarmer, Model
 from kingswalk.detect import ALPHA, BURN_IN, CONSECUTIVE, NAIVE_H, first_alarm, p_values
 from kingswalk.evalset import OBSERVABLE, SPLITS
@@ -59,7 +60,7 @@ def first_alarms(model: Model, x: np.ndarray, start: int) -> list[dict | None]:
         q = query.make(signals, "detector", z[r, o - 1:raised])
         out.append({"onset": o, "raised": raised, "signals": signals,
                     "items": [[i.tag, i.direction, i.unit] for i in q.items], "lookup": query.lookup(q),
-                    "text": query.text(q)})
+                    "text": query.text(q), "mean_z": z[r, o - 1:raised].mean(axis=0).tolist()})
     return out
 
 
@@ -72,7 +73,8 @@ def build(rieth_dir: Path, split: str = "tune") -> dict:
         runs, x = split_runs(split, name, rieth_dir, f)
         got = first_alarms(model, x, onset + 1)
         misses[f] = sum(g is None for g in got)
-        cases += [{"fault": f, "run": int(r), "apart": f in APART, **g} for r, g in zip(runs.tolist(), got) if g]
+        cases += [{"fault": f, "run": int(r), "apart": f in APART, **{k: v for k, v in g.items() if k != "mean_z"}}
+                  for r, g in zip(runs.tolist(), got) if g]
     return {"split": split, "split_id": split_id(), "detector_sha256": MODEL_SHA256,
             "graph_sha256": hashlib.sha256(query.GRAPH_FILE.read_bytes()).hexdigest(), "priority": "MEDIUM",
             "fault_onset": onset, "misses": misses, "n": len(cases), "cases": cases}
@@ -92,10 +94,68 @@ def most_common(gold: list[set[str]], k: int = max(KS)) -> list[str]:
     return sorted(count, key=lambda r: (-count[r], r))[:k]
 
 
-def score(built: dict, gold_file: Path = GOLD_FILE, bm25: "BM25 | None" = None, dense=None) -> dict:
+def window_means(rieth_dir: Path, built: dict) -> dict[tuple[int, int], list[float]]:
+    """Each case's mean z over its alarm window, rebuilt from the Rieth runs; refuses a case whose recomputed onset,
+    raising sample or contributors differ from the cases file."""
+    name, onset = SPLITS[built["split"]]
+    model, cases, out = Model.load(), {(c["fault"], c["run"]): c for c in built["cases"]}, {}
+    for f in sorted({f for f, _ in cases}):
+        runs, x = split_runs(built["split"], name, rieth_dir, f)
+        for r, g in zip(runs.tolist(), first_alarms(model, x, onset + 1)):
+            c = cases.get((f, r))
+            if c is None:
+                continue
+            if g is None or (g["onset"], g["raised"], g["signals"]) != (c["onset"], c["raised"], c["signals"]):
+                raise SystemExit(f"fault {f} run {r}: recomputed alarm differs from the cases file")
+            out[f, r] = g["mean_z"]
+    if len(out) != len(cases):
+        raise SystemExit(f"{len(cases) - len(out)} cases have no run in the split")
+    return out
+
+
+def candidates(conn, contributors: list[str]) -> dict[str, tuple[int, int]]:
+    """Signals the upstream trace reaches from the contributors, each with its fewest (pipe hops, loop crossings)
+    (rule in DECISIONS 2026-12-09): loop step on signal edges, pipes upstream from every start's place."""
+    sense = dict(conn.execute("SELECT source, target FROM edge WHERE kind = 'sense'").fetchall())
+    readers: dict[str, list[str]] = {}
+    for s, t in sense.items():
+        readers.setdefault(t, []).append(s)
+    starts = dict.fromkeys(contributors, 0)
+    for t in contributors:
+        for n in graph.trace_nodes(conn, t, "down" if t.startswith("XMEAS") else "up", kinds=["signal"]):
+            if n["id"] in SIGNAL_TAGS:
+                starts[n["id"]] = min(starts.get(n["id"], n["hops"] - 1), n["hops"] - 1)  # controllers on the path
+    best: dict[str, tuple[int, int]] = {}
+    for t, crossings in starts.items():
+        place = sense.get(t, t)
+        for n in [{"id": place, "hops": 0}, *graph.trace_nodes(conn, place, "up")]:
+            for s in [n["id"], *readers.get(n["id"], [])]:
+                if s in SIGNAL_TAGS and (n["hops"], crossings) < best.get(s, (math.inf, math.inf)):
+                    best[s] = (n["hops"], crossings)
+    return best
+
+
+def ranked(mean_z: list[float], pool: dict[str, tuple[int, int]] | None = None) -> list[str]:
+    """Records by |mean z|, ties by fewer pipe hops, fewer loop crossings, tag order; no pool is the no-graph floor
+    (all 52 signals)."""
+    pool = pool if pool is not None else dict.fromkeys(SIGNAL_TAGS, (0, 0))
+    i = SIGNAL_TAGS.index
+    order = sorted(pool, key=lambda t: (-abs(mean_z[i(t)]), *pool[t], i(t)))
+    return [f"ARR-{t}-{'HI' if mean_z[i(t)] >= 0 else 'LO'}" for t in order]
+
+
+def unit_of(record: str) -> str:
+    return query.graph()[1][record[len("ARR-"):].rsplit("-", 1)[0]]
+
+
+def score(built: dict, gold_file: Path = GOLD_FILE, bm25: "BM25 | None" = None, dense=None,
+          extra: dict[str, list[list[str]]] | None = None) -> dict:
     """Lookup, the most-common-record floor and (given indexes) BM25 and the dense retriever on the query text,
-    recall@k for faults 1-14 and, apart, 16-20 (D2); per fault at @3."""
-    gold = {int(f): set(v["records"]) for f, v in json.loads(gold_file.read_text(encoding="utf-8"))["faults"].items()}
+    recall@k for faults 1-14 and, apart, 16-20 (D2); per fault at @3. extra: more arms, one ranked list per case in
+    the cases' order; with it, each arm's root-unit match (its top-1 record's unit in the gold's units)."""
+    entries = json.loads(gold_file.read_text(encoding="utf-8"))["faults"]
+    gold = {int(f): set(v["records"]) for f, v in entries.items()}
+    units = {int(f): set(v.get("units", ())) for f, v in entries.items()}
     out = {"split": built["split"], "priority": built["priority"], "cases_sha256": built.get("_sha256")}
     if bm25 is not None:
         out["corpus"] = {"docs": len(bm25.ids), "sha256": bm25.sha256, "k1": BM25_K1, "b": BM25_B}
@@ -103,10 +163,13 @@ def score(built: dict, gold_file: Path = GOLD_FILE, bm25: "BM25 | None" = None, 
         from kingswalk.embed import REPO, REVISION
         out["dense"] = {"model": REPO, "revision": REVISION, "docs": len(dense.ids)}
     for group, apart in (("main", False), ("apart_16_20", True)):
-        cs = [c for c in built["cases"] if c["apart"] == apart]
+        idx = [j for j, c in enumerate(built["cases"]) if c["apart"] == apart]
+        cs = [built["cases"][j] for j in idx]
         g = [gold[c["fault"]] for c in cs]
         floor = most_common(g)
         arms = {"lookup": [c["lookup"] for c in cs], "most_common": [floor] * len(cs)}
+        for name, lists in (extra or {}).items():
+            arms[name] = [lists[j] for j in idx]
         if bm25 is not None:
             arms["bm25"] = [bm25.rank(c["text"], max(KS)) for c in cs]
         if dense is not None:
@@ -117,6 +180,9 @@ def score(built: dict, gold_file: Path = GOLD_FILE, bm25: "BM25 | None" = None, 
                       "recall@3_by_fault": {a: {f: recall([x for x, c in zip(r, cs) if c["fault"] == f],
                                                           [gold[f]] * sum(c["fault"] == f for c in cs), 3)
                                                 for f in faults} for a, r in arms.items()}}
+        if extra is not None:
+            out[group]["root_unit"] = {a: float(np.mean([unit_of(r[0]) in units[c["fault"]] for r, c in zip(rs, cs)])) if cs else float("nan")
+                                       for a, rs in arms.items()}
     return out
 
 
@@ -213,7 +279,28 @@ def main(argv: list[str] | None = None) -> None:
     sc.add_argument("--out", type=Path, default=RESULTS)
     sc.add_argument("--dense", action="store_true", help="add the dense retriever (pinned weights, CPU)")
     sc.add_argument("--lookup-only", action="store_true", help="lookup and the most-common floor only")
+    sc.add_argument("--trace", action="store_true", help="trace + rank and the no-graph floor (db with the graph)")
+    sc.add_argument("--rieth", type=Path, default=Path("data/local/rieth"))
     a = p.parse_args(argv)
+    if a.cmd == "score" and a.trace:
+        raw = (a.out / f"retrieval-cases-{a.split}.json").read_bytes()
+        built = {**json.loads(raw), "_sha256": hashlib.sha256(raw).hexdigest()}
+        means = window_means(a.rieth, built)
+        with db.connect() as conn:
+            pools = [candidates(conn, c["signals"]) for c in built["cases"]]
+        m = [means[c["fault"], c["run"]] for c in built["cases"]]
+        res = score(built, extra={"no_graph": [ranked(z) for z in m],
+                                  "trace": [ranked(z, pool) for z, pool in zip(m, pools)]})
+        res["candidates"] = {"min": min(map(len, pools)), "median": float(np.median([len(x) for x in pools])),
+                             "max": max(map(len, pools))}
+        digest = write_once(a.out / f"retrieval-trace-{a.split}.json", json.dumps(res, indent=1).encode() + b"\n")
+        for grp in ("main", "apart_16_20"):
+            r = res[grp]
+            print(grp, r["n"], {arm: [round(r[arm][f"recall@{k}"], 3) for k in KS]
+                                for arm in ("lookup", "most_common", "no_graph", "trace")},
+                  "root_unit", {arm: round(v, 3) for arm, v in r["root_unit"].items()})
+        print("candidates", res["candidates"], f"sha256 {digest[:12]}")
+        return
     if a.cmd == "score":
         raw = (a.out / f"retrieval-cases-{a.split}.json").read_bytes()
         dense = None
