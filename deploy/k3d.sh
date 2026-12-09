@@ -226,7 +226,7 @@ smoke() {
 }
 
 # Runs the nightly backup now: dump to backups/k3d/, restore check in a scratch database. With a name, the dump is
-# also kept in backups/k3d/keep/, which rotation never touches (an eval read's rows outlive the 7-day retention).
+# also kept in backups/k3d/keep/ (an eval read's rows outlive the 7-day retention): newest 4 there, *-held-out kept.
 backup() {
   local job="backup-$(date +%s)" name=${1:-}
   k create job "$job" --from=cronjob/backup >/dev/null
@@ -237,6 +237,9 @@ backup() {
     [ ! -e "backups/k3d/keep/$name.dump" ] || { echo "backups/k3d/keep/$name.dump exists"; return 1; }
     cp "$(ls -1t backups/k3d/kingswalk-*.dump | head -n1)" "backups/k3d/keep/$name.dump"
     echo "kept: backups/k3d/keep/$name.dump"
+    ls -1t backups/k3d/keep/*.dump | grep -v -- '-held-out\.dump$' | tail -n +5 | while read -r f; do
+      rm -f -- "$f" && echo "rotated out: $f"
+    done
   fi
 }
 

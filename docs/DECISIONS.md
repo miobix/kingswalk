@@ -755,3 +755,38 @@
   PROMOTED. The dispatcher ended without `KINGSWALK_SHADOW_TARGET`; triage now runs `kingswalk-triage:c3-fix-noop`.
   Kept with `backup c3-fix-noop`.
 - **Outcome:** both fixes count. Held-out not rerun and not burned.
+
+## 2026-12-09 Cycle 3 end: hardening pass
+Checked the k3d cluster and the compose stack after a power loss (09 Dec ~14:10, the cluster and compose came back on
+their own).
+- **Log census (cluster, logs since the restart only; older pod logs were lost):** app 1,146 of 1,150 lines are
+  health checks; detector, ingest and dispatcher one counts line a minute; Kafka reloads `__consumer_offsets` (100
+  partitions, once at start); Redis RDB saves; Grafana routine. Postgres: 74 "checkpoints are occurring too
+  frequently" and 10 cancelled autovacuums, all during the eval reads (proposed: raise `max_wal_size`). Restarts: db,
+  kafka, redis 1-2 each, from the power loss.
+- **Log census (compose):** db's 1,018 error lines are `test_ingest.py`'s injected `bug` constraint (832), duplicate
+  keys and missing partitions from tests (expected); detector (2 tracebacks, Kafka topic create timed out) and triage
+  (5, "the database system is starting up") crashed on the cold start and recovered by restart (proposed: wait for
+  dependencies). Log rotation set (json-file, 10 MB).
+- **Found and fixed: the nightly backup failed after the restart.** The CronJob's catch-up run started before cluster
+  DNS answered (`could not translate host name "db"`), had `backoffLimit: 0`, and left a 0-byte `.part`; retention, with
+  `backoffLimit: 2`, failed once and then passed. Now `backoffLimit: 3` and a `trap` that removes the `.part` on any
+  exit. Proved in the cluster: a copy of the job pointed at a host that does not exist ran 4 attempts, ended Failed and
+  left no `.part`; the same test on the old CronJob left one (removed, with the original). The success path is the
+  same script after the trap; its next run is tonight's.
+- **Fixed: `backups/k3d/keep/` rotated.** `deploy/k3d.sh backup NAME` now keeps the newest 4 named dumps plus every
+  `*-held-out` dump. Safe because retention prunes only event_log: the cluster's `alarm` and `triage` still hold every
+  read (u14 18 runs / 63,198 alarms, u15 4 / 413, u16 4 / 450, gate 7 / 2,849, c3 3 / 3,672), so the newest dump
+  rescores them; what goes is their raw event_log. Removed `pre-u14-rebuild`, `u14-autoscaling`, `u15-gates`,
+  `u16-metrics-1`; 5.0 GB -> 3.7 GB.
+- **Fixed: KEDA uninstalled from the cluster** (unit 14 chose the HPA; no ScaledObject left). Namespace, CRDs and its
+  external-metrics APIService removed; the detector HPA still reads CPU (metrics.k8s.io via metrics-server). `scale
+  keda` stays and reinstalls it from the pinned manifest if a comparison is rerun.
+- **Growth:** cluster db 12 GB of a 20 Gi PVC, nearly all event_log days 06-08 Dec (unit 14-16 load and eval runs;
+  bounded by the 7-day retention, but a week at unit 14's ~5 GB a day would not fit: proposed, cap by size too); compose
+  db 2.7 GB (the 3.3 M load-test rows, already open); 15 finished gate/share Jobs with no TTL; 6 `kingswalk-triage`
+  tags (533 MB each, mostly shared layers). All proposed, not fixed. No stray databases in either.
+- **Pins:** every image by digest or local build, actions by SHA; KEDA and Argo manifests hash-checked. Nothing floating.
+- **Config drift:** the live Prometheus rules and AnalysisTemplate matched the repo after today's `up`.
+- **First run:** the empty-cluster path runs in CI on every PR (`up ci` on stock k3s); not repeated here.
+- **Silent overwrite:** results files and `backup NAME` refuse an existing name (unchanged).

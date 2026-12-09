@@ -14,7 +14,7 @@ first every session, if present.
 - k3d (beside compose): `deploy/k3d.sh up` (GPU node image, `deploy/k8s/local`; API 127.0.0.1:8030), `smoke`, `down`
   (stops, keeps data); `delete-with-data` erases the cluster's volumes. `up ci` = stock k3s + `deploy/k8s/ci` (CI job).
   Cluster event_log keeps 7 days; nightly dumps land in `backups/k3d/` (newest 14). After any eval read in the cluster:
-  `deploy/k3d.sh backup <tag>` (kept in `backups/k3d/keep/`). Retention by hand: `python -m kingswalk.db retention`.
+  `deploy/k3d.sh backup <tag>` (kept in `backups/k3d/keep/`: newest 4, `*-held-out` always). Retention by hand: `python -m kingswalk.db retention`.
   GPU: `llm on|off` scales vLLM (0 by default; `up` resets it to 0; compose's vLLM stopped first), `smoke llm` checks
   explanations in-cluster. Weights: Job `weights` into PVC `hf-weights` (delete the Job before changing the revision).
   Detector: CPU HPA by default (local overlay); `scale fixed N|hpa|keda` switches it (re-applying the overlay restores

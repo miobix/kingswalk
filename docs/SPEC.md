@@ -442,11 +442,14 @@
   `retention`, 03:00 UTC) drops whole days older than 7. A database created before this unit keeps its plain table:
   it gains the `day` column (rehearsed on a copy of the compose database: 4,160,682 rows, 0.03 s, no rewrite) and is
   never partitioned or trimmed. A day without a partition is refused (and retried by ingest), never stored elsewhere.
-- **Backups:** CronJob `backup` (03:30 UTC) runs `pg_dump -Fc` into `/var/lib/kingswalk-backups` on the node, which
+- **Backups:** CronJob `backup` (03:30 UTC; up to 3 retries, so a run right after a restart waits out DNS and the
+  database; a failed attempt removes its `.part`) runs `pg_dump -Fc` into `/var/lib/kingswalk-backups` on the node, which
   `deploy/k3d.sh` mounts from `backups/k3d/` on the PC (git-ignored), restores it into a scratch database, fails unless
   the tables match and no table has more rows restored than live, drops the scratch database and keeps the newest 14.
-  `deploy/k3d.sh backup NAME` runs it now and also copies the dump to `backups/k3d/keep/NAME.dump` (outside rotation;
-  refuses an existing name): the rule for any eval read run in the cluster, whose rows retention deletes after 7 days.
+  `deploy/k3d.sh backup NAME` runs it now and also copies the dump to `backups/k3d/keep/NAME.dump` (refuses an existing
+  name), then keeps the newest 4 there plus every `*-held-out` dump: the rule for any eval read run in the cluster,
+  whose event_log rows retention deletes after 7 days. Its `alarm` and `triage` rows are never pruned, so a newer dump
+  still rescores it.
 - **Detector memory:** per-plant state not updated for 24 h (monotonic clock) is evicted, checked once a minute; a
   plant that comes back starts fresh, the same reset as a partition revoke (Redis still blocks repeat alarms).
 - **`deploy/k3d.sh`:** `up [local|ci]` builds the images, creates or starts the cluster, imports the app image (no

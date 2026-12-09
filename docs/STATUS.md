@@ -18,8 +18,15 @@ under load, load test; on held-out, live answers equal offline on all 1,690 case
 machine) and cycle 1 (simulator, Rieth loader and splits, detection benchmark, fault specialist, gate G1).
 
 **Open:** compose's database keeps 3.3 M load-test rows (deletable by run id); any eval read run in the cluster must
-be kept with `deploy/k3d.sh backup <tag>` (retention deletes its rows after 7 days); `backups/k3d/keep/` is not
-rotated (about 2.5 GB). The cluster's ingest pod runs the image from before replay's `--skip-invalid` until the next
-`up`. KEDA stays installed in the cluster from unit 14 (unused).
+be kept with `deploy/k3d.sh backup <tag>` (retention deletes its rows after 7 days). Explanation latency regressed
+in the cluster (HIGH LLM p95 31.7 s on tune, 73 s on held-out, vs 23.4 s in cycle 2): needs its own look on tune.
+**Next:** cycle 3 end docs and PR, then unit 17. Proposed by the cycle 3 hardening pass (not done): cap event_log in
+the cluster by size as well as days (a week of unit 14's load days would exceed the 20 Gi PVC); a TTL on the
+Rollout's gate/share Jobs (15 kept today); prune old `kingswalk-triage:<tag>` images; raise Postgres `max_wal_size`
+(74 "checkpoints too frequent" during eval reads); compose services that crash on a cold start wait for their
+dependencies instead.
 
-**Next:** cycle 3 end (held-out read, hardening pass), then unit 17.
+**README to do:** add a scope note. The service count is far more than the task needs (a single process reading the
+simulator, writing Postgres and calling the models gives the same labels; the k3d tune read equals batch on 340 of
+340). The streaming, serving, cluster, release and monitoring layers were added on purpose to practise them, one per
+cycle. Say this plainly, never as a list of pattern names (rule 7).
