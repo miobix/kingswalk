@@ -4,6 +4,7 @@ per run at its first post-onset detector alarm, each carrying the query made fro
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -18,7 +19,10 @@ from kingswalk.v1.sensor_pb2 import SensorSample
 
 RESULTS = Path(__file__).resolve().parent.parent / "results"
 GOLD_FILE = Path(__file__).resolve().parent.parent / "data" / "gold_faults.json"
+PROCEDURES = Path(__file__).resolve().parent.parent / "procedures"
 KS = (1, 3, 5)
+BM25_K1, BM25_B = 1.2, 0.75  # the textbook values, fixed before any score (DECISIONS)
+TOKEN = re.compile(r"[a-z0-9]+")
 APART = (16, 17, 18, 19, 20)  # gold from the model code (D2), reported apart
 
 
@@ -87,21 +91,73 @@ def most_common(gold: list[set[str]], k: int = max(KS)) -> list[str]:
     return sorted(count, key=lambda r: (-count[r], r))[:k]
 
 
-def score(built: dict, gold_file: Path = GOLD_FILE) -> dict:
-    """Lookup and the most-common-record floor, recall@k for faults 1-14 and, apart, 16-20 (D2)."""
+def score(built: dict, gold_file: Path = GOLD_FILE, bm25: "BM25 | None" = None) -> dict:
+    """Lookup, the most-common-record floor and (given an index) BM25 on the query text, recall@k for faults 1-14
+    and, apart, 16-20 (D2); per fault at @3."""
     gold = {int(f): set(v["records"]) for f, v in json.loads(gold_file.read_text(encoding="utf-8"))["faults"].items()}
     out = {"split": built["split"], "priority": built["priority"], "cases_sha256": built.get("_sha256")}
+    if bm25 is not None:
+        out["corpus"] = {"docs": len(bm25.ids), "sha256": bm25.sha256, "k1": BM25_K1, "b": BM25_B}
     for group, apart in (("main", False), ("apart_16_20", True)):
         cs = [c for c in built["cases"] if c["apart"] == apart]
         g = [gold[c["fault"]] for c in cs]
         floor = most_common(g)
         arms = {"lookup": [c["lookup"] for c in cs], "most_common": [floor] * len(cs)}
-        out[group] = {"n": len(cs), "faults": sorted({c["fault"] for c in cs}), "most_common_list": floor,
+        if bm25 is not None:
+            arms["bm25"] = [bm25.rank(c["text"], max(KS)) for c in cs]
+        faults = sorted({c["fault"] for c in cs})
+        out[group] = {"n": len(cs), "faults": faults, "most_common_list": floor,
                       **{a: {f"recall@{k}": recall(r, g, k) for k in KS} for a, r in arms.items()},
-                      "lookup_recall@3_by_fault": {f: recall([c["lookup"] for c in cs if c["fault"] == f],
-                                                             [gold[f]] * sum(c["fault"] == f for c in cs), 3)
-                                                   for f in sorted({c["fault"] for c in cs})}}
+                      "recall@3_by_fault": {a: {f: recall([x for x, c in zip(r, cs) if c["fault"] == f],
+                                                          [gold[f]] * sum(c["fault"] == f for c in cs), 3)
+                                                for f in faults} for a, r in arms.items()}}
     return out
+
+
+def tokens(text: str) -> list[str]:
+    return TOKEN.findall(text.lower())
+
+
+def corpus(root: Path = PROCEDURES) -> list[tuple[str, str]]:
+    """(id, text): every alarm record (title, causes, consequence, actions, trip limit), every distractor (title,
+    body) and the brief, one chunk per section."""
+    docs = []
+    for line in (root / "records.jsonl").read_text(encoding="utf-8").splitlines():
+        r = json.loads(line)
+        docs.append((r["id"], " ".join([r["title"], *r["cause_candidates"], r["consequence"], *r["operator_action"],
+                                        r["trip_limit"] or ""])))
+    for line in (root / "distractors.jsonl").read_text(encoding="utf-8").splitlines():
+        r = json.loads(line)
+        docs.append((r["id"], " ".join([r["title"], *r["body"]])))
+    chunks = re.split(r"^## ", (root / "brief.md").read_text(encoding="utf-8"), flags=re.M)
+    for i, ch in enumerate(chunks):
+        docs.append((f"BRIEF-{i}", ch))
+    return docs
+
+
+class BM25:
+    """Okapi BM25 over the corpus, k1 and b fixed before any score; ties keep corpus order."""
+
+    def __init__(self, docs: list[tuple[str, str]], k1: float = BM25_K1, b: float = BM25_B):
+        self.ids = [d for d, _ in docs]
+        self.sha256 = hashlib.sha256(json.dumps(docs).encode()).hexdigest()
+        toks = [tokens(t) for _, t in docs]
+        self.vocab = {w: i for i, w in enumerate(sorted({w for t in toks for w in t}))}
+        tf = np.zeros((len(docs), len(self.vocab)))
+        for j, t in enumerate(toks):
+            for w in t:
+                tf[j, self.vocab[w]] += 1
+        n, df = len(docs), (tf > 0).sum(axis=0)
+        idf = np.log(1 + (n - df + 0.5) / (df + 0.5))
+        dl = tf.sum(axis=1, keepdims=True)
+        self.w = idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * dl / dl.mean()))
+
+    def scores(self, text: str) -> np.ndarray:
+        cols = [self.vocab[w] for w in tokens(text) if w in self.vocab]
+        return self.w[:, cols].sum(axis=1)
+
+    def rank(self, text: str, k: int) -> list[str]:
+        return [self.ids[i] for i in np.argsort(-self.scores(text), kind="stable")[:k]]
 
 
 class _Memory(dict):
@@ -151,11 +207,12 @@ def main(argv: list[str] | None = None) -> None:
     a = p.parse_args(argv)
     if a.cmd == "score":
         raw = (a.out / f"retrieval-cases-{a.split}.json").read_bytes()
-        res = score({**json.loads(raw), "_sha256": hashlib.sha256(raw).hexdigest()})
-        digest = write_once(a.out / f"retrieval-lookup-{a.split}.json", json.dumps(res, indent=1).encode() + b"\n")
+        res = score({**json.loads(raw), "_sha256": hashlib.sha256(raw).hexdigest()}, bm25=BM25(corpus()))
+        digest = write_once(a.out / f"retrieval-score-{a.split}.json", json.dumps(res, indent=1).encode() + b"\n")
         for grp in ("main", "apart_16_20"):
             r = res[grp]
-            print(grp, r["n"], {arm: [round(r[arm][f"recall@{k}"], 3) for k in KS] for arm in ("lookup", "most_common")})
+            print(grp, r["n"], {arm: [round(r[arm][f"recall@{k}"], 3) for k in KS]
+                                for arm in ("lookup", "most_common", "bm25")})
         print(f"sha256 {digest[:12]}")
         return
     if a.cmd == "live-check":

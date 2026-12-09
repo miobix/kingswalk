@@ -112,3 +112,27 @@ def test_score_splits_faults_16_20_apart(tmp_path):
     assert res["main"]["n"] == 2 and res["apart_16_20"]["n"] == 1
     assert res["main"]["lookup"] == {"recall@1": 0.0, "recall@3": 0.5, "recall@5": 0.5}
     assert res["main"]["most_common"]["recall@1"] == 1.0 and res["apart_16_20"]["lookup"]["recall@1"] == 1.0
+
+
+def test_corpus_has_every_record_distractor_and_brief_section():
+    docs = retrieval.corpus()
+    ids = [d for d, _ in docs]
+    assert len(ids) == len(set(ids)) == 104 + 104 + 5
+    assert sum(i.startswith("ARR-") for i in ids) == 104 and sum(i.startswith("DIS-") for i in ids) == 104
+    assert all(t.strip() for _, t in docs)
+
+
+def test_bm25_ranks_by_rare_shared_terms_and_keeps_order_on_ties():
+    docs = [("a", "reactor pressure high"), ("b", "reactor level low"), ("c", "stripper steam valve"),
+            ("d", "unrelated words here"), ("e", "unrelated words here")]
+    idx = retrieval.BM25(docs)
+    assert idx.rank("stripper steam", 1) == ["c"]
+    assert idx.rank("reactor pressure", 2) == ["a", "b"]
+    assert idx.rank("nothing matches", 5) == ["a", "b", "c", "d", "e"]
+    s = idx.scores("pressure")
+    assert s[0] > 0 and (s[1:] == 0).all()
+    # Robertson idf with +1 inside the log stays positive; standard k1 and b
+    n, df = 5, 1
+    tf, dl, avg = 1, 3, 3
+    want = np.log(1 + (n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2 * (1 - 0.75 + 0.75 * dl / avg))
+    assert s[0] == pytest.approx(want)
