@@ -78,3 +78,16 @@ def test_direction_comes_from_onset_to_raising_not_the_last_sample(monkeypatch):
     (got,) = retrieval.first_alarms(None, np.zeros((1, n, 52)), BURN_IN + 1)
     assert (got["onset"], got["raised"]) == (60, 62)
     assert got["items"][0][:2] == ["XMEAS(9)", "HI"] and got["lookup"][0] == "ARR-XMEAS(9)-HI"
+
+
+def test_live_check_counts_cases_equal_to_the_streaming_alarm_and_flags_others(monkeypatch):
+    x = signals()
+    monkeypatch.setitem(retrieval.SPLITS, "tune", ("faulty_testing", FAULT_AT))
+    monkeypatch.setattr(retrieval, "OBSERVABLE", [6])
+    monkeypatch.setattr(retrieval, "split_runs", lambda split, name, d, f: (np.array([1]), x))
+    (g,) = retrieval.first_alarms(alarms.Model.load(), x, FAULT_AT + 1)
+    built = {"split": "tune", "n": 1, "cases": [{"fault": 6, "run": 1, **g}]}
+    assert retrieval.live_check(Path("."), built) == {"split": "tune", "cases": 1, "equal": 1, "differ": []}
+    built["cases"][0]["signals"] = g["signals"][::-1]
+    res = retrieval.live_check(Path("."), built)
+    assert res["equal"] == 0 and res["differ"][0]["live"] == (g["onset"], g["signals"])

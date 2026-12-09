@@ -9,11 +9,12 @@ from pathlib import Path
 import numpy as np
 
 from kingswalk import query
-from kingswalk.alarms import MODEL_SHA256, TOP, Model
+from kingswalk.alarms import MODEL_SHA256, TOP, Alarmer, Model
 from kingswalk.detect import ALPHA, BURN_IN, CONSECUTIVE, NAIVE_H, first_alarm, p_values
 from kingswalk.evalset import OBSERVABLE, SPLITS
 from kingswalk.g1 import SIGNAL_TAGS
 from kingswalk.rieth import split_id, split_runs, write_once
+from kingswalk.v1.sensor_pb2 import SensorSample
 
 RESULTS = Path(__file__).resolve().parent.parent / "results"
 APART = (16, 17, 18, 19, 20)  # gold from the model code (D2), reported apart
@@ -70,6 +71,36 @@ def build(rieth_dir: Path, split: str = "tune") -> dict:
             "fault_onset": onset, "misses": misses, "n": len(cases), "cases": cases}
 
 
+class _Memory(dict):
+    def set(self, key, value, ex=None, get=False):
+        prev, self[key] = self.get(key), str(value)
+        return prev if get else True
+
+    def exists(self, key):
+        return int(key in self)
+
+
+def live_check(rieth_dir: Path, built: dict) -> dict:
+    """Replays each case's run through the streaming alarm logic: its first detector alarm opening after the fault
+    must have the case's onset and signals (a false alarm spanning the onset, or a repeat suppressed, would not)."""
+    name, onset = SPLITS[built["split"]]
+    model, cases = Model.load(), {(c["fault"], c["run"]): c for c in built["cases"]}
+    differ = []
+    for f in OBSERVABLE:
+        runs, x = split_runs(built["split"], name, rieth_dir, f)
+        for r, xr in zip(runs.tolist(), x):
+            a = Alarmer(model, _Memory(), pretrip_t=None)
+            live = next((al for n in range(len(xr)) for al in a.on_sample(SensorSample(
+                plant_id="p", run_id=str(r), sample=n + 1, xmeas=list(xr[n, :41]), xmv=list(xr[n, 41:])))
+                if al.source == "detector" and al.onset_sample > onset), None)
+            c = cases.get((f, r))
+            want = (c["onset"], c["signals"]) if c else None
+            got = (live.onset_sample, list(live.signals)) if live else None
+            if got != want:
+                differ.append({"fault": f, "run": r, "batch": want, "live": got})
+    return {"split": built["split"], "cases": built["n"], "equal": built["n"] - len(differ), "differ": differ}
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="python -m kingswalk.retrieval")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -77,7 +108,17 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--split", choices=["tune", "confirm"], default="tune")
     c.add_argument("--rieth", type=Path, default=Path("data/local/rieth"))
     c.add_argument("--out", type=Path, default=RESULTS)
+    lc = sub.add_parser("live-check", help="replay the cases' runs through the streaming alarm logic")
+    lc.add_argument("--split", choices=["tune", "confirm"], default="tune")
+    lc.add_argument("--rieth", type=Path, default=Path("data/local/rieth"))
+    lc.add_argument("--out", type=Path, default=RESULTS)
     a = p.parse_args(argv)
+    if a.cmd == "live-check":
+        built = json.loads((a.out / f"retrieval-cases-{a.split}.json").read_text(encoding="utf-8"))
+        res = live_check(a.rieth, built)
+        write_once(a.out / f"retrieval-live-check-{a.split}.json", json.dumps(res, indent=1).encode() + b"\n")
+        print(f"{res['equal']} of {res['cases']} cases equal live, {len(res['differ'])} differ")
+        return
     res = build(a.rieth, a.split)
     digest = write_once(a.out / f"retrieval-cases-{a.split}.json", json.dumps(res, indent=1).encode() + b"\n")
     print(f"{res['n']} cases, misses {sum(res['misses'].values())}, sha256 {digest[:12]}")
