@@ -61,6 +61,10 @@ first every session, if present.
   by `.venv\Scripts\python -m kingswalk.graph load` (db up), walked by `graph trace START [--down] [--kinds ...]
   [--stop-at equipment]`. Every edge in flow direction only. TEP DEXPI file: `python -m kingswalk.dexpi fetch` into
   git-ignored `data/raw/dexpi/`, local cross-check only, never committed or shown (`docs/DATA.md`).
+- Procedures and retrieval: records in `procedures/` (written blind: never hand-edit; a failing record is regenerated
+  from its prompt cut to one id). `.venv\Scripts\python -m kingswalk.retrieval cases --split tune` (MEDIUM cases from
+  Rieth with the pinned detector), `live-check --split S`, `score --split S [--dense | --lookup-only]`. Dense needs
+  `python -m kingswalk.embed fetch` once (pinned weights, CPU). Confirm only from a committed tree; it is spent.
 - Benchmark data: Rieth `.RData` files downloaded by hand into `data/raw/` (`docs/DATA.md`), then
   `.venv\Scripts\python -m kingswalk.rieth` (Parquet in `data/local/rieth/`). `data/splits.json` is hash-pinned.
 - Detection: `python -m kingswalk.detect` -> `results/detection.json`; `kingswalk.visibility` rebuilds the pinned
