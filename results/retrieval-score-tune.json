@@ -1,7 +1,7 @@
 {
  "split": "tune",
  "priority": "MEDIUM",
- "cases_sha256": "0eb3c0f218e92e7a9c7e6055252a4401fffc09171a542238d16e1a29cd2cd0ce",
+ "cases_sha256": "5e506f11c83ed86792716266a8267c370ae5cc684397bc69dd560c9ad860faee",
  "corpus": {
   "docs": 213,
   "sha256": "4be409a463248bae73cda9f8144dbd03a871731146c78a0d9df0867d31435cc8",
@@ -118,7 +118,7 @@
    "recall@5": 0.6
   },
   "bm25": {
-   "recall@1": 0.06,
+   "recall@1": 0.07,
    "recall@3": 0.24,
    "recall@5": 0.35
   },

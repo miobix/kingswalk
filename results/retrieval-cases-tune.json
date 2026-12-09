@@ -969,7 +969,7 @@
     "ARR-XMV(7)-HI",
     "ARR-XMEAS(30)-HI"
    ],
-   "text": "stripper level high at the product stripper; separator liquid valve high at the vapour-liquid separator; purge gas analysis b high at the separator vapour, purge take-off"
+   "text": "stripper level high at the product stripper; separator liquid valve high at the vapour-liquid separator; purge gas analysis B high at the separator vapour, purge take-off"
   },
   {
    "fault": 2,
@@ -2859,7 +2859,7 @@
     "ARR-XMEAS(1)-LO",
     "ARR-XMV(8)-LO"
    ],
-   "text": "a feed valve high at the a feed; a feed flow low at the a feed; stripper liquid product valve low at the product stripper"
+   "text": "A feed valve high at the A feed; A feed flow low at the A feed; stripper liquid product valve low at the product stripper"
   },
   {
    "fault": 6,
@@ -2894,7 +2894,7 @@
     "ARR-XMV(3)-HI",
     "ARR-XMEAS(15)-LO"
    ],
-   "text": "a feed flow low at the a feed; a feed valve high at the a feed; stripper level low at the product stripper"
+   "text": "A feed flow low at the A feed; A feed valve high at the A feed; stripper level low at the product stripper"
   },
   {
    "fault": 6,
@@ -2929,7 +2929,7 @@
     "ARR-XMV(3)-HI",
     "ARR-XMEAS(12)-LO"
    ],
-   "text": "a feed flow low at the a feed; a feed valve high at the a feed; separator level low at the vapour-liquid separator"
+   "text": "A feed flow low at the A feed; A feed valve high at the A feed; separator level low at the vapour-liquid separator"
   },
   {
    "fault": 6,
@@ -2964,7 +2964,7 @@
     "ARR-XMV(3)-HI",
     "ARR-XMV(11)-LO"
    ],
-   "text": "a feed flow low at the a feed; a feed valve high at the a feed; condenser cooling water valve low at the condenser"
+   "text": "A feed flow low at the A feed; A feed valve high at the A feed; condenser cooling water valve low at the condenser"
   },
   {
    "fault": 6,
@@ -2999,7 +2999,7 @@
     "ARR-XMV(3)-HI",
     "ARR-XMV(8)-HI"
    ],
-   "text": "a feed flow low at the a feed; a feed valve high at the a feed; stripper liquid product valve high at the product stripper"
+   "text": "A feed flow low at the A feed; A feed valve high at the A feed; stripper liquid product valve high at the product stripper"
   },
   {
    "fault": 6,
@@ -3034,7 +3034,7 @@
     "ARR-XMEAS(1)-LO",
     "ARR-XMV(7)-LO"
    ],
-   "text": "a feed valve high at the a feed; a feed flow low at the a feed; separator liquid valve low at the vapour-liquid separator"
+   "text": "A feed valve high at the A feed; A feed flow low at the A feed; separator liquid valve low at the vapour-liquid separator"
   },
   {
    "fault": 6,
@@ -3069,7 +3069,7 @@
     "ARR-XMV(3)-HI",
     "ARR-XMEAS(12)-HI"
    ],
-   "text": "a feed flow low at the a feed; a feed valve high at the a feed; separator level high at the vapour-liquid separator"
+   "text": "A feed flow low at the A feed; A feed valve high at the A feed; separator level high at the vapour-liquid separator"
   },
   {
    "fault": 6,
@@ -3104,7 +3104,7 @@
     "ARR-XMEAS(1)-LO",
     "ARR-XMEAS(15)-LO"
    ],
-   "text": "a feed valve high at the a feed; a feed flow low at the a feed; stripper level low at the product stripper"
+   "text": "A feed valve high at the A feed; A feed flow low at the A feed; stripper level low at the product stripper"
   },
   {
    "fault": 6,
@@ -3139,7 +3139,7 @@
     "ARR-XMEAS(1)-LO",
     "ARR-XMEAS(15)-HI"
    ],
-   "text": "a feed valve high at the a feed; a feed flow low at the a feed; stripper level high at the product stripper"
+   "text": "A feed valve high at the A feed; A feed flow low at the A feed; stripper level high at the product stripper"
   },
   {
    "fault": 6,
@@ -3174,7 +3174,7 @@
     "ARR-XMEAS(1)-LO",
     "ARR-XMEAS(15)-LO"
    ],
-   "text": "a feed valve high at the a feed; a feed flow low at the a feed; stripper level low at the product stripper"
+   "text": "A feed valve high at the A feed; A feed flow low at the A feed; stripper level low at the product stripper"
   },
   {
    "fault": 6,
@@ -3209,7 +3209,7 @@
     "ARR-XMV(3)-HI",
     "ARR-XMV(8)-HI"
    ],
-   "text": "a feed flow low at the a feed; a feed valve high at the a feed; stripper liquid product valve high at the product stripper"
+   "text": "A feed flow low at the A feed; A feed valve high at the A feed; stripper liquid product valve high at the product stripper"
   },
   {
    "fault": 6,
@@ -3244,7 +3244,7 @@
     "ARR-XMV(3)-HI",
     "ARR-XMEAS(12)-LO"
    ],
-   "text": "a feed flow low at the a feed; a feed valve high at the a feed; separator level low at the vapour-liquid separator"
+   "text": "A feed flow low at the A feed; A feed valve high at the A feed; separator level low at the vapour-liquid separator"
   },
   {
    "fault": 6,
@@ -3279,7 +3279,7 @@
     "ARR-XMV(3)-HI",
     "ARR-XMEAS(15)-LO"
    ],
-   "text": "a feed flow low at the a feed; a feed valve high at the a feed; stripper level low at the product stripper"
+   "text": "A feed flow low at the A feed; A feed valve high at the A feed; stripper level low at the product stripper"
   },
   {
    "fault": 6,
@@ -3314,7 +3314,7 @@
     "ARR-XMV(3)-HI",
     "ARR-XMV(8)-LO"
    ],
-   "text": "a feed flow low at the a feed; a feed valve high at the a feed; stripper liquid product valve low at the product stripper"
+   "text": "A feed flow low at the A feed; A feed valve high at the A feed; stripper liquid product valve low at the product stripper"
   },
   {
    "fault": 6,
@@ -3349,7 +3349,7 @@
     "ARR-XMEAS(1)-LO",
     "ARR-XMV(8)-LO"
    ],
-   "text": "a feed valve high at the a feed; a feed flow low at the a feed; stripper liquid product valve low at the product stripper"
+   "text": "A feed valve high at the A feed; A feed flow low at the A feed; stripper liquid product valve low at the product stripper"
   },
   {
    "fault": 6,
@@ -3384,7 +3384,7 @@
     "ARR-XMEAS(12)-LO",
     "ARR-XMV(3)-HI"
    ],
-   "text": "a feed flow low at the a feed; separator level low at the vapour-liquid separator; a feed valve high at the a feed"
+   "text": "A feed flow low at the A feed; separator level low at the vapour-liquid separator; A feed valve high at the A feed"
   },
   {
    "fault": 6,
@@ -3419,7 +3419,7 @@
     "ARR-XMV(3)-HI",
     "ARR-XMEAS(12)-HI"
    ],
-   "text": "a feed flow low at the a feed; a feed valve high at the a feed; separator level high at the vapour-liquid separator"
+   "text": "A feed flow low at the A feed; A feed valve high at the A feed; separator level high at the vapour-liquid separator"
   },
   {
    "fault": 6,
@@ -3454,7 +3454,7 @@
     "ARR-XMEAS(1)-LO",
     "ARR-XMV(7)-HI"
    ],
-   "text": "a feed valve high at the a feed; a feed flow low at the a feed; separator liquid valve high at the vapour-liquid separator"
+   "text": "A feed valve high at the A feed; A feed flow low at the A feed; separator liquid valve high at the vapour-liquid separator"
   },
   {
    "fault": 6,
@@ -3489,7 +3489,7 @@
     "ARR-XMEAS(1)-LO",
     "ARR-XMV(7)-HI"
    ],
-   "text": "a feed valve high at the a feed; a feed flow low at the a feed; separator liquid valve high at the vapour-liquid separator"
+   "text": "A feed valve high at the A feed; A feed flow low at the A feed; separator liquid valve high at the vapour-liquid separator"
   },
   {
    "fault": 6,
@@ -3524,7 +3524,7 @@
     "ARR-XMEAS(1)-LO",
     "ARR-XMV(8)-LO"
    ],
-   "text": "a feed valve high at the a feed; a feed flow low at the a feed; stripper liquid product valve low at the product stripper"
+   "text": "A feed valve high at the A feed; A feed flow low at the A feed; stripper liquid product valve low at the product stripper"
   },
   {
    "fault": 7,
@@ -4084,7 +4084,7 @@
     "ARR-XMEAS(16)-LO",
     "ARR-XMEAS(4)-LO"
    ],
-   "text": "separator liquid valve low at the vapour-liquid separator; stripper pressure low at the product stripper; a and c feed flow low at the product stripper"
+   "text": "separator liquid valve low at the vapour-liquid separator; stripper pressure low at the product stripper; A and C feed flow low at the product stripper"
   },
   {
    "fault": 7,
@@ -10559,7 +10559,7 @@
     "ARR-XMV(7)-HI",
     "ARR-XMV(3)-HI"
    ],
-   "text": "stripper level low at the product stripper; separator liquid valve high at the vapour-liquid separator; a feed valve high at the a feed"
+   "text": "stripper level low at the product stripper; separator liquid valve high at the vapour-liquid separator; A feed valve high at the A feed"
   },
   {
    "fault": 19,
