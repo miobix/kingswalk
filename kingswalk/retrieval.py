@@ -17,6 +17,8 @@ from kingswalk.rieth import split_id, split_runs, write_once
 from kingswalk.v1.sensor_pb2 import SensorSample
 
 RESULTS = Path(__file__).resolve().parent.parent / "results"
+GOLD_FILE = Path(__file__).resolve().parent.parent / "data" / "gold_faults.json"
+KS = (1, 3, 5)
 APART = (16, 17, 18, 19, 20)  # gold from the model code (D2), reported apart
 
 
@@ -71,6 +73,37 @@ def build(rieth_dir: Path, split: str = "tune") -> dict:
             "fault_onset": onset, "misses": misses, "n": len(cases), "cases": cases}
 
 
+def recall(ranked: list[list[str]], gold: list[set[str]], k: int) -> float:
+    """Share of cases with any gold record among the first k answered."""
+    return float(np.mean([bool(set(r[:k]) & g) for r, g in zip(ranked, gold)])) if gold else float("nan")
+
+
+def most_common(gold: list[set[str]], k: int = max(KS)) -> list[str]:
+    """The constant answer: records by how many cases list them as gold (ties by id), ranked on the scored group."""
+    count: dict[str, int] = {}
+    for g in gold:
+        for r in g:
+            count[r] = count.get(r, 0) + 1
+    return sorted(count, key=lambda r: (-count[r], r))[:k]
+
+
+def score(built: dict, gold_file: Path = GOLD_FILE) -> dict:
+    """Lookup and the most-common-record floor, recall@k for faults 1-14 and, apart, 16-20 (D2)."""
+    gold = {int(f): set(v["records"]) for f, v in json.loads(gold_file.read_text(encoding="utf-8"))["faults"].items()}
+    out = {"split": built["split"], "priority": built["priority"], "cases_sha256": built.get("_sha256")}
+    for group, apart in (("main", False), ("apart_16_20", True)):
+        cs = [c for c in built["cases"] if c["apart"] == apart]
+        g = [gold[c["fault"]] for c in cs]
+        floor = most_common(g)
+        arms = {"lookup": [c["lookup"] for c in cs], "most_common": [floor] * len(cs)}
+        out[group] = {"n": len(cs), "faults": sorted({c["fault"] for c in cs}), "most_common_list": floor,
+                      **{a: {f"recall@{k}": recall(r, g, k) for k in KS} for a, r in arms.items()},
+                      "lookup_recall@3_by_fault": {f: recall([c["lookup"] for c in cs if c["fault"] == f],
+                                                             [gold[f]] * sum(c["fault"] == f for c in cs), 3)
+                                                   for f in sorted({c["fault"] for c in cs})}}
+    return out
+
+
 class _Memory(dict):
     def set(self, key, value, ex=None, get=False):
         prev, self[key] = self.get(key), str(value)
@@ -112,7 +145,19 @@ def main(argv: list[str] | None = None) -> None:
     lc.add_argument("--split", choices=["tune", "confirm"], default="tune")
     lc.add_argument("--rieth", type=Path, default=Path("data/local/rieth"))
     lc.add_argument("--out", type=Path, default=RESULTS)
+    sc = sub.add_parser("score", help="recall@k of lookup and the floors on built cases")
+    sc.add_argument("--split", choices=["tune", "confirm"], default="tune")
+    sc.add_argument("--out", type=Path, default=RESULTS)
     a = p.parse_args(argv)
+    if a.cmd == "score":
+        raw = (a.out / f"retrieval-cases-{a.split}.json").read_bytes()
+        res = score({**json.loads(raw), "_sha256": hashlib.sha256(raw).hexdigest()})
+        digest = write_once(a.out / f"retrieval-lookup-{a.split}.json", json.dumps(res, indent=1).encode() + b"\n")
+        for grp in ("main", "apart_16_20"):
+            r = res[grp]
+            print(grp, r["n"], {arm: [round(r[arm][f"recall@{k}"], 3) for k in KS] for arm in ("lookup", "most_common")})
+        print(f"sha256 {digest[:12]}")
+        return
     if a.cmd == "live-check":
         built = json.loads((a.out / f"retrieval-cases-{a.split}.json").read_text(encoding="utf-8"))
         res = live_check(a.rieth, built)

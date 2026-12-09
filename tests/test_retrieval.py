@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from kingswalk import alarms, retrieval
 from kingswalk.detect import BURN_IN, CONSECUTIVE, NAIVE_H
@@ -91,3 +92,23 @@ def test_live_check_counts_cases_equal_to_the_streaming_alarm_and_flags_others(m
     built["cases"][0]["signals"] = g["signals"][::-1]
     res = retrieval.live_check(Path("."), built)
     assert res["equal"] == 0 and res["differ"][0]["live"] == (g["onset"], g["signals"])
+
+
+def test_recall_and_the_most_common_floor():
+    gold = [{"A", "B"}, {"B"}, {"C"}]
+    assert retrieval.recall([["X", "A"], ["B"], ["X", "Y", "Z"]], gold, 1) == pytest.approx(1 / 3)
+    assert retrieval.recall([["X", "A"], ["B"], ["X", "Y", "Z"]], gold, 3) == pytest.approx(2 / 3)
+    assert retrieval.most_common(gold, 2) == ["B", "A"]
+
+
+def test_score_splits_faults_16_20_apart(tmp_path):
+    gf = tmp_path / "gold.json"
+    gf.write_text(json.dumps({"faults": {"6": {"records": ["ARR-XMEAS(7)-HI"]}, "17": {"records": ["R9"]}}}))
+    built = {"split": "tune", "priority": "MEDIUM", "cases": [
+        {"fault": 6, "apart": False, "lookup": ["ARR-XMEAS(1)-LO", "ARR-XMEAS(7)-HI"]},
+        {"fault": 6, "apart": False, "lookup": ["ARR-XMEAS(2)-LO"]},
+        {"fault": 17, "apart": True, "lookup": ["R9"]}]}
+    res = retrieval.score(built, gf)
+    assert res["main"]["n"] == 2 and res["apart_16_20"]["n"] == 1
+    assert res["main"]["lookup"] == {"recall@1": 0.0, "recall@3": 0.5, "recall@5": 0.5}
+    assert res["main"]["most_common"]["recall@1"] == 1.0 and res["apart_16_20"]["lookup"]["recall@1"] == 1.0
