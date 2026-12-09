@@ -1,0 +1,36 @@
+{
+ "seed": 18,
+ "drawn": "random.Random(18): sample(104 alarm ids, 10), then sample(range(1, 105), 10) for distractors; drawn 2026-12-09 before any record existed",
+ "A": {
+  "alarm": [
+   "ARR-XMEAS(12)-LO",
+   "ARR-XMEAS(8)-LO",
+   "ARR-XMV(2)-HI",
+   "ARR-XMEAS(29)-LO",
+   "ARR-XMEAS(22)-HI"
+  ],
+  "distractor": [
+   "DIS-016",
+   "DIS-024",
+   "DIS-026",
+   "DIS-033",
+   "DIS-034"
+  ]
+ },
+ "B": {
+  "alarm": [
+   "ARR-XMEAS(16)-HI",
+   "ARR-XMEAS(13)-LO",
+   "ARR-XMEAS(32)-HI",
+   "ARR-XMEAS(41)-HI",
+   "ARR-XMEAS(32)-LO"
+  ],
+  "distractor": [
+   "DIS-038",
+   "DIS-042",
+   "DIS-059",
+   "DIS-062",
+   "DIS-089"
+  ]
+ }
+}

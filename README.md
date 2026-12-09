@@ -311,6 +311,30 @@ The first trace lists what feeds the reactor up to the next unit; the second lis
 move the reactor cooling water valve. A published DEXPI model of the plant is used only as a local cross-check, never
 committed (`docs/DATA.md`): `.venv\Scripts\python -m kingswalk.dexpi fetch` downloads it into `data/raw/dexpi/`.
 
+## Alarm procedures
+`procedures/` holds 104 alarm response records, one per signal and direction (`ARR-XMEAS(9)-HI`: likely causes, what
+happens if it persists, what the operator checks and does), and 104 other plant procedures (startup, shutdown,
+maintenance, normal changes). They were written by an agent with no file or web access, from a short plant brief and
+template only, after the answer key per fault was committed, then reviewed. For each alarm, a query is built from the
+alarm's own data (its top signals, their direction, the unit each sits on) and three ways of finding the right record
+are scored on Rieth runs the detector alarmed on:
+```
+.venv\Scripts\python -m kingswalk.retrieval cases --split tune
+.venv\Scripts\python -m kingswalk.retrieval score --split tune
+.venv\Scripts\python -m kingswalk.embed fetch          # once, for --dense (pinned model, CPU)
+.venv\Scripts\python -m kingswalk.retrieval score --split tune --dense
+```
+| Faults 1-14, recall@3 | tune | confirm |
+|---|---|---|
+| Lookup (the record named after each top signal and direction) | 0.408 | 0.400 |
+| Always the three most common records | 0.333 | 0.333 |
+| Keyword search (BM25) | 0.021 | not run |
+| Embedding search (arctic-embed-m-v2.0) | 0.033 | not run |
+
+Lookup wins, so the triage agent will use it, and no claim is made for search on these records. At the first alarm the
+loudest signals are mostly the separator and stripper levels, which every fault disturbs, not the signals a fault
+moves first; every method follows the signals it is given.
+
 ## Docs
 `docs/STATUS.md` (current state), `docs/SPEC.md` (what has been built), `docs/DECISIONS.md` (why), `docs/DATA.md`
 (data sources, terms, citations), `docs/RUNBOOK.md` (what to do when an alert fires).

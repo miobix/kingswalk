@@ -676,3 +676,45 @@
   `data/raw/dexpi/` and refuses a file whose sha256 differs.
 - **Not in this unit:** how a trace starts from an alarm (which nodes an alarmed signal leads to); the graph in the k3d
   cluster (loaded in compose's database by hand only).
+
+## 21. Unit 18: procedures and the retrieval eval
+- **Gold first** (`data/gold_faults.json`, committed before any record): per observable fault its cause, units, root
+  signals with direction, the alarm records that apply (any listed record is a hit) and graph paths written by hand.
+  Faults 16-20 take their gold from the model code and are reported apart.
+- **Records, written blind** (`procedures/`): a plant brief (flow path, loops, trip limits, signal table) and an
+  authoring template, both committed before any record. A project agent with no tools wrote the records from those
+  two texts only (`procedures/prompts/`, one prompt per batch; a failing record is regenerated from its prompt cut to
+  one id, never edited). 104 alarm response records `ARR-<tag>-<HI|LO>` (causes, consequence, operator actions, trip
+  margin for the five shutdown variables) and 104 distractors `DIS-NNN` (startup, shutdown, maintenance, normal
+  deviations). `tests/test_records.py` checks ids, fields, counts, trip limits and that no record uses test-set
+  wording. A fresh reviewer agent checked all 208 records against committed rules (`procedures/prompts/review.txt`);
+  the 7 errors it found, plus one that failed again, were regenerated; a sample drawn in advance
+  (`data/review_sample.json`) was read by hand: 16 OK, 4 minor, 0 errors.
+- **Query from data only** (`kingswalk/query.py`): for one alarm, its contributing signals, a direction each (sign of
+  the mean standardized value from onset to raising; the side of the limit for pre-trip alarms) and the unit each sits
+  on (from the plant graph). Two renderings: `lookup` maps each signal and direction to its record id; `text` writes
+  names, direction words and unit names, no tags. The generator never reads `procedures/` (tested).
+- **Cases** (`python -m kingswalk.retrieval cases --split tune|confirm`): the first post-onset detector alarm of each
+  Rieth run of the 17 observable faults, computed in batch with the pinned detector (340 per split). `live-check`
+  replays each run through the streaming alarm logic and requires the same onset and signals (340 of 340 on tune and
+  on confirm).
+- **Retrievers** (`python -m kingswalk.retrieval score --split S [--dense | --lookup-only]`): lookup; the most-common
+  record floor (the best constant answer); BM25 over 213 documents (records, distractors, the brief by section;
+  k1 1.2, b 0.75, component letters A-H as their own tokens); dense: Snowflake arctic-embed-m-v2.0 at a pinned
+  revision, its published ONNX on CPU (`python -m kingswalk.embed fetch|verify` into git-ignored `data/raw/models/`,
+  refused unless both files match their sha256). Tests run with a stub embedder, offline.
+- **Result, MEDIUM alarms, recall@1/3/5:**
+
+  | split | faults | lookup | most-common | BM25 | dense |
+  |---|---|---|---|---|---|
+  | tune | 1-14 (240) | 0.092 / 0.408 / 0.408 | 0.333 / 0.333 / 0.333 | 0.008 / 0.021 / 0.042 | 0.013 / 0.033 / 0.083 |
+  | tune | 16-20 (100) | 0.08 / 0.68 / 0.68 | 0.40 / 0.40 / 0.60 | 0.07 / 0.24 / 0.35 | 0.17 / 0.27 / 0.30 |
+  | confirm | 1-14 (240) | 0.096 / 0.400 / 0.400 | 0.333 / 0.333 / 0.333 | not run | not run |
+  | confirm | 16-20 (100) | 0.09 / 0.68 / 0.68 | 0.40 / 0.40 / 0.60 | not run | not run |
+
+  By the rules fixed before scoring: neither retriever beats lookup, so procedure search uses lookup; BM25 is within
+  0.10 of dense, so there is no retrieval claim. Stated as "on our own rationalization records" only. Why: at the
+  first alarm the top contributors are mostly the separator and stripper level loops, not the signals a fault moves,
+  and every method follows the signals it is given.
+- **Not in this unit:** HIGH (pre-trip) cases; the record text inside the agent's answers; reaching the gold from the
+  contributors through the plant graph.
