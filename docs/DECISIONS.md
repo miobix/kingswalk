@@ -737,3 +737,21 @@
   live build's). Passes when it is promoted with shadow rows on the gate's plants (no `inconclusive` reason) and the
   dispatcher ends without `KINGSWALK_SHADOW_TARGET`.
 - **If one fails:** the fix is not counted; nothing is tuned on these runs. Both kept with `deploy/k3d.sh backup`.
+
+## 2026-12-09 Cycle 3 end: the two held-out fixes measured on tune (results)
+- **Read A** (`c3-fix-tune`, 05:22:46-05:51:37Z, 403,200 samples, LLM on, dispatcher 100x; dispatcher idle 05:53:43)
+  scored into `results/triage-tune-k3d.json`; kept with `backup c3-fix-tune`. **Passes all three rules:**
+  (a) labels equal `results/triage-tune.json`: counts identical, top-1 0.9176 / 0.9647 / 0.9794 at W 10 / 20 / 40,
+  340 of 340 equal to batch, pre-trip 214 alarms with the same top-1; (b) 586 alarms, 0 `triage_shadow` rows,
+  `shadow_failed` 0 (and `shadow_stored` 0); (c) TriageHighSlow did not fire.
+- **Limit on (1):** tune produced no HIGH shed (HIGH explained 214, shed none), so the old and new p95 expressions read
+  the same here (peak 1.95 s each). Read A shows the new query agrees with the scorer; that shed notices are excluded
+  rests on the promtool test only.
+- **Reported only:** HIGH LLM p95 31.7 s (Prometheus peak 44.2 s; TriageHighLlmSlow 05:32:16-05:35:01, true); MEDIUM
+  explained 123, shed deadline 150, queue full 98. Explanation latency still above cycle 2's 23.4 s; open item (2).
+- **Read B** (`rollout c3-fix-noop`, the `up` image, serve path as the live build): **passes.** Gate pass with 340 of
+  340 plants answered by stable and shadow, 0 unreached, no shadow failures, 0 disagreement at every W (407 pairs);
+  share 15 of 60 (0.25); `canary-high-p95` on the new query 1.6 s with its minimum traffic met; `canary-deadline` 0;
+  PROMOTED. The dispatcher ended without `KINGSWALK_SHADOW_TARGET`; triage now runs `kingswalk-triage:c3-fix-noop`.
+  Kept with `backup c3-fix-noop`.
+- **Outcome:** both fixes count. Held-out not rerun and not burned.
