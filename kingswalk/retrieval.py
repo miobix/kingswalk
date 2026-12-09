@@ -212,15 +212,18 @@ def main(argv: list[str] | None = None) -> None:
     sc.add_argument("--split", choices=["tune", "confirm"], default="tune")
     sc.add_argument("--out", type=Path, default=RESULTS)
     sc.add_argument("--dense", action="store_true", help="add the dense retriever (pinned weights, CPU)")
+    sc.add_argument("--lookup-only", action="store_true", help="lookup and the most-common floor only")
     a = p.parse_args(argv)
     if a.cmd == "score":
         raw = (a.out / f"retrieval-cases-{a.split}.json").read_bytes()
         dense = None
-        if a.dense:
+        if a.dense and not a.lookup_only:
             from kingswalk.embed import Arctic, Dense
             dense = Dense(corpus(), Arctic())
-        res = score({**json.loads(raw), "_sha256": hashlib.sha256(raw).hexdigest()}, bm25=BM25(corpus()), dense=dense)
-        name = f"retrieval-score{'-dense' if a.dense else ''}-{a.split}.json"
+        res = score({**json.loads(raw), "_sha256": hashlib.sha256(raw).hexdigest()},
+                    bm25=None if a.lookup_only else BM25(corpus()), dense=dense)
+        name = (f"retrieval-lookup-{a.split}.json" if a.lookup_only
+                else f"retrieval-score{'-dense' if a.dense else ''}-{a.split}.json")
         digest = write_once(a.out / name, json.dumps(res, indent=1).encode() + b"\n")
         for grp in ("main", "apart_16_20"):
             r = res[grp]
