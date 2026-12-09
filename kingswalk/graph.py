@@ -1,0 +1,80 @@
+"""Plant graph: load data/plant_graph.json into node/edge and trace it with a recursive CTE (from EulerWalk)."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import psycopg
+
+from kingswalk import db
+
+GRAPH = Path("data/plant_graph.json")
+
+
+def load(conn: psycopg.Connection, graph: dict) -> tuple[int, int]:
+    """Replaces the whole graph in one transaction; returns (nodes, edges)."""
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute("DELETE FROM node")  # edges go with it (ON DELETE CASCADE)
+        cur.executemany("INSERT INTO node (id, tag, kind, class, name) VALUES (%s, %s, %s, %s, %s)",
+                        [(n["id"], n.get("tag"), n["kind"], n["class"], n["name"]) for n in graph["nodes"]])
+        cur.executemany("INSERT INTO edge (source, target, kind, line) VALUES (%s, %s, %s, %s)",
+                        [(e["source"], e["target"], e["kind"], e.get("line")) for e in graph["edges"]])
+    return len(graph["nodes"]), len(graph["edges"])
+
+
+TRACE_SQL = """
+WITH RECURSIVE walk(id, kind) AS (
+    SELECT id, kind FROM node WHERE id = %(start)s
+    UNION
+    SELECT n.id, n.kind
+    FROM walk
+    JOIN edge e ON walk.id = CASE WHEN %(up)s THEN e.target ELSE e.source END
+    JOIN node n ON n.id = CASE WHEN %(up)s THEN e.source ELSE e.target END
+    WHERE e.kind = ANY(%(kinds)s) AND (walk.id = %(start)s OR walk.kind <> ALL(%(stop)s))
+)
+SELECT node.id, node.tag, node.kind, node.class, node.name
+FROM walk JOIN node USING (id) WHERE id <> %(start)s ORDER BY node.id
+"""
+
+
+def trace_nodes(conn, start: str, direction: str = "up", kinds=("pipe",), stop_at=()) -> list[dict]:
+    """Every node upstream (or downstream) of start, following edges of the given kinds.
+
+    Nodes of a kind in stop_at are reached but not walked past. UNION drops revisited nodes, so recycles terminate.
+    """
+    if direction not in ("up", "down"):
+        raise ValueError(f"direction must be 'up' or 'down', not {direction!r}")
+    if conn.execute("SELECT 1 FROM node WHERE id = %s", (start,)).fetchone() is None:
+        raise KeyError(f"no node {start!r}")
+    cur = conn.execute(TRACE_SQL, {"start": start, "up": direction == "up", "kinds": list(kinds),
+                                   "stop": list(stop_at)})
+    return [dict(zip(("id", "tag", "kind", "class", "name"), r, strict=True)) for r in cur]
+
+
+def trace(conn, start: str, direction: str = "up", kinds=("pipe",), stop_at=()) -> set[str]:
+    return {n["id"] for n in trace_nodes(conn, start, direction, kinds, stop_at)}
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="python -m kingswalk.graph")
+    sub = p.add_subparsers(dest="command", required=True)
+    sub.add_parser("load")
+    t = sub.add_parser("trace")
+    t.add_argument("start")
+    t.add_argument("--down", action="store_true")
+    t.add_argument("--kinds", default="pipe", help="comma-separated: pipe,signal,sense")
+    t.add_argument("--stop-at", default="", help="comma-separated node kinds not walked past")
+    a = p.parse_args(argv)
+    with db.connect() as conn:
+        if a.command == "load":
+            nodes, edges = load(conn, json.loads(GRAPH.read_text(encoding="utf-8")))
+            print(f"{GRAPH}: {nodes} nodes, {edges} edges")
+        else:
+            stop = [s for s in a.stop_at.split(",") if s]
+            for n in trace_nodes(conn, a.start, "down" if a.down else "up", a.kinds.split(","), stop):
+                print(f"{n['id']:16} {n['kind']:10} {n['name']}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
