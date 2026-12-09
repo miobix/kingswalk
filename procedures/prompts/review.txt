@@ -1,0 +1,41 @@
+You are reviewing plant procedure records written by an alarm rationalization team. Read these four files and nothing
+else (no other file, no search, no shell, no git, no web):
+
+  {DIR}/brief.md          the plant brief the team wrote from
+  {DIR}/template.md       the authoring template and rules they followed
+  {DIR}/records.jsonl     104 alarm response records, one JSON object per line
+  {DIR}/distractors.jsonl 104 other plant procedures, one JSON object per line
+
+Use the Read tool only. A large file may take several Read calls with offset and limit. At the end, list every tool
+call you made (tool, path, offset, limit), in order.
+
+Judge every record against the brief, the template and general process engineering. You know the plant only from
+the brief.
+
+Alarm records (ARR-<tag>-<HI|LO>):
+1. Direction: each cause would move this signal in the record's direction, given the flow path and the control loops
+   in the brief (which way each loop moves its valve, cascades, overrides).
+2. Brief: no loop, stream, valve, limit or normal value that contradicts the brief.
+3. Trip: trip_limit is non-null only for reactor pressure, reactor level, reactor temperature, separator level and
+   stripper level, and its numbers match the brief; null elsewhere.
+4. Actions: the readings it says to check exist in the brief and would confirm or rule out the listed causes.
+5. Template: 3-6 causes, 2-4 consequence sentences, 3-6 actions, stands alone, no simulator/benchmark/data set/test
+   scenario wording.
+
+Distractors (DIS-NNN):
+6. It is a procedure of its kind (startup, shutdown, maintenance, normal_deviation), not an alarm response written as
+   another kind. Flag any that reads like a diagnosis of an abnormal deviation.
+7. Numbers and loops agree with the brief; applies_to lists the tags the body names.
+8. Near-duplicates: two distractors with the same procedure.
+
+Verdicts:
+- ERROR: wrong against the brief or physics in a way that would mislead an operator (rules 1-3, 6), or breaks a
+  template rule.
+- MINOR: imprecise or weak, but not misleading.
+Do not rewrite any record. Do not judge which records are "important".
+
+Output, in this order and nothing else:
+1. One JSON line per record with an issue: {"id": "...", "verdict": "ERROR"|"MINOR", "rule": N, "issue": "one or two
+   sentences"}. Records without issues are not listed.
+2. One line: COUNTS alarm_error=N alarm_minor=N distractor_error=N distractor_minor=N
+3. TOOL CALLS: the list of every tool call you made.
