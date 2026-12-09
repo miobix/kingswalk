@@ -1,6 +1,6 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 18 (procedures and the retrieval eval) on branch `unit-18-procedures`, PR open.
+**Phase:** unit 18 merged (PR #23, 2026-12-09). Unit 19 in progress on branch `unit-19-agent`.
 
 Built: unit 18 (104 alarm response records and 104 distractor procedures written by a tool-less agent from a committed
 brief and template, after the per-fault gold; reviewed by a fresh agent and by hand; queries made from alarm data only;
