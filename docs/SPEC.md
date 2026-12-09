@@ -631,3 +631,22 @@
   error and moves past it. Nothing is deleted from the topic (30-day retention).
 - **`docs/RUNBOOK.md`:** one section per alert (meaning, impact, steps), the DLQ one as inspect, decide, replay,
   then `--skip-invalid` on purpose.
+
+## 19. Cycle 3 close: held-out read in the cluster, two fixes, hardening
+- **The read** (settings fixed before reading): cycle 2's live triage read on `held_out` rerun through the k3d
+  cluster (`triage_eval replay --half held_out --tag c3-held-out --speed 100 --bootstrap 127.0.0.1:19093`, LLM on,
+  dispatcher at 100x, triage on its live build, detector on its CPU HPA), scored as cycle 2 into
+  `results/triage-held_out-k3d.json`. Read once; nothing changed because of it.
+  | | W 10 | W 20 | W 40 |
+  |---|---|---|---|
+  | Live top-1, held-out, k3d | 0.907 | 0.940 | 0.967 |
+  | Live top-1, held-out, compose (cycle 2) | 0.907 | 0.940 | 0.967 |
+  | System delay p95, k3d / compose | 7.7 / 12.1 s | 8.4 / 1.7 s | 1.2 / 1.4 s |
+  1,690 of 1,690 equal to batch; pre-trip first answer p95 2.6 s (192 s in compose); HIGH explanation p95 73 s (23 s).
+- **Two fixes seen there, measured on tune** (`results/triage-tune-k3d.json`, `results/gate-c3-fix-noop.json`):
+  TriageHighSlow and `canary-high-p95` count `path="specialist"` only (shed notices excluded); the dispatcher follows
+  the shadow only during `deploy/k3d.sh rollout` (`KINGSWALK_SHADOW_TARGET`, set and removed by it). The tune read in
+  the cluster equals the compose tune read on every label and stores no shadow row; a no-op rollout was promoted with
+  all 340 plants answered by the shadow.
+- **Hardening:** backup CronJob `backoffLimit: 3` and its `.part` removed on any exit; KEDA uninstalled from the
+  cluster (`scale keda` reinstalls it); `backups/k3d/keep/` pruned by hand only.
