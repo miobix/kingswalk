@@ -142,6 +142,17 @@ def test_upstream_of_the_reactor_through_the_recycle_reaches_everything_but_the_
     assert graph.trace(conn, "REACTOR") == pipe_nodes - outlets
 
 
+def test_hops_are_the_fewest_edges_even_where_the_recycle_offers_a_longer_way(conn):
+    hops = {n["id"]: n["hops"] for n in graph.trace_nodes(conn, "REACTOR")}
+    # separator: 4 through the stripper, 6 round the recycle
+    assert {k: hops[k] for k in ("FEED-HEADER", "CWS-REACTOR", "STRIPPER", "XMV(4)", "SEPARATOR", "COMPRESSOR",
+                                 "CONDENSER", "CWS-CONDENSER")} == {
+        "FEED-HEADER": 1, "CWS-REACTOR": 1, "STRIPPER": 2, "XMV(4)": 3, "SEPARATOR": 4, "COMPRESSOR": 4,
+        "CONDENSER": 5, "CWS-CONDENSER": 6}
+    assert {n["id"]: n["hops"] for n in graph.trace_nodes(conn, "XMV(10)", kinds=["signal"])} == {
+        "CTRL10": 1, "XMEAS(21)": 2, "CTRL18": 2, "XMEAS(9)": 3}
+
+
 def test_downstream_of_the_a_and_c_feed(conn):
     assert graph.trace(conn, "FEED-AC", "down") == {
         "XMV(4)", "STRIPPER", "XMV(8)", "PRODUCT", "FEED-HEADER", "REACTOR", "CONDENSER", "SEPARATOR",
