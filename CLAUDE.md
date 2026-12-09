@@ -57,6 +57,10 @@ first every session, if present.
   `triage`; `KINGSWALK_SPEED=100` sets the dispatcher's pace. Flood read, fresh tag: `docker compose run --rm -T app
   python -m kingswalk.flood run --tag T --bootstrap kafka:9092` (about 15 min), wait for the dispatcher to show
   `following 0`, then `.venv\Scripts\python -m kingswalk.flood score --tag T`. Stop vLLM and unset both after.
+- Plant graph: `data/plant_graph.json` (ours; tests check it against `sim/teprob.f` and `sim/temain_mod.f`), loaded
+  by `.venv\Scripts\python -m kingswalk.graph load` (db up), walked by `graph trace START [--down] [--kinds ...]
+  [--stop-at equipment]`. Every edge in flow direction only. TEP DEXPI file: `python -m kingswalk.dexpi fetch` into
+  git-ignored `data/raw/dexpi/`, local cross-check only, never committed or shown (`docs/DATA.md`).
 - Benchmark data: Rieth `.RData` files downloaded by hand into `data/raw/` (`docs/DATA.md`), then
   `.venv\Scripts\python -m kingswalk.rieth` (Parquet in `data/local/rieth/`). `data/splits.json` is hash-pinned.
 - Detection: `python -m kingswalk.detect` -> `results/detection.json`; `kingswalk.visibility` rebuilds the pinned
