@@ -136,3 +136,12 @@ def test_bm25_ranks_by_rare_shared_terms_and_keeps_order_on_ties():
     tf, dl, avg = 1, 3, 3
     want = np.log(1 + (n - df + 0.5) / (df + 0.5)) * tf * 2.2 / (tf + 1.2 * (1 - 0.75 + 0.75 * dl / avg))
     assert s[0] == pytest.approx(want)
+
+
+def test_component_letters_are_their_own_tokens_and_the_article_is_not():
+    assert retrieval.tokens("A feed flow low at the A feed") == ["compa", "feed", "flow", "low", "at", "the", "compa",
+                                                                 "feed"]
+    assert retrieval.tokens("a level transmitter, G and H, 3D -> 2F") == ["a", "level", "transmitter", "compg", "and",
+                                                                          "comph", "3d", "2f"]
+    docs = [("x", "A feed valve stuck"), ("y", "a valve on a line"), ("z", "D feed valve stuck")]
+    assert retrieval.BM25(docs).rank("A feed valve", 1) == ["x"]

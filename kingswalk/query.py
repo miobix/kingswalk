@@ -31,7 +31,9 @@ class Query:
 
 
 def _plain(name: str) -> str:
-    return re.sub(r"\s*\(STREAM \d+\)", "", name).lower()
+    """Lower case, except a standalone component letter A-H (change 1 of 3 on tune)."""
+    low = re.sub(r"\s*\(STREAM \d+\)", "", name).lower()
+    return re.sub(r"\b[a-h]\b", lambda m: m.group().upper(), low)
 
 
 @cache

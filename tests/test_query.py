@@ -70,20 +70,24 @@ def test_lookup_ids_are_record_ids():
 def test_signal_names_are_the_briefs():
     brief = dict(re.findall(r"^\| (XM\w+\(\d+\)) \| ([^|]+?) \|", BRIEF.read_text(encoding="utf-8"), re.M))
     nodes = query.graph()[0]
-    assert {t: query._plain(nodes[t]["name"]) for t in SIGNAL_TAGS} == {t: brief[t].lower() for t in SIGNAL_TAGS}
+    plain = {t: query._plain(nodes[t]["name"]) for t in SIGNAL_TAGS}
+    assert {t: p.lower() for t, p in plain.items()} == {t: brief[t].lower() for t in SIGNAL_TAGS}
+    assert not any(re.search(r"\b[a-h]\b", p) for p in plain.values())
+    assert plain["XMEAS(1)"] == "A feed flow" and plain["XMEAS(23)"] == "reactor feed analysis A"
+    assert plain["XMV(4)"] == "A and C feed valve" and query._plain(nodes["FEED-A"]["name"]) == "A feed"
 
 
 def test_text_has_no_tags_only_known_words_and_no_test_set_wording():
     nodes, units = query.graph()
     vocab = {"high", "low", "at", "the"}
     for n in list(SIGNAL_TAGS) + list(set(units.values())):
-        vocab |= set(re.findall(r"[a-z]+", query._plain(nodes[n]["name"])))
+        vocab |= set(re.findall(r"[A-Za-z]+", query._plain(nodes[n]["name"])))
     rng = np.random.default_rng(18)
     for _ in range(200):
         tags = list(rng.choice(SIGNAL_TAGS, 3, replace=False))
         t = query.text(query.make(tags, "detector", rng.normal(size=(4, len(SIGNAL_TAGS)))))
         assert not TAG.search(t) and not BANNED.search(t), t
-        assert set(re.findall(r"[a-z]+", t)) <= vocab, t
+        assert set(re.findall(r"[A-Za-z]+", t)) <= vocab, t
     assert query.text(query.make(["XMEAS(9)", "XMV(10)"], "detector", z_with(XMEAS_9=[1.0], XMV_10=[-1.0]))) == \
         "reactor temperature high at the reactor; reactor cooling water valve low at the reactor"
 

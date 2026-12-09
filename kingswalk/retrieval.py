@@ -23,6 +23,7 @@ PROCEDURES = Path(__file__).resolve().parent.parent / "procedures"
 KS = (1, 3, 5)
 BM25_K1, BM25_B = 1.2, 0.75  # the textbook values, fixed before any score (DECISIONS)
 TOKEN = re.compile(r"[a-z0-9]+")
+COMPONENT = re.compile(r"\b[A-H]\b")  # change 1 of 3 on tune (DECISIONS)
 APART = (16, 17, 18, 19, 20)  # gold from the model code (D2), reported apart
 
 
@@ -115,7 +116,8 @@ def score(built: dict, gold_file: Path = GOLD_FILE, bm25: "BM25 | None" = None) 
 
 
 def tokens(text: str) -> list[str]:
-    return TOKEN.findall(text.lower())
+    """Lowercase alphanumeric runs; a standalone capital A-H is a component, kept apart from the article "a"."""
+    return TOKEN.findall(COMPONENT.sub(lambda m: f"comp{m.group().lower()}", text).lower())
 
 
 def corpus(root: Path = PROCEDURES) -> list[tuple[str, str]]:
