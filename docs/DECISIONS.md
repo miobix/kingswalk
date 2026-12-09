@@ -804,3 +804,45 @@ their own).
 - **Now:** `deploy/k3d.sh backup NAME` deletes nothing in `keep/`. Pruning is by hand and only for a dump whose runs'
   event_log days are all in a newer kept dump. Growth (~1 GB per kept read) stays open; moving old dumps off this PC
   is the user's call. `*-held-out` dumps are never pruned.
+
+## 2026-12-09 Unit 17: TEP DEXPI licence verdict
+- **Evidence** (pyDEXPI @ `309f1433` v2.1.0): the Tennessee Eastman export carries no licence of its own. No notice
+  inside the XML (only `OriginatingSystemVendorName: Semantum`, exported 2025-12-05); the folder README says the files
+  are "exactly as received" and gives no licence; the repo's NOTICE licenses another example (CC BY 4.0), not this one;
+  the repo's AGPL-3.0 covers the software and, as the uploader's label, cannot license a third party's export.
+  Semantum's sites and dexpi.org state no terms. No robots.txt on api.github.com or raw.githubusercontent.com.
+- **Verdict:** local evaluation only. The plant graph is authored from the published flowsheet (ours, committed,
+  shown); the DEXPI file is fetched by script into git-ignored `data/raw/`, hash-checked, and used only to cross-check
+  the graph. Nothing derived from it is committed, rendered or served.
+- **Rejected:** building the graph from the file (could never be shown); asking for a licence first (would block the
+  unit; a CC BY 4.0 grant would reopen this); dropping the file (loses a free check).
+
+## 2026-12-09 Unit 17: the plant graph
+- **Authored, then checked against three sources.** The first draft of the pipes was written from memory, and its
+  hand-traced test sets came from the same memory, so they proved nothing (raised by a side agent). Now: (1) the
+  Downs and Vogel flowsheet as reproduced in McAvoy and Ye (1994, Fig. 1; the 1993 paper itself was not available);
+  (2) `sim/teprob.f`, Downs and Vogel's model: per-volume mass balances (feed header = FCM 1+2+3+5+9-6, reactor 7-8,
+  separator 8-9-10-11, stripper fed by 4 and 11, leaving by 5 and 13), `FTM(j)=VPOS(k)` per valve, `XMEAS(k)=FTM(j)`
+  per flow sensor; (3) `sim/temain_mod.f` for the loops. Tests compare the graph with (2) and (3) by parsing the
+  Fortran; the trace tests use sets traced by hand on (1).
+- **Corrections from the figure:** both cooling-water valves are on the return line, after the outlet temperature
+  sensor (the first draft had them on the supply). The recycle flow sensor sits after the compressor's spillback
+  take-off (`SPILLBACK-TEE` added; `teprob.f`'s XMEAS(5) is the flow net of the spillback).
+- **Control loops from the simulator, not the paper:** 19 PI controllers are called (CONTRL1-11, 13-20; CONTRL22 is
+  defined but never called) plus the separator pressure override inside CONTRL6 (>= 2950 kPa opens, <= 2300 kPa
+  closes the purge valve): the 20 control functions. CONTRL11 holds production rate (stripper underflow) with the
+  condenser cooling water.
+- **DEXPI cross-check:** the file has process steps and streams only, so it checks pipes, not sensors or loops. After
+  folding its junctions, two pumps and the reboiler, it agrees with the graph on all 29 connections (before the
+  figure corrections the cooling-water valves were the only difference).
+- **Store and trace:** EulerWalk's node/edge model and recursive-CTE trace, without its site/plant/unit levels (one
+  plant) and without its undirected edges (every edge here has a known direction).
+- **Cooling-water valves and the trace (decided, then reverted):** with the valves on the return line, an upstream
+  trace from the reactor or condenser does not reach them, and two faults are those valves sticking. Marking the
+  unit-to-valve segments as walkable both ways was built and reverted the same day: it bent the graph so a known answer
+  became reachable, which shapes the tool to the eval. The graph stays exactly the figure; how a trace starts from an
+  alarm is decided when the agent's tools are built (candidate: pipes upstream from the measured place plus the control
+  path from the alarmed sensor to the valves its loops move, e.g. XMEAS(9) -> CTRL18 -> CTRL10 -> XMV(10)). If that
+  rule does not do the job, the two-way segments are the fallback, logged as a new decision before the run they affect.
+- **Mutation check on the CTE:** dropping the stop rule, the start exemption, the kinds filter, or walking up as down
+  each fail tests; `UNION ALL` instead of `UNION` never terminates on the recycle.

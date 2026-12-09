@@ -650,3 +650,29 @@
   all 340 plants answered by the shadow.
 - **Hardening:** backup CronJob `backoffLimit: 3` and its `.part` removed on any exit; KEDA uninstalled from the
   cluster (`scale keda` reinstalls it); `backups/k3d/keep/` pruned by hand only.
+
+## 20. Unit 17: the plant graph
+- **Graph** (`data/plant_graph.json`, ours): 92 nodes, 114 edges. Five units (reactor, condenser, separator,
+  compressor, stripper), 11 valves tagged `XMV(k)`, 41 sensors tagged `XMEAS(k)` (the names alarms carry), the 20
+  control functions, junctions for the feed header, the purge take-off, the compressor spillback and the recycle line,
+  and connectors for feeds, product, purge, cooling water and steam. Edge kinds: `pipe` (flow direction), `sense`
+  (sensor -> the place it measures), `signal` (sensor -> controller -> valve, or outer controller -> inner one).
+  Pumps and the stripper reboiler are folded in (no signal on them).
+- **Sources:** the Downs and Vogel flowsheet as reproduced in McAvoy and Ye (1994, Fig. 1) for streams, valves and
+  sensor placement; `sim/teprob.f` (Downs and Vogel's model) for which volume each stream leaves and enters and which
+  stream each valve and flow sensor is on; `sim/temain_mod.f` for the control loops: 19 PI controllers (CONTRL1-11,
+  13-20; CONTRL22 is never called) plus the separator pressure override inside CONTRL6.
+- **Checks** (`tests/test_plant_graph.py`): the signal edges equal the controllers parsed from `temain_mod.f`; the
+  process pipes (junctions, compressor and condenser folded) equal the streams named in `teprob.f`'s mass balances,
+  each tied to its statement; nine flow sensors sit on the stream `teprob.f` measures; trace results equal sets traced
+  by hand on Fig. 1. A local-only cross-check against the TEP DEXPI model (`docs/DATA.md`) agrees on all 29 folded
+  connections.
+- **Store:** `node` (id, tag, kind, class, name) and `edge` (source, target, kind, line) in Postgres, created by
+  `kingswalk.db`. `python -m kingswalk.graph load` replaces the whole graph in one transaction (rerunnable);
+  `python -m kingswalk.graph trace START [--down] [--kinds pipe,signal,sense] [--stop-at equipment]` lists every node
+  upstream (or downstream) of START. Trace is one recursive CTE: `UNION` drops revisited nodes, so the recycle loop
+  terminates; nodes of a `--stop-at` kind are reached but not walked past. Every edge is walked in its direction only.
+- **Fetch:** `python -m kingswalk.dexpi fetch` downloads the two DEXPI files at the pinned commit into git-ignored
+  `data/raw/dexpi/` and refuses a file whose sha256 differs.
+- **Not in this unit:** how a trace starts from an alarm (which nodes an alarmed signal leads to); the graph in the k3d
+  cluster (loaded in compose's database by hand only).

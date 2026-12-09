@@ -59,6 +59,21 @@ CREATE OR REPLACE VIEW triage_disagreement AS
 CREATE OR REPLACE VIEW triage_current AS
     SELECT DISTINCT ON (alarm_id) * FROM triage
     ORDER BY alarm_id, window_samples DESC, path = 'llm' DESC, path = 'specialist' DESC, stored_at DESC;
+CREATE TABLE IF NOT EXISTS node (
+    id text PRIMARY KEY,
+    tag text UNIQUE,
+    kind text NOT NULL CHECK (kind IN ('equipment', 'instrument', 'inline', 'connector', 'point')),
+    class text NOT NULL,
+    name text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS edge (
+    source text NOT NULL REFERENCES node ON DELETE CASCADE,
+    target text NOT NULL REFERENCES node ON DELETE CASCADE,
+    kind text NOT NULL CHECK (kind IN ('pipe', 'signal', 'sense')),
+    line text,
+    PRIMARY KEY (source, target, kind)
+);
+CREATE INDEX IF NOT EXISTS edge_target ON edge (target);
 CREATE TABLE IF NOT EXISTS dlq_replay (
     id bigserial PRIMARY KEY,
     source_partition integer NOT NULL,

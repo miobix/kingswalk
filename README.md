@@ -296,6 +296,21 @@ The same read rerun on the local Kubernetes cluster, with the detector scaling i
 all 1,690 cases, and the first answer to a HIGH alarm took 2.6 s (95th percentile). Explanations got slower there (95th
 percentile 73 s against 23 s), which is still open.
 
+## Plant graph
+The plant is stored as a graph in Postgres (`data/plant_graph.json`): the five units, every valve and sensor under
+the names alarms use (`XMEAS(9)`, `XMV(10)`), and the 20 control loops. It was drawn from the published flowsheet and
+is tested against the simulator's own model and controller code. Load it and walk it upstream or downstream from any
+node:
+```
+docker compose up -d --wait db
+.venv\Scripts\python -m kingswalk.graph load
+.venv\Scripts\python -m kingswalk.graph trace REACTOR --stop-at equipment
+.venv\Scripts\python -m kingswalk.graph trace "XMV(10)" --kinds signal
+```
+The first trace lists what feeds the reactor up to the next unit; the second lists the sensors and controllers that
+move the reactor cooling water valve. A published DEXPI model of the plant is used only as a local cross-check, never
+committed (`docs/DATA.md`): `.venv\Scripts\python -m kingswalk.dexpi fetch` downloads it into `data/raw/dexpi/`.
+
 ## Docs
 `docs/STATUS.md` (current state), `docs/SPEC.md` (what has been built), `docs/DECISIONS.md` (why), `docs/DATA.md`
 (data sources, terms, citations), `docs/RUNBOOK.md` (what to do when an alert fires).
