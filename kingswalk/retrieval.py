@@ -92,13 +92,16 @@ def most_common(gold: list[set[str]], k: int = max(KS)) -> list[str]:
     return sorted(count, key=lambda r: (-count[r], r))[:k]
 
 
-def score(built: dict, gold_file: Path = GOLD_FILE, bm25: "BM25 | None" = None) -> dict:
-    """Lookup, the most-common-record floor and (given an index) BM25 on the query text, recall@k for faults 1-14
-    and, apart, 16-20 (D2); per fault at @3."""
+def score(built: dict, gold_file: Path = GOLD_FILE, bm25: "BM25 | None" = None, dense=None) -> dict:
+    """Lookup, the most-common-record floor and (given indexes) BM25 and the dense retriever on the query text,
+    recall@k for faults 1-14 and, apart, 16-20 (D2); per fault at @3."""
     gold = {int(f): set(v["records"]) for f, v in json.loads(gold_file.read_text(encoding="utf-8"))["faults"].items()}
     out = {"split": built["split"], "priority": built["priority"], "cases_sha256": built.get("_sha256")}
     if bm25 is not None:
         out["corpus"] = {"docs": len(bm25.ids), "sha256": bm25.sha256, "k1": BM25_K1, "b": BM25_B}
+    if dense is not None:
+        from kingswalk.embed import REPO, REVISION
+        out["dense"] = {"model": REPO, "revision": REVISION, "docs": len(dense.ids)}
     for group, apart in (("main", False), ("apart_16_20", True)):
         cs = [c for c in built["cases"] if c["apart"] == apart]
         g = [gold[c["fault"]] for c in cs]
@@ -106,6 +109,8 @@ def score(built: dict, gold_file: Path = GOLD_FILE, bm25: "BM25 | None" = None) 
         arms = {"lookup": [c["lookup"] for c in cs], "most_common": [floor] * len(cs)}
         if bm25 is not None:
             arms["bm25"] = [bm25.rank(c["text"], max(KS)) for c in cs]
+        if dense is not None:
+            arms["dense"] = [dense.rank(c["text"], max(KS)) for c in cs]
         faults = sorted({c["fault"] for c in cs})
         out[group] = {"n": len(cs), "faults": faults, "most_common_list": floor,
                       **{a: {f"recall@{k}": recall(r, g, k) for k in KS} for a, r in arms.items()},
@@ -206,15 +211,21 @@ def main(argv: list[str] | None = None) -> None:
     sc = sub.add_parser("score", help="recall@k of lookup and the floors on built cases")
     sc.add_argument("--split", choices=["tune", "confirm"], default="tune")
     sc.add_argument("--out", type=Path, default=RESULTS)
+    sc.add_argument("--dense", action="store_true", help="add the dense retriever (pinned weights, CPU)")
     a = p.parse_args(argv)
     if a.cmd == "score":
         raw = (a.out / f"retrieval-cases-{a.split}.json").read_bytes()
-        res = score({**json.loads(raw), "_sha256": hashlib.sha256(raw).hexdigest()}, bm25=BM25(corpus()))
-        digest = write_once(a.out / f"retrieval-score-{a.split}.json", json.dumps(res, indent=1).encode() + b"\n")
+        dense = None
+        if a.dense:
+            from kingswalk.embed import Arctic, Dense
+            dense = Dense(corpus(), Arctic())
+        res = score({**json.loads(raw), "_sha256": hashlib.sha256(raw).hexdigest()}, bm25=BM25(corpus()), dense=dense)
+        name = f"retrieval-score{'-dense' if a.dense else ''}-{a.split}.json"
+        digest = write_once(a.out / name, json.dumps(res, indent=1).encode() + b"\n")
         for grp in ("main", "apart_16_20"):
             r = res[grp]
             print(grp, r["n"], {arm: [round(r[arm][f"recall@{k}"], 3) for k in KS]
-                                for arm in ("lookup", "most_common", "bm25")})
+                                for arm in ("lookup", "most_common", "bm25", "dense") if arm in r})
         print(f"sha256 {digest[:12]}")
         return
     if a.cmd == "live-check":
