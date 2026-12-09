@@ -10,3 +10,6 @@ protobuf==7.36.2
 redis==8.2.0
 grpcio==1.86.0
 prometheus-client==0.26.0
+mcp==2.3.0
+# mcp needs pywin32 on Windows only; the marker keeps it out of the Linux image and CI.
+pywin32==312 ; sys_platform == "win32"

@@ -1,0 +1,120 @@
+import asyncio
+import json
+
+import numpy as np
+import pytest
+from mcp import Client
+from mcp.server.mcpserver.exceptions import ToolError
+
+from kingswalk import alarms, db, graph, ingest, retrieval, specialist, tools
+from test_retrieval import FAULT_AT, rows, signals
+
+GOLD_6 = {"ARR-XMEAS(1)-LO", "ARR-XMV(3)-HI", "ARR-XMEAS(7)-HI"}
+
+
+@pytest.fixture(scope="module")
+def first():
+    (g,) = retrieval.first_alarms(alarms.Model.load(), signals(), FAULT_AT + 1)
+    return g
+
+
+def add_alarm(conn, alarm_id, source, onset, raised, sigs):
+    conn.execute(ingest.ALARM_INSERT, (alarm_id, "p1", "r1", source, onset, raised, "medium", sigs, 1.0, 0.5, False))
+
+
+@pytest.fixture
+def conn(db_url, first):
+    with db.connect(db_url) as c:
+        graph.load(c, json.loads(graph.GRAPH.read_text(encoding="utf-8")))
+        c.cursor().executemany(ingest.INSERT, [("p1", "r1", r["sample"], r["time_ms"], r["xmeas"], r["xmv"], [],
+                                                db.utc_today()) for r in rows()])
+        add_alarm(c, "det-1", "detector", first["onset"], first["raised"], first["signals"])
+        yield c
+
+
+def test_trace_returns_hops_and_explains_unknown_nodes(conn):
+    got = tools.trace(conn, "XMV(10)", kinds=["signal"])
+    assert {n["id"]: n["hops"] for n in got["nodes"]} == {"CTRL10": 1, "XMEAS(21)": 2, "CTRL18": 2, "XMEAS(9)": 3}
+    with pytest.raises(ToolError, match="no node 'NOPE'"):
+        tools.trace(conn, "NOPE")
+
+
+def test_alarm_lookup_returns_the_row_and_its_latest_triage(conn, first):
+    a = tools.alarm_lookup(conn, "det-1")
+    assert (a["source"], a["onset_sample"], a["signals"]) == ("detector", first["onset"], first["signals"])
+    assert "triage" not in a
+    conn.execute("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, "
+                 "anchor_sample, window_end_sample) VALUES ('det-1', 'specialist', 20, 6, 0.9, '', 1, 20)")
+    assert tools.alarm_lookup(conn, "det-1")["triage"] == {"path": "specialist", "fault_class": 6,
+                                                           "confidence": 0.9, "window_samples": 20}
+    with pytest.raises(ToolError, match="no alarm 'nope'"):
+        tools.alarm_lookup(conn, "nope")
+
+
+def test_procedure_search_is_the_scored_rule_on_the_stored_window(conn, first):
+    got = tools.procedure_search(conn, "det-1", k=5)
+    want = retrieval.ranked(first["mean_z"], retrieval.candidates(conn, first["signals"]))[:5]
+    assert [r["record"] for r in got] == want
+    assert GOLD_6 & {r["record"] for r in got[:3]}  # fault 6 (A feed loss) finds its gold record
+    assert all(r["title"] and r["actions"] for r in got)
+    deep = {r["record"] for r in tools.procedure_search(conn, "det-1", k=20)}
+    outlets = {"ARR-XMV(6)-HI", "ARR-XMEAS(22)-LO", "ARR-XMEAS(33)-HI"}  # in the no-graph top 20 on this run
+    assert outlets <= set(retrieval.ranked(first["mean_z"])[:20]) and not outlets & deep
+    with pytest.raises(ToolError, match="k must be"):
+        tools.procedure_search(conn, "det-1", k=0)
+
+
+def test_procedure_search_refuses_a_window_with_a_gap(conn, first):
+    conn.execute("DELETE FROM event_log WHERE sample = %s", (first["onset"] + 1,))
+    with pytest.raises(ToolError, match="not all stored"):
+        tools.procedure_search(conn, "det-1")
+
+
+def test_specialist_label_equals_the_model_on_the_largest_stored_window(conn, first):
+    model = specialist.Exported.load()
+    x = signals()[0, first["onset"] - 1:first["onset"] - 1 + max(model.ws)]
+    f, p, w = model.label(x)
+    got = tools.specialist_label(conn, model, "det-1")
+    assert (got["fault_class"], got["window_samples"], got["anchor_sample"]) == (f, w, first["onset"])
+    assert got["probability"] == round(p, 3)
+
+
+def test_specialist_label_anchors_a_pretrip_alarm_on_the_detector_alarm_and_stops_at_a_gap(conn, first):
+    model = specialist.Exported.load()
+    add_alarm(conn, "pre-1", "pretrip", first["onset"] + 30, first["onset"] + 30, ["XMEAS(7)"])
+    assert tools.specialist_label(conn, model, "pre-1")["anchor_sample"] == first["onset"]
+    conn.execute("DELETE FROM event_log WHERE sample = %s", (first["onset"] + 15,))
+    assert tools.specialist_label(conn, model, "det-1")["window_samples"] == 10
+    conn.execute("DELETE FROM event_log WHERE sample = %s", (first["onset"] + 5,))
+    with pytest.raises(ToolError, match="smallest trained window is 10"):
+        tools.specialist_label(conn, model, "det-1")
+
+
+def test_trend_summary_in_normal_operation_units(conn):
+    m, x = alarms.Model.load(), signals()[0]
+    (got,) = tools.trend_summary(conn, "p1", "r1", 101, 150, ["XMEAS(1)"])
+    v = x[100:150, 0]
+    assert (got["first"], got["last"], got["min"], got["max"]) == (v[0], v[-1], v.min(), v.max())
+    assert got["mean_z"] == round((v.mean() - m.mu[0]) / m.sd[0], 2)
+    assert got["change_z"] == round((v[-1] - v[0]) / m.sd[0], 2)
+    for bad in [dict(tags=["XMEAS(99)"]), dict(tags=[]), dict(start=1, end=501), dict(start=150, end=101)]:
+        args = {"start": 101, "end": 150, "tags": ["XMEAS(1)"], **bad}
+        with pytest.raises(ToolError):
+            tools.trend_summary(conn, "p1", "r1", args["start"], args["end"], args["tags"])
+    with pytest.raises(ToolError, match="not all stored"):
+        tools.trend_summary(conn, "p1", "r1", 190, 210, ["XMEAS(1)"])
+
+
+def test_served_over_mcp(conn, db_url):
+    async def run():
+        async with Client(tools.build_server(db_url)) as client:
+            names = {t.name for t in (await client.list_tools()).tools}
+            ok = await client.call_tool("procedure_search", {"alarm_id": "det-1", "k": 3})
+            bad = await client.call_tool("alarm_lookup", {"alarm_id": "nope"})
+        return names, ok, bad
+
+    names, ok, bad = asyncio.run(run())
+    assert names == {"trace", "alarm_lookup", "procedure_search", "specialist_label", "trend_summary"}
+    assert not ok.is_error and len(ok.structured_content["result"]) == 3
+    assert bad.is_error and "no alarm 'nope'" in bad.content[0].text
+    assert np.isfinite(ok.structured_content["result"][0]["mean_z"])
