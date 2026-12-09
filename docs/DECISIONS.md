@@ -790,3 +790,17 @@ their own).
 - **Config drift:** the live Prometheus rules and AnalysisTemplate matched the repo after today's `up`.
 - **First run:** the empty-cluster path runs in CI on every PR (`up ci` on stock k3s); not repeated here.
 - **Silent overwrite:** results files and `backup NAME` refuse an existing name (unchanged).
+
+## 2026-12-09 Cycle 3 end: keep/ rotation withdrawn (corrects the hardening pass entry)
+- **Raised by a side agent:** "newest 4" can delete the only copy of a run's raw rows. Correct. The hardening entry's
+  "the newest dump rescores them" is wrong: `triage_eval score`, `gate`, `load` and `flood` join `event_log`, so a run
+  needs its event_log rows, and a newer dump holds them only while the run's days were inside the 7-day retention when
+  that dump was taken. A count-based rule breaks this within a week of reads.
+- **What the rotation deleted is still covered, but one dump is lost:** `c3-fix-noop.dump` (09 Dec 15:26) holds event_log
+  days 02-11 Dec and every `alarm` and `triage` row (checked with `pg_restore -l` and live counts: u14 18 runs /
+  14,448,000 rows, u15 4 / 98,400, u16 75 / 120,002, gate 7, c3 3), so the u14, u15 and u16 dumps were redundant.
+  `pre-u14-rebuild` (648 KB, 06 Dec, a snapshot before a rebuild, cited by no decision) predates that window and is
+  gone; its contents can no longer be checked.
+- **Now:** `deploy/k3d.sh backup NAME` deletes nothing in `keep/`. Pruning is by hand and only for a dump whose runs'
+  event_log days are all in a newer kept dump. Growth (~1 GB per kept read) stays open; moving old dumps off this PC
+  is the user's call. `*-held-out` dumps are never pruned.

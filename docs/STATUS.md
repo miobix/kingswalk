@@ -18,7 +18,8 @@ under load, load test; on held-out, live answers equal offline on all 1,690 case
 machine) and cycle 1 (simulator, Rieth loader and splits, detection benchmark, fault specialist, gate G1).
 
 **Open:** compose's database keeps 3.3 M load-test rows (deletable by run id); any eval read run in the cluster must
-be kept with `deploy/k3d.sh backup <tag>` (retention deletes its rows after 7 days). Explanation latency regressed
+be kept with `deploy/k3d.sh backup <tag>` (retention deletes its rows after 7 days); `backups/k3d/keep/` is never pruned automatically (3.7 GB,
+~1 GB per kept read; prune by hand per SPEC, or move old dumps off this PC). Explanation latency regressed
 in the cluster (HIGH LLM p95 31.7 s on tune, 73 s on held-out, vs 23.4 s in cycle 2): needs its own look on tune.
 **Next:** cycle 3 end docs and PR, then unit 17. Proposed by the cycle 3 hardening pass (not done): cap event_log in
 the cluster by size as well as days (a week of unit 14's load days would exceed the 20 Gi PVC); a TTL on the

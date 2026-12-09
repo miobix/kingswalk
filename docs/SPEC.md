@@ -447,9 +447,9 @@
   `deploy/k3d.sh` mounts from `backups/k3d/` on the PC (git-ignored), restores it into a scratch database, fails unless
   the tables match and no table has more rows restored than live, drops the scratch database and keeps the newest 14.
   `deploy/k3d.sh backup NAME` runs it now and also copies the dump to `backups/k3d/keep/NAME.dump` (refuses an existing
-  name), then keeps the newest 4 there plus every `*-held-out` dump: the rule for any eval read run in the cluster,
-  whose event_log rows retention deletes after 7 days. Its `alarm` and `triage` rows are never pruned, so a newer dump
-  still rescores it.
+  name; never deleted automatically): the rule for any eval read run in the cluster, whose event_log rows retention
+  deletes after 7 days and which its scoring reads. Pruning `keep/` is by hand, only for a dump whose runs' event_log
+  days are all in a newer kept dump (`pg_restore -l` lists the partitions).
 - **Detector memory:** per-plant state not updated for 24 h (monotonic clock) is evicted, checked once a minute; a
   plant that comes back starts fresh, the same reset as a partition revoke (Redis still blocks repeat alarms).
 - **`deploy/k3d.sh`:** `up [local|ci]` builds the images, creates or starts the cluster, imports the app image (no
