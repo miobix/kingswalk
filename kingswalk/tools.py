@@ -6,6 +6,7 @@ from functools import cache
 from typing import Any, Literal
 
 import numpy as np
+import psycopg
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -132,8 +133,8 @@ def build_server(url: str | None = None, model: specialist.Exported | None = Non
     server = MCPServer("kingswalk", instructions=INSTRUCTIONS)
     labeller = model or specialist.Exported.load()
 
-    def connect():
-        return db.connect(url)
+    def connect():  # read only: db.connect's schema DDL would deadlock against parallel tool calls
+        return psycopg.connect(url or db.database_url(), connect_timeout=5, autocommit=True)
 
     @server.tool(name="trace")
     def _trace(node: str, direction: Literal["up", "down"] = "up",

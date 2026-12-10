@@ -65,6 +65,8 @@ first every session, if present.
   from its prompt cut to one id). `.venv\Scripts\python -m kingswalk.retrieval cases --split tune` (MEDIUM cases from
   Rieth with the pinned detector), `live-check --split S`, `score --split S [--dense | --lookup-only]`. Dense needs
   `python -m kingswalk.embed fetch` once (pinned weights, CPU). Confirm only from a committed tree; it is spent.
+- Agent (vLLM up): `.venv\Scripts\python -m kingswalk.agent ALARM_ID...` -> JSON lines (fault, records, unit, tool
+  calls, prompt tokens per step); tools over stdio (`kingswalk.tools`), at most 6 calls, `--thinking-budget 0` = off.
 - Benchmark data: Rieth `.RData` files downloaded by hand into `data/raw/` (`docs/DATA.md`), then
   `.venv\Scripts\python -m kingswalk.rieth` (Parquet in `data/local/rieth/`). `data/splits.json` is hash-pinned.
 - Detection: `python -m kingswalk.detect` -> `results/detection.json`; `kingswalk.visibility` rebuilds the pinned

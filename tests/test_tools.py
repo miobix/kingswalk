@@ -2,6 +2,7 @@ import asyncio
 import json
 
 import numpy as np
+import psycopg
 import pytest
 from mcp import Client
 from mcp.server.mcpserver.exceptions import ToolError
@@ -131,3 +132,16 @@ def test_served_over_mcp(conn, db_url):
     assert not ok.is_error and len(ok.structured_content["result"]) == 3
     assert bad.is_error and "no alarm 'nope'" in bad.content[0].text
     assert np.isfinite(ok.structured_content["result"][0]["mean_z"])
+
+
+def test_tool_calls_take_no_schema_locks(conn, db_url, monkeypatch):
+    monkeypatch.setenv("PGOPTIONS", "-c lock_timeout=2000")  # a schema DDL would wait on the reader below, then fail
+
+    async def run():
+        async with Client(tools.build_server(db_url)) as client:
+            return await asyncio.gather(*[client.call_tool("alarm_lookup", {"alarm_id": "det-1"}) for _ in range(4)])
+
+    with psycopg.connect(db_url) as reader:  # a transaction left open on the view, like another tool's read
+        reader.execute("SELECT * FROM triage_current").fetchall()
+        got = asyncio.run(run())
+    assert [r.is_error for r in got] == [False] * 4
