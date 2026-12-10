@@ -90,3 +90,10 @@ def test_chat_model_sends_the_thinking_budget():
     on, off = agent.chat_model(thinking_budget=256), agent.chat_model(thinking_budget=0)
     assert on.extra_body == {"chat_template_kwargs": {"enable_thinking": True}, "thinking_token_budget": 256}
     assert off.extra_body["chat_template_kwargs"] == {"enable_thinking": False}
+
+
+def test_progress_prints_at_each_tenth(capsys):
+    for i in range(1, 341):
+        agent.progress(i, 340, 0.0)
+    lines = capsys.readouterr().err.splitlines()
+    assert [ln.split()[0] for ln in lines] == [f"{34 * k}/340" for k in range(1, 11)] and "eta" in lines[0]

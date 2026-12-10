@@ -125,9 +125,10 @@ async def run_arm(arm: str, built: dict, model=None, server=None, url: str | Non
         if arm == "pipeline":
             return [pipeline(conn, labeller, c) for c in built["cases"]]
         if arm == "oneshot":
+            start = time.perf_counter()
             for i, c in enumerate(built["cases"], 1):
                 out.append(await oneshot(model, conn, labeller, c))
-                print(f"{i}/{built['n']} {out[-1]['status']} {out[-1]['seconds']}s", file=sys.stderr)
+                agent.progress(i, built["n"], start)
             return out
     for p in await agent.run([c["alarm_id"] for c in built["cases"]], model, server):
         out.append({**p, "evidence": agent_evidence(p)})

@@ -119,9 +119,18 @@ async def run(alarm_ids: list[str], model, server) -> list[dict]:
     out = []
     async with Client(server, read_timeout_seconds=300) as client:
         specs = (await client.list_tools()).tools
-        for a in alarm_ids:
+        start = time.perf_counter()
+        for i, a in enumerate(alarm_ids, 1):
             out.append(await answer(client, specs, model, a))
+            progress(i, len(alarm_ids), start)
     return out
+
+
+def progress(i: int, n: int, start: float) -> None:
+    """One stderr line at each tenth of the items: done/total, elapsed, ETA."""
+    if i == n or i % max(1, n // 10) == 0:
+        el = time.perf_counter() - start
+        print(f"{i}/{n} elapsed {el / 60:.1f} min, eta {el / i * (n - i) / 60:.1f} min", file=sys.stderr, flush=True)
 
 
 def main(argv=None) -> None:
