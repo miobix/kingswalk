@@ -14,6 +14,8 @@ from kingswalk.alarms import Model
 from kingswalk.g1 import SIGNAL_TAGS
 
 MAX_SAMPLES = 500
+MAX_TRACE_NODES = 40
+MAX_TREND_SIGNALS = 8
 ALARM_COLS = ("alarm_id", "plant_id", "run_id", "source", "onset_sample", "raised_sample", "priority", "signals",
               "shelved")
 
@@ -41,8 +43,10 @@ def trace(conn, node: str, direction: str = "up", kinds=("pipe",), stop_at_equip
         nodes = graph.trace_nodes(conn, node, direction, kinds, ("equipment",) if stop_at_equipment else ())
     except (KeyError, ValueError) as e:
         raise ToolError(e.args[0]) from None
+    nodes.sort(key=lambda n: (n["hops"], n["id"]))
     return {"start": node, "direction": direction, "kinds": list(kinds),
-            "nodes": [{k: v for k, v in n.items() if v is not None} for n in nodes]}
+            "nodes": [{"id": n["id"], "hops": n["hops"]} for n in nodes[:MAX_TRACE_NODES]],
+            "truncated": max(0, len(nodes) - MAX_TRACE_NODES)}
 
 
 def alarm_lookup(conn, alarm_id: str) -> dict:
@@ -57,7 +61,7 @@ def alarm_lookup(conn, alarm_id: str) -> dict:
     return out
 
 
-def procedure_search(conn, alarm_id: str, k: int = 5) -> list[dict]:
+def procedure_search(conn, alarm_id: str, k: int = 3) -> list[dict]:
     """Alarm response records for the alarm by the rule in DECISIONS 2026-12-09 (trace + rank): signals upstream of
     its contributors, ranked by |mean z| over onset to raising sample. Scored on detector (MEDIUM) alarms only;
     on pre-trip alarms it runs unscored (no HIGH retrieval cases)."""
@@ -104,6 +108,8 @@ def trend_summary(conn, plant_id: str, run_id: str, start: int, end: int, tags: 
     bad = [t for t in tags if t not in SIGNAL_TAGS]
     if bad or not tags:
         raise ToolError(f"unknown signals {bad}; use XMEAS(1)-XMEAS(41) or XMV(1)-XMV(11)")
+    if len(tags) > MAX_TREND_SIGNALS:
+        raise ToolError(f"give at most {MAX_TREND_SIGNALS} signals per call")
     if not 1 <= end - start + 1 <= MAX_SAMPLES:
         raise ToolError(f"give 1 to {MAX_SAMPLES} samples, start <= end")
     x, m = window(conn, plant_id, run_id, start, end), detector()
@@ -133,8 +139,9 @@ def build_server(url: str | None = None, model: specialist.Exported | None = Non
     def _trace(node: str, direction: Literal["up", "down"] = "up",
                kinds: list[Literal["pipe", "signal", "sense"]] = ["pipe"],  # noqa: B006 (schema default, never mutated)
                stop_at_equipment: bool = False) -> dict[str, Any]:
-        """Every graph node upstream (up) or downstream (down) of a node id along edges of the given kinds, with the
-        fewest hops to each: pipe for process flow, signal for control lines, sense for what an instrument reads."""
+        """Graph nodes upstream (up) or downstream (down) of a node id along edges of the given kinds, nearest first,
+        with the fewest hops to each (at most 40; truncated counts the rest): pipe for process flow, signal for
+        control lines, sense for what an instrument reads."""
         with connect() as conn:
             return trace(conn, node, direction, kinds, stop_at_equipment)
 
@@ -146,7 +153,7 @@ def build_server(url: str | None = None, model: specialist.Exported | None = Non
             return alarm_lookup(conn, alarm_id)
 
     @server.tool(name="procedure_search")
-    def _procedure_search(alarm_id: str, k: int = 5) -> list[dict]:
+    def _procedure_search(alarm_id: str, k: int = 3) -> list[dict]:
         """The alarm response records most likely to apply to an alarm: signals upstream of its contributors in the
         plant graph, ranked by how far each moved in the alarm window, with causes, consequence and actions.
         Measured on detector alarms; on pretrip alarms the window is short, so treat the ranking as weaker."""
@@ -161,8 +168,8 @@ def build_server(url: str | None = None, model: specialist.Exported | None = Non
 
     @server.tool(name="trend_summary")
     def _trend_summary(plant_id: str, run_id: str, start: int, end: int, signals: list[str]) -> list[dict]:
-        """How signals moved over samples start..end of a run (at most 500): first, last, min, max, mean and
-        change in normal-operation standard deviations."""
+        """How up to 8 signals moved over samples start..end of a run (at most 500): first, last, min, max, mean
+        and change in normal-operation standard deviations."""
         with connect() as conn:
             return trend_summary(conn, plant_id, run_id, start, end, signals)
 

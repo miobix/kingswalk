@@ -34,9 +34,18 @@ def conn(db_url, first):
 
 def test_trace_returns_hops_and_explains_unknown_nodes(conn):
     got = tools.trace(conn, "XMV(10)", kinds=["signal"])
-    assert {n["id"]: n["hops"] for n in got["nodes"]} == {"CTRL10": 1, "XMEAS(21)": 2, "CTRL18": 2, "XMEAS(9)": 3}
+    assert got["nodes"] == [{"id": "CTRL10", "hops": 1}, {"id": "CTRL18", "hops": 2}, {"id": "XMEAS(21)", "hops": 2},
+                            {"id": "XMEAS(9)", "hops": 3}]
+    assert got["truncated"] == 0
     with pytest.raises(ToolError, match="no node 'NOPE'"):
         tools.trace(conn, "NOPE")
+
+
+def test_trace_keeps_the_nearest_nodes_and_counts_the_rest(conn, monkeypatch):
+    monkeypatch.setattr(tools, "MAX_TRACE_NODES", 2)
+    got = tools.trace(conn, "XMV(10)", kinds=["signal"])
+    assert got["nodes"] == [{"id": "CTRL10", "hops": 1}, {"id": "CTRL18", "hops": 2}]
+    assert got["truncated"] == 2
 
 
 def test_alarm_lookup_returns_the_row_and_its_latest_triage(conn, first):
@@ -57,6 +66,7 @@ def test_procedure_search_is_the_scored_rule_on_the_stored_window(conn, first):
     assert [r["record"] for r in got] == want
     assert GOLD_6 & {r["record"] for r in got[:3]}  # fault 6 (A feed loss) finds its gold record
     assert all(r["title"] and r["actions"] for r in got)
+    assert [r["record"] for r in tools.procedure_search(conn, "det-1")] == want[:3]  # default k is the scored @3
     deep = {r["record"] for r in tools.procedure_search(conn, "det-1", k=20)}
     outlets = {"ARR-XMV(6)-HI", "ARR-XMEAS(22)-LO", "ARR-XMEAS(33)-HI"}  # in the no-graph top 20 on this run
     assert outlets <= set(retrieval.ranked(first["mean_z"])[:20]) and not outlets & deep
@@ -97,7 +107,10 @@ def test_trend_summary_in_normal_operation_units(conn):
     assert (got["first"], got["last"], got["min"], got["max"]) == (v[0], v[-1], v.min(), v.max())
     assert got["mean_z"] == round((v.mean() - m.mu[0]) / m.sd[0], 2)
     assert got["change_z"] == round((v[-1] - v[0]) / m.sd[0], 2)
-    for bad in [dict(tags=["XMEAS(99)"]), dict(tags=[]), dict(start=1, end=501), dict(start=150, end=101)]:
+    assert len(tools.trend_summary(conn, "p1", "r1", 101, 150, [f"XMEAS({i})" for i in range(1, 9)])) == 8
+    nine = [f"XMEAS({i})" for i in range(1, 10)]
+    for bad in [dict(tags=["XMEAS(99)"]), dict(tags=[]), dict(tags=nine), dict(start=1, end=501),
+                dict(start=150, end=101)]:
         args = {"start": 101, "end": 150, "tags": ["XMEAS(1)"], **bad}
         with pytest.raises(ToolError):
             tools.trend_summary(conn, "p1", "r1", args["start"], args["end"], args["tags"])
