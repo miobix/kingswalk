@@ -27,7 +27,8 @@ ARMS = ("pipeline", "oneshot", "agent")
 ONESHOT_MAX_TOKENS = 4096
 BOOT_N, BOOT_SEED = 10_000, 20261210
 ONESHOT_SYSTEM = (f"You triage alarms on a Tennessee Eastman plant from the evidence given. {tools.INSTRUCTIONS} "
-                  f"{agent.CLOSING}")
+                  + agent.CLOSING.replace("End with exactly these three lines:", "Start your answer with exactly these "
+                                          "three lines, once, then give your reasoning:"))
 SIGNAL = re.compile(r"\b(?:XMEAS|XMV)\(\d+\)|\bCTRL\d+\b")
 CASE_ID = re.compile(r"\bcase-[0-9a-f]{12}\b")
 

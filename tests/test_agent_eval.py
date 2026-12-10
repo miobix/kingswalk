@@ -127,7 +127,8 @@ def test_pipeline_and_oneshot_arms_on_a_stored_case(stored, db_url):
     model = Scripted(messages=iter([reply]), seen=[])
     o = asyncio.run(agent_eval.oneshot(model, conn, labeller, c))
     (system, human) = model.seen[0]
-    assert system.content == agent_eval.ONESHOT_SYSTEM and agent.CLOSING in system.content
+    assert system.content == agent_eval.ONESHOT_SYSTEM and "Start your answer with exactly these three lines, once" in system.content
+    assert "End with" not in system.content and "Unit must be one of" in system.content
     assert human.content == o["evidence"] and c["alarm_id"] in o["evidence"]
     assert "specialist: " in o["evidence"] and '"window_samples":10' in o["evidence"]  # the first answer's window
     assert (o["fault"], o["records"], o["prompt_tokens"]) == (6, p["records"][:1], 1500)
