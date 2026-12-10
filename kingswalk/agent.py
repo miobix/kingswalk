@@ -16,15 +16,18 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from mcp import Client, StdioServerParameters
 from openai import APIStatusError
 
-from kingswalk import tools
+from kingswalk import query, tools
 
 LLM_BASE = "http://127.0.0.1:8021/v1"
 MAX_TOOL_CALLS = 6
 THINKING_BUDGET = 256
+UNIT_KINDS = ("equipment", "connector", "inline")
+UNITS = [n["id"] for n in json.loads(query.GRAPH_FILE.read_text(encoding="utf-8"))["nodes"] if n.get("kind") in UNIT_KINDS]
 CLOSING = ("Name every alarm, record and graph node you rely on by its id. End with exactly these three lines:\n"
            "Fault: <the Tennessee Eastman IDV number 1-20, or 0 if you cannot tell>\n"
            "Records: <the alarm response record ids that apply, best first, separated by commas>\n"
-           "Unit: <the graph node id of the equipment or valve where the fault starts>")
+           "Unit: <the graph node id of the equipment or valve where the fault starts>\n"
+           f"Unit must be one of {', '.join(UNITS)}; never a sensor XMEAS(n) or a controller CTRLn.")
 SYSTEM = (f"You triage alarms on a Tennessee Eastman plant using the tools. {tools.INSTRUCTIONS} You may make at most "
           f"{MAX_TOOL_CALLS} tool calls; call a tool only when its result could change your answer. {CLOSING}")
 REPEAT = "You already made this exact call; its result is above."
@@ -32,8 +35,8 @@ SPENT = f"Tool budget spent ({MAX_TOOL_CALLS} calls). Answer now from the result
 RECORD = re.compile(r"ARR-[A-Z]+\(\d+\)-(?:HI|LO)")
 
 
-def chat_model(url: str = LLM_BASE, thinking_budget: int = THINKING_BUDGET) -> ChatOpenAI:
-    return ChatOpenAI(base_url=url, api_key="none", model="llm", temperature=0, max_tokens=1024, timeout=300,
+def chat_model(url: str = LLM_BASE, thinking_budget: int = THINKING_BUDGET, max_tokens: int = 1024) -> ChatOpenAI:
+    return ChatOpenAI(base_url=url, api_key="none", model="llm", temperature=0, max_tokens=max_tokens, timeout=300,
                       extra_body={"chat_template_kwargs": {"enable_thinking": thinking_budget > 0},
                                   "thinking_token_budget": thinking_budget})
 

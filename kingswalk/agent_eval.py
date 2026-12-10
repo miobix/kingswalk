@@ -24,6 +24,7 @@ PLANT = "eval"
 W = g1.W  # samples stored from the onset: the specialist answers at W = 10, the system's first answer (G1's cases)
 TREND_BEFORE = 20
 ARMS = ("pipeline", "oneshot", "agent")
+ONESHOT_MAX_TOKENS = 4096
 BOOT_N, BOOT_SEED = 10_000, 20261210
 ONESHOT_SYSTEM = (f"You triage alarms on a Tennessee Eastman plant from the evidence given. {tools.INSTRUCTIONS} "
                   f"{agent.CLOSING}")
@@ -262,7 +263,8 @@ def main(argv: list[str] | None = None) -> None:
             print(f"{load(conn, built, a.rieth)} cases stored up to W = {W} after the onset")
         return
     if a.cmd == "run":
-        model = agent.chat_model(a.url, a.thinking_budget) if a.arm != "pipeline" else None
+        limit = ONESHOT_MAX_TOKENS if a.arm == "oneshot" else 1024
+        model = agent.chat_model(a.url, a.thinking_budget, limit) if a.arm != "pipeline" else None
         server = StdioServerParameters(command=sys.executable, args=["-m", "kingswalk.tools"])
         preds = asyncio.run(run_arm(a.arm, built, model, server))
         data = "".join(json.dumps(x) + "\n" for x in preds).encode()

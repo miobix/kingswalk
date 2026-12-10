@@ -90,6 +90,14 @@ def test_chat_model_sends_the_thinking_budget():
     on, off = agent.chat_model(thinking_budget=256), agent.chat_model(thinking_budget=0)
     assert on.extra_body == {"chat_template_kwargs": {"enable_thinking": True}, "thinking_token_budget": 256}
     assert off.extra_body["chat_template_kwargs"] == {"enable_thinking": False}
+    assert on.max_tokens == 1024 and agent.chat_model(max_tokens=4096).max_tokens == 4096
+
+
+def test_unit_line_lists_every_gold_unit_and_no_sensor():
+    gold = json.loads((agent.query.GRAPH_FILE.parent / "gold_faults.json").read_text(encoding="utf-8"))["faults"]
+    assert {u for f in gold.values() for u in f["units"]} <= set(agent.UNITS)
+    assert len(agent.UNITS) == 27 and not any(u.startswith(("XMEAS", "CTRL")) for u in agent.UNITS)
+    assert "XMV(10)" in agent.CLOSING and "STRIPPER" in agent.CLOSING
 
 
 def test_progress_prints_at_each_tenth(capsys):
