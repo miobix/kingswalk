@@ -21,12 +21,12 @@ from kingswalk import tools
 LLM_BASE = "http://127.0.0.1:8021/v1"
 MAX_TOOL_CALLS = 6
 THINKING_BUDGET = 256
+CLOSING = ("Name every alarm, record and graph node you rely on by its id. End with exactly these three lines:\n"
+           "Fault: <the Tennessee Eastman IDV number 1-20, or 0 if you cannot tell>\n"
+           "Records: <the alarm response record ids that apply, best first, separated by commas>\n"
+           "Unit: <the graph node id of the equipment or valve where the fault starts>")
 SYSTEM = (f"You triage alarms on a Tennessee Eastman plant using the tools. {tools.INSTRUCTIONS} You may make at most "
-          f"{MAX_TOOL_CALLS} tool calls; call a tool only when its result could change your answer. Name every alarm, "
-          "record and graph node you rely on by its id. End with exactly these three lines:\n"
-          "Fault: <the Tennessee Eastman IDV number 1-20, or 0 if you cannot tell>\n"
-          "Records: <the alarm response record ids that apply, best first, separated by commas>\n"
-          "Unit: <the graph node id of the equipment or valve where the fault starts>")
+          f"{MAX_TOOL_CALLS} tool calls; call a tool only when its result could change your answer. {CLOSING}")
 REPEAT = "You already made this exact call; its result is above."
 SPENT = f"Tool budget spent ({MAX_TOOL_CALLS} calls). Answer now from the results above."
 RECORD = re.compile(r"ARR-[A-Z]+\(\d+\)-(?:HI|LO)")
