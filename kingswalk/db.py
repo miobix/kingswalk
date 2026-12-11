@@ -74,6 +74,13 @@ CREATE TABLE IF NOT EXISTS edge (
     PRIMARY KEY (source, target, kind)
 );
 CREATE INDEX IF NOT EXISTS edge_target ON edge (target);
+CREATE TABLE IF NOT EXISTS graph_version (
+    id boolean PRIMARY KEY DEFAULT true CHECK (id),
+    sha256 text NOT NULL,
+    nodes integer NOT NULL,
+    edges integer NOT NULL,
+    loaded_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS dlq_replay (
     id bigserial PRIMARY KEY,
     source_partition integer NOT NULL,

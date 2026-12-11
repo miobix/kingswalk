@@ -21,7 +21,7 @@ RUN useradd --system --uid 10001 --no-create-home app
 
 COPY --from=tep /tep /usr/local/bin/tep
 COPY sim/LICENSE /usr/share/doc/tep/LICENSE
-COPY data/detector.npz data/specialist.npz data/
+COPY data/detector.npz data/specialist.npz data/plant_graph.json data/
 COPY procedures/records.jsonl procedures/
 COPY kingswalk/ kingswalk/
 

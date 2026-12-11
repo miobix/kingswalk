@@ -3,7 +3,9 @@ the MCP server that serves them."""
 
 import argparse
 import json
+import sys
 from functools import cache
+from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
@@ -133,9 +135,11 @@ INSTRUCTIONS = ("Tools over one Tennessee Eastman plant: its graph (equipment, v
                 "Cite records by id (ARR-<signal>-<HI|LO>), graph nodes by id and alarms by alarm_id.")
 
 
-def build_server(url: str | None = None, model: specialist.Exported | None = None) -> MCPServer:
+def build_server(url: str | None = None, model: specialist.Exported | None = None,
+                 graph_file: Path = graph.GRAPH) -> MCPServer:
     server = MCPServer("kingswalk", instructions=INSTRUCTIONS)
     labeller = model or specialist.Exported.load()
+    expected = graph.digest(json.loads(graph_file.read_text(encoding="utf-8")))
 
     def connect():  # read only: db.connect's schema DDL would deadlock against parallel tool calls
         return psycopg.connect(url or db.database_url(), connect_timeout=5, autocommit=True)
@@ -182,10 +186,14 @@ def build_server(url: str | None = None, model: specialist.Exported | None = Non
     async def _health(request: Request) -> Response:
         try:
             with psycopg.connect(url or db.database_url(), connect_timeout=3) as conn:
-                conn.execute("SELECT 1")
+                loaded = graph.loaded_sha(conn)
+        except psycopg.errors.UndefinedTable:
+            loaded = None
         except psycopg.OperationalError:
             return JSONResponse({"status": "database unreachable"}, status_code=503)
-        return JSONResponse({"status": "ok"})
+        if loaded != expected:  # traces would answer from another graph than this server's file
+            return JSONResponse({"status": "graph mismatch", "loaded": loaded, "expected": expected}, status_code=503)
+        return JSONResponse({"status": "ok", "graph": expected})
 
     return server
 
@@ -196,6 +204,9 @@ def main(argv=None) -> None:
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=HTTP_PORT)
     a = ap.parse_args(argv)
+    with db.connect() as conn:
+        if graph.ensure(conn):
+            print(f"loaded {graph.GRAPH} sha256 {graph.loaded_sha(conn)}", file=sys.stderr, flush=True)
     if a.http:  # stateless: any replica answers any call, no session affinity
         build_server().run("streamable-http", host=a.host, port=a.port, stateless_http=True, json_response=True)
     else:

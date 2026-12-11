@@ -5,6 +5,7 @@
 !sim/
 !data/detector.npz
 !data/specialist.npz
+!data/plant_graph.json
 !procedures/records.jsonl
 **/__pycache__/
 **/*.pyc
