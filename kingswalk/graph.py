@@ -24,24 +24,26 @@ def load(conn: psycopg.Connection, graph: dict) -> tuple[int, int]:
 
 
 TRACE_SQL = """
-WITH RECURSIVE walk(id, kind) AS (
-    SELECT id, kind FROM node WHERE id = %(start)s
+WITH RECURSIVE walk(id, kind, hops) AS (
+    SELECT id, kind, 0 FROM node WHERE id = %(start)s
     UNION
-    SELECT n.id, n.kind
+    SELECT n.id, n.kind, walk.hops + 1
     FROM walk
     JOIN edge e ON walk.id = CASE WHEN %(up)s THEN e.target ELSE e.source END
     JOIN node n ON n.id = CASE WHEN %(up)s THEN e.source ELSE e.target END
-    WHERE e.kind = ANY(%(kinds)s) AND (walk.id = %(start)s OR walk.kind <> ALL(%(stop)s))
+    WHERE e.kind = ANY(%(kinds)s) AND (walk.hops = 0 OR walk.kind <> ALL(%(stop)s))
+      AND walk.hops < (SELECT count(*) FROM node)
 )
-SELECT node.id, node.tag, node.kind, node.class, node.name
-FROM walk JOIN node USING (id) WHERE id <> %(start)s ORDER BY node.id
+SELECT node.id, node.tag, node.kind, node.class, node.name, min(walk.hops)
+FROM walk JOIN node USING (id) WHERE id <> %(start)s GROUP BY node.id ORDER BY node.id
 """
 
 
 def trace_nodes(conn, start: str, direction: str = "up", kinds=("pipe",), stop_at=()) -> list[dict]:
     """Every node upstream (or downstream) of start, following edges of the given kinds.
 
-    Nodes of a kind in stop_at are reached but not walked past. UNION drops revisited nodes, so recycles terminate.
+    Nodes of a kind in stop_at are reached but not walked past. hops is the fewest edges from start; the walk is cut
+    at the node count (no shortest path is longer), so recycles terminate.
     """
     if direction not in ("up", "down"):
         raise ValueError(f"direction must be 'up' or 'down', not {direction!r}")
@@ -49,7 +51,7 @@ def trace_nodes(conn, start: str, direction: str = "up", kinds=("pipe",), stop_a
         raise KeyError(f"no node {start!r}")
     cur = conn.execute(TRACE_SQL, {"start": start, "up": direction == "up", "kinds": list(kinds),
                                    "stop": list(stop_at)})
-    return [dict(zip(("id", "tag", "kind", "class", "name"), r, strict=True)) for r in cur]
+    return [dict(zip(("id", "tag", "kind", "class", "name", "hops"), r, strict=True)) for r in cur]
 
 
 def trace(conn, start: str, direction: str = "up", kinds=("pipe",), stop_at=()) -> set[str]:
@@ -73,7 +75,7 @@ def main(argv: list[str] | None = None) -> None:
         else:
             stop = [s for s in a.stop_at.split(",") if s]
             for n in trace_nodes(conn, a.start, "down" if a.down else "up", a.kinds.split(","), stop):
-                print(f"{n['id']:16} {n['kind']:10} {n['name']}")
+                print(f"{n['id']:16} {n['hops']:3} {n['kind']:10} {n['name']}")
 
 
 if __name__ == "__main__":

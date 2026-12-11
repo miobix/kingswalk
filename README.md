@@ -331,9 +331,50 @@ are scored on Rieth runs the detector alarmed on:
 | Keyword search (BM25) | 0.021 | not run |
 | Embedding search (arctic-embed-m-v2.0) | 0.033 | not run |
 
-Lookup wins, so the triage agent will use it, and no claim is made for search on these records. At the first alarm the
-loudest signals are mostly the separator and stripper levels, which every fault disturbs, not the signals a fault
-moves first; every method follows the signals it is given.
+Lookup beats both searches, and no claim is made for search on these records. At the first alarm the loudest signals
+are mostly the separator and stripper levels, which every fault disturbs, not the signals a fault moves first; every
+method follows the signals it is given.
+
+So the agent's procedure search ranks signals by how far each moved in the alarm window instead, keeping only those
+upstream of the alarm's signals in the plant graph (`retrieval score --split tune --trace`):
+
+| Faults 1-14, recall@3 | tune | confirm |
+|---|---|---|
+| Lookup | 0.408 | 0.400 |
+| All 52 signals ranked by how far they moved | 0.717 | 0.721 |
+| The same, upstream in the plant graph only | 0.733 | 0.733 |
+
+Ranking by movement is the gain (0.40 to 0.72). The graph adds 3 cases of 240 on confirm, within resampling noise
+(95% interval -0.013 to +0.042), so the plant graph's contribution here is not shown.
+
+## Triage agent
+An agent triages one alarm with five tools served over MCP: walk the plant graph, look up the alarm, find its
+procedures, ask the fault specialist, summarise signal trends. It runs on the local LLM with
+at most 6 tool calls and ends with the fault, the procedure records and the unit where the fault starts, naming the
+ids it relied on:
+```
+docker compose --profile gpu up -d --wait vllm
+.venv\Scripts\python -m kingswalk.agent ALARM_ID
+```
+It is scored against the pipeline with no LLM (the specialist's class and the top 3 procedures) and against one LLM
+call given the same evidence, on the alarms above with data up to the first answer (30 minutes after the alarm):
+```
+.venv\Scripts\python -m kingswalk.agent_eval load --split tune
+.venv\Scripts\python -m kingswalk.agent_eval run --split tune --arm agent --tag T     # also pipeline, oneshot
+.venv\Scripts\python -m kingswalk.agent_eval score --split tune --tag T
+```
+| Confirm, 340 alarms | no LLM | one LLM call | agent |
+|---|---|---|---|
+| Fault right | 0.909 | 0.124 | 0.882 |
+| Right procedure in the first 3 (faults 1-14) | 0.762 | 0.446 | 0.746 |
+| Right starting unit (faults 1-14) | 0.471 | 0.267 | 0.446 |
+| Answers whose cited ids were all in what it was shown | - | 0.226 | 0.979 |
+| Seconds per alarm (median) | 0.05 | 47.6 | 9.6 |
+
+At the first answer the agent's fault class is the specialist's, so what it adds is the explanation. Its procedures
+are slightly behind the no-LLM ranking (-1.7 points at 3), with no difference shown on the starting unit. It beats a
+single LLM call given the same evidence on all three, and cites validly (98% of citing answers). Alarms near a trip
+(HIGH) were not measured.
 
 ## Docs
 `docs/STATUS.md` (current state), `docs/SPEC.md` (what has been built), `docs/DECISIONS.md` (why), `docs/DATA.md`

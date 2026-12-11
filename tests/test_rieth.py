@@ -58,10 +58,11 @@ def test_convert_rejects_wrong_counts(small, monkeypatch):
 def test_splits_fixed_and_run_disjoint():
     sp = rieth.splits()
     runs = {s: {(n, r) for n, a, b in parts for r in range(a, b + 1)} for s, parts in sp.items()}
-    disjoint = ["train", "calibration", "tune", "confirm", "free", "sealed", "held_out"]
+    disjoint = ["train", "calibration", "tune", "confirm", "confirm_b", "free", "sealed", "held_out"]
     for a, b in itertools.combinations(disjoint, 2):
         assert not runs[a] & runs[b], (a, b)
-    assert runs["tune"] | runs["confirm"] <= runs["benchmark"]
+    assert runs["tune"] | runs["confirm"] | runs["confirm_b"] <= runs["benchmark"]
+    assert {r for n, r in runs["confirm_b"]} == set(range(41, 61))
     assert not runs["benchmark"] & (runs["free"] | runs["sealed"] | runs["held_out"])
     assert {r for n, r in runs["sealed"]} == set(range(301, 401))
     assert set(rieth.LOCKED) == {"held_out", "sealed"}

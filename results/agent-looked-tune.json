@@ -1,0 +1,1 @@
+{"note": "tune cases read while shaping the agent eval (pre-registration, DECISIONS 2026-12-10)", "t1": {"read": "last 200 characters of the one-shot answer", "alarm_ids": ["case-fde0f5a94c64", "case-db2d7f3d273a", "case-6f7abae4c891"]}}

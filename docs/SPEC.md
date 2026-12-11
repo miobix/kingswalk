@@ -718,3 +718,67 @@
   and every method follows the signals it is given.
 - **Not in this unit:** HIGH (pre-trip) cases; the record text inside the agent's answers; reaching the gold from the
   contributors through the plant graph.
+
+## 22. Unit 19: MCP tools and the triage agent
+- **Procedure search, trace + rank** (`kingswalk.retrieval.candidates` / `ranked`, rule fixed before any score): each
+  contributor's place in the plant graph, one loop step along `signal` edges (a sensor forward to the valves its
+  loops move, a valve back to the sensors whose loops move it), then `pipe` edges upstream with the fewest hops per
+  node. Candidates are the valves reached and the sensors reading a reached node; they are ranked by |mean z| over
+  the alarm window (onset to raising sample, the pinned detector's mu and sd), ties by fewer pipe hops, fewer loop
+  crossings, tag order; record `ARR-<tag>-<dir>` with direction the sign of the mean. The edges stay in flow
+  direction. `python -m kingswalk.retrieval score --split S --trace` scores it beside lookup, the most-common record
+  and a no-graph floor (all 52 signals ranked the same way).
+- **Result, MEDIUM alarms, faults 1-14 (240 per half), recall@1/3/5:**
+
+  | split | lookup | most-common | no-graph | trace + rank |
+  |---|---|---|---|---|
+  | tune | 0.092 / 0.408 / 0.408 | 0.333 / 0.333 / 0.333 | 0.608 / 0.717 / 0.783 | 0.600 / 0.733 / 0.804 |
+  | confirm | 0.096 / 0.400 / 0.400 | 0.333 / 0.333 / 0.333 | 0.604 / 0.721 / 0.779 | 0.600 / 0.733 / 0.787 |
+
+  The rule (trace above both lookup and no-graph at @3, on tune and confirm) is met, so the procedure tool is
+  trace + rank. Claim: "On our own alarm response records and Rieth MEDIUM cases (faults 1-14, 240 per half), ranking
+  each signal by how far it moved in the alarm window (|mean z|) raises recall@3 of the right record from 0.40
+  (lookup of the detector's top contributors) to 0.72. Restricting that ranking to the signals upstream of the
+  contributors in the plant graph adds 0.012 at @3 on confirm (3 of 240 cases net; 0.016 on tune), does not help @1,
+  and lowers root-unit match (0.433 vs 0.467). The 0.012 is within resampling noise (95% interval -0.013 to +0.042),
+  so the plant graph's contribution here is not shown."
+- **MCP tools** (`python -m kingswalk.tools`, MCP over stdio): `trace` (graph nodes up or down along chosen edge
+  kinds, nearest first, at most 40), `alarm_lookup` (the alarm and its latest triage), `procedure_search` (trace +
+  rank, k 1-20, default 3; on pre-trip alarms it runs unscored), `specialist_label` (the fault class on the largest
+  trained window stored after the alarm's anchor), `trend_summary` (up to 8 signals over at most 500 samples, in
+  normal-operation standard deviations). Each call opens its own read-only connection (no schema DDL, so parallel
+  calls cannot deadlock). Outputs are capped so one call of each fits about 4.2k tokens.
+- **vLLM:** `--enable-auto-tool-choice --tool-call-parser=qwen3_coder` in compose and the k3d overlay; served model
+  unchanged (Qwen3.5-4B w4a16, pinned revision); start series 5 of 5 clean.
+- **Agent** (`python -m kingswalk.agent ALARM_ID...`): a LangGraph tool loop over the MCP tools, temperature 0,
+  thinking budget 256 tokens (`--thinking-budget 0` turns it off), at most 6 tool calls (later calls are refused
+  without running; a repeated identical call is answered from history), 1,024 tokens per step. Input: the alarm id.
+  Output (JSON lines): `Fault:` (IDV, 0 = cannot tell), `Records:`, `Unit:` (one of 27 listed graph nodes of kind
+  equipment, connector or inline), tool calls, prompt tokens per step, seconds. The step cap or a rejected request is
+  a scored non-answer.
+- **Agent eval** (`python -m kingswalk.agent_eval load|run|score --split S`, rule fixed before any score): each MEDIUM
+  case is stored as plant `eval` with an opaque alarm id and samples up to onset + 9 only, so every arm answers at
+  W = 10, the system's first answer. Arms: pipeline (no LLM: the specialist's class, procedure_search's top 3, the
+  unit of the first record), one-shot (one LLM call given alarm_lookup, specialist_label, procedure_search and a
+  trend summary; answer lines first, 4,096 tokens) and the agent. Metrics: fault top-1; procedure@3 and root unit
+  (faults 1-14); citation validity (every id the answer names was in what it was shown); latency. Decisions: G1's
+  sign rule on fault class against the pipeline; paired bootstrap (10,000 resamples) for procedure@3, root unit and
+  top-1; cites validly at 0.95 or more. Tune used 3 changes (one-shot output limit, the `Unit:` list, one-shot answer
+  lines first). Confirm was re-salted first to `confirm_b` (Rieth testing runs 41-60) and read once.
+- **Result, `confirm_b` (340 cases):**
+
+  | | pipeline | one-shot | agent |
+  |---|---|---|---|
+  | top-1 | 0.909 | 0.124 | 0.882 |
+  | no answer | 0 | 150 | 4 |
+  | procedure@3 (1-14) | 0.762 | 0.446 | 0.746 |
+  | root unit (1-14) | 0.471 | 0.267 | 0.446 |
+  | citing, all valid | - | 0.226 | 0.979 |
+  | seconds p50 / p95 | 0.05 / 0.06 | 47.6 / 48.0 | 9.6 / 18.1 |
+
+  Claim: "At the first answer (30 minutes after the alarm), the agent's fault class is the specialist's, so its claim
+  is explanation. Its procedures are slightly behind the pipeline's ranking (-1.7 points at 3), with no difference
+  shown on the root unit. It beats a one-shot LLM given the same evidence on all three, and cites validly (98% of
+  citing answers). HIGH alarms not measured."
+- **Not in this unit:** the tools server as a network service (stdio only); HIGH (pre-trip) cases; answers later than
+  W = 10; the agent inside the triage service.

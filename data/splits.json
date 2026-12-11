@@ -42,6 +42,18 @@
    40
   ]
  ],
+ "confirm_b": [
+  [
+   "faultfree_testing",
+   41,
+   60
+  ],
+  [
+   "faulty_testing",
+   41,
+   60
+  ]
+ ],
  "benchmark": [
   [
    "faultfree_testing",

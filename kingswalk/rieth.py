@@ -14,7 +14,7 @@ import pyarrow.parquet as pq
 import pyreadr
 
 SPLITS_FILE = Path(__file__).resolve().parent.parent / "data" / "splits.json"
-SPLITS_SHA256 = "40da7813f96532940fbd9d6c00c516798f35b198fdcd63e622cc8f2010edc81d"
+SPLITS_SHA256 = "bbc93e88008077ddf109688c2b7c33aef61d705b2493e2c078176f1cd257be1c"
 
 # name: (file, faults, runs, samples per run), as described by the dataset.
 FILES = {
