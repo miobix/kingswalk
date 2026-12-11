@@ -1194,3 +1194,405 @@ their own).
   Lookup won and no service calls the model, so they now sit in `requirements-dev.in` (scoring and tests only);
   `kingswalk.embed` imports them only when the model is loaded, so the image imports it without them. If the agent
   ever serves the model, they move back by a new decision.
+
+## 2026-12-09 Unit 19: trace-plus-lookup rule, fixed before any score (user)
+- **Why a ranking by data:** on tune the top 3 contributors come from the same level-loop signals (XMEAS(12),
+  XMEAS(15), XMV(7), XMV(8), XMEAS(17)) in almost every case, whatever the fault, and upstream of the separator the
+  recycle reaches nearly the whole plant. A hops-only ranking would give nearly the same list for every fault (another
+  most-common floor). The trace gives the candidate set; the data ranks it.
+- **Start:** each contributor's place: a sensor's sensed node (`sense` edge), a valve itself. One loop step, same rule
+  for every alarm: a sensor follows `signal` edges forward through cascades to the valves its loops move (XMEAS(9) ->
+  CTRL18 -> CTRL10 -> XMV(10)); a valve follows `signal` edges backward through cascades to every sensor whose loops
+  move it (XMV(9) <- CTRL9 <- CTRL16 <- CTRL20: XMEAS(19), XMEAS(18), XMEAS(38)). Loop crossings = controllers on that
+  path. The places of the loop-reached signals are start places too. No fault-specific edges; the undirected
+  cooling-water patch stays a fallback that needs its own logged decision.
+- **Walk:** `pipe` edges upstream from every start place, no stop rule, fewest hops per node (`TRACE_SQL` with a hop
+  column, the same SQL the agent's `trace` tool runs).
+- **Candidates:** every valve reached, plus every sensor reading a reached node (start places included, hop 0), plus
+  the loop-reached signals; contributors join the same list at hop 0, crossing 0. Each keeps its smallest
+  (pipe hops, loop crossings).
+- **Rank:** |mean z| over the alarm's window (onset to raising sample, z with the pinned detector's mu/sd, exactly the
+  window and statistic `query.make` uses for direction); ties: fewer pipe hops, fewer loop crossings, tag order.
+  Direction = sign of the mean (zero counts as high). Record = `ARR-<tag>-<dir>`. Lookup is the case where the trace
+  adds nothing. Rejected: lookup's 3 records first (freezes @3 at lookup by construction); the detector's contribution
+  (it already ranked the level loops first, the failure being fixed); hops-only (above).
+- **Arms, same MEDIUM cases** (`results/retrieval-cases-{tune,confirm}.json`, already live-checked; candidate z rebuilt
+  from the Rieth runs at score time, and the scorer refuses a case whose recomputed onset, raising sample or
+  contributors differ from the file): lookup (bar, tune 0.408 @3), most-common floor, **no-graph floor** (all 52
+  signals ranked by |mean z|, same direction and tie rules with hops ignored), trace + rank. Recall@1/3/5 of the gold
+  record, faults 1-14; 16-20 reported apart. Root-unit match: the top-1 item's unit (`query.graph()` unit map) is in
+  the gold's `units`, every arm.
+- **Bar (user):** trace + rank must be strictly above **both** lookup and the no-graph floor at recall@3 on faults
+  1-14, tune. What it decides: passes on tune -> confirm read once (trace + rank, no-graph floor, lookup, floor);
+  a claim only if confirm also passes. Fails: the agent's procedure tool is the better of lookup and no-graph on tune,
+  with no graph claim, logged.
+- **Changes on tune:** at most 3 (start rule, loop step, tie order, window), each a new entry here before the rescore
+  it affects. Confirm (user): the confirm cases were read once for lookup and the floor in unit 18; the trace arm has
+  not seen them, so they are read once more for this rule, from a committed tree, and then spent for it.
+
+## 2026-12-09 Unit 19: candidate count before any score (side-agent note)
+- **Note:** the upstream walk may barely narrow the 52 signals, so trace + rank vs the no-graph floor would test only
+  which signals the trace drops.
+- **Count (tune contributors and the graph only; no z, no gold; scratch script, rule as logged):** candidates per case
+  min 31 / median 40 / max 50 of 52. Left out: the purge valve and its signals (XMV(6), XMEAS(10), XMEAS(29)-(36)) in
+  322 of 340 cases; the reactor cooling-water return pair (XMV(10), XMEAS(21)) in 277; the condenser pair (XMV(11),
+  XMEAS(22)) in 186; the product line (XMV(8), XMEAS(17), XMEAS(37)-(41)) in 12. All are on outlet lines, which a walk
+  upstream cannot reach unless a contributor's loop step starts there; this follows from the graph, not from data.
+- **Reading:** the note holds. The comparison with the no-graph floor measures whether dropping outlet-line signals
+  helps. Rule unchanged; the run goes as logged.
+
+## 2026-12-09 Unit 19: trace + rank tune read
+- **Run:** `kingswalk.retrieval score --split tune --trace` from KingsWalk 8861295 (scorer and tests; candidate sets
+  equal the logged count, 31 / 40 / 50), graph loaded in compose's db. `results/retrieval-trace-tune.json` sha256
+  69352bea4546; every case's recomputed alarm matched the cases file. Changes used: 0 of 3.
+- **Recall@1/3/5:**
+
+  | MEDIUM tune | n | lookup | most-common | no-graph | trace + rank |
+  |---|---|---|---|---|---|
+  | faults 1-14 | 240 | 0.092 / 0.408 / 0.408 | 0.333 / 0.333 / 0.333 | 0.608 / 0.717 / 0.783 | 0.600 / **0.733** / 0.804 |
+  | faults 16-20 (apart) | 100 | 0.08 / 0.68 / 0.68 | 0.40 / 0.40 / 0.60 | 0.56 / 0.67 / 0.72 | 0.51 / 0.65 / 0.71 |
+
+  Root-unit match (top-1), 1-14: lookup 0.133, most-common 0.333, no-graph 0.471, trace 0.467; 16-20: 0.17 / 0.20 /
+  0.52 / 0.49. @3 by fault, lookup / no-graph / trace: 1: 0.00/0.05/0.05, 2: 0.15/0.95/0.90, 4: 0.70/1.00/1.00, 5:
+  0.55/1.00/1.00, 6: 1.00/1.00/1.00, 7: 0.05/1.00/1.00, 8: 0.00/0.05/0.15, 10: 0.25/0.30/0.50, 11: 0.85/1.00/0.95,
+  12: 0.15/0.95/0.95, 13: 0.35/0.65/0.65, 14: 0.85/0.65/0.65.
+- **Rule applied as written:** trace 0.733 > lookup 0.408 and > no-graph 0.717 at @3 on faults 1-14: **passes on
+  tune; confirm read once is next** (trace, no-graph, lookup, floor).
+- **Reading:** almost all of the gain over lookup comes from ranking by |mean z| (no-graph +0.309); the graph adds
+  +0.016 @3, 4 of 240 cases net (gains on faults 8 and 10, losses on 2 and 11), and does not help @1 (0.600 vs 0.608)
+  or root-unit match. Faults 1 and 8 stay near zero in every arm. Any claim for the graph is that narrow.
+
+## 2026-12-09 Unit 19: trace + rank confirm read (once; confirm now spent for this rule)
+- **Run:** `kingswalk.retrieval score --split confirm --trace` from KingsWalk 21a3e19, clean tree (`unlocked`), four
+  arms as logged. `results/retrieval-trace-confirm.json` sha256 9263a2f102ce; every case's recomputed alarm matched
+  `retrieval-cases-confirm.json` (sha256 768d2c70e657, live-checked 340/340 in unit 18). Candidates 31 / 40 / 50,
+  as on tune. Lookup reproduces unit 18's confirm read (0.096 / 0.400 / 0.400).
+- **Recall@1/3/5 (tune beside it):**
+
+  | MEDIUM faults 1-14, n 240 | lookup | most-common | no-graph | trace + rank |
+  |---|---|---|---|---|
+  | confirm | 0.096 / 0.400 / 0.400 | 0.333 / 0.333 / 0.333 | 0.604 / 0.721 / 0.779 | 0.600 / **0.733** / 0.787 |
+  | tune | 0.092 / 0.408 / 0.408 | 0.333 / 0.333 / 0.333 | 0.608 / 0.717 / 0.783 | 0.600 / 0.733 / 0.804 |
+
+  Faults 16-20 apart (n 100), confirm: lookup 0.09 / 0.68 / 0.68, most-common 0.40 / 0.40 / 0.60, no-graph
+  0.51 / 0.65 / 0.70, trace 0.52 / 0.65 / 0.70. Root-unit match (top-1), 1-14: lookup 0.175, most-common 0.333,
+  no-graph 0.467, trace 0.433; 16-20: 0.09 / 0.20 / 0.48 / 0.50.
+  @3 by fault, lookup / no-graph / trace: 1: 0.00/0.00/0.00, 2: 0.15/1.00/1.00, 4: 0.70/1.00/1.00, 5: 0.50/1.00/1.00,
+  6: 1.00/1.00/1.00, 7: 0.00/1.00/1.00, 8: 0.00/0.20/0.35, 10: 0.35/0.25/0.30, 11: 0.65/1.00/0.85, 12: 0.00/0.90/0.85,
+  13: 0.45/0.80/0.85, 14: 1.00/0.50/0.60; 16: 0.80/0.40/0.50, 17: 0.85/1.00/0.90, 18: 0.05/0.95/0.95,
+  19: 0.80/0.75/0.75, 20: 0.90/0.15/0.15.
+- **Rule applied as written:** trace 0.733 > lookup 0.400 and > no-graph 0.721 at @3 on faults 1-14, on tune and on
+  confirm: **the agent's procedure tool is trace + rank.**
+- **Claim (narrow; same wording for README and SPEC):** "On our own alarm response records and Rieth MEDIUM cases
+  (faults 1-14, 240 per half), ranking each signal by how far it moved in the alarm window (|mean z|) raises recall@3
+  of the right record from 0.40 (lookup of the detector's top contributors) to 0.72. Restricting that ranking to the
+  signals upstream of the contributors in the plant graph adds 0.012 at @3 on confirm (3 of 240 cases net; 0.016 on
+  tune), does not help @1, and lowers root-unit match (0.433 vs 0.467). The graph's gain is small and within a few
+  cases."
+- **Not shown:** that the graph helps in general (gains are faults 8, 10, 13, 14 and losses 11, 12 on confirm; only 8
+  gains and 11 loses on both halves); HIGH (pre-trip) cases; faults 1 and 8 stay at or below 0.35 in every arm; seed
+  variation only (both halves are Rieth runs of the same faults). Confirm is spent for this rule.
+- **Paired bootstrap, trace vs no-graph, @3, faults 1-14 confirm (user, after the read; a statistic on the same
+  lists, no new read):** per-case hits rebuilt with the committed code (21a3e19), reproducing 0.733 / 0.721.
+  Discordant cases: 7 hit by trace only, 4 by no-graph only. Difference +0.0125, **95% interval -0.0125 to +0.0417**
+  (10,000 resamples of the 240 cases, percentile, seed 20261209); P(diff <= 0) 0.22; exact McNemar p 0.55.
+  **Reading:** the interval contains zero, so the graph's gain over no-graph is not distinguished from no gain. The
+  procedure tool stays trace + rank (the rule as logged, met on both halves), and the claim adds: "the 0.012 is
+  within resampling noise (95% interval -0.013 to +0.042), so the plant graph's contribution here is not shown."
+
+## 2026-12-09 Unit 19: procedure search on pre-trip (HIGH) alarms runs unscored (side-agent note)
+- **Note:** the `procedure_search` MCP tool applies trace + rank to any alarm, but the rule was tuned and confirmed on
+  MEDIUM (first detector alarm) cases only; a pre-trip window can be one or two samples, so |mean z| is noisier.
+- **Decided:** the tool does not refuse pre-trip alarms (the agent still needs records there); its description says
+  the ranking was measured on detector alarms only. Agent answers on HIGH alarms are reported apart with no
+  procedure claim until HIGH retrieval cases exist (unit 18 D4 already reports HIGH apart).
+
+## 2026-12-10 Unit 19: model check before the agent loop
+- **Looked at (HF API, 2026-12-10):** trending text-generation and image-text-to-text, newest Qwen and RedHatAI
+  uploads, then cards of every candidate that could fit the 8 GB card (about 6.2 GB at 0.78 utilisation, with the
+  desktop's share). Checked against the pinned vLLM v0.34.0 image: architecture in the registry, tool parser present.
+- **Out:** Qwen4 (35B-A3B only, 2026-12-03; no small size yet); every NVFP4 build (Blackwell only, the card is Ampere);
+  Spark-X2.6-4B (`Spark2_5ForCausalLM` not in vLLM 0.34, no `spark25` parser); Nemotron-3.5 Bolt E2B/E4B and
+  MiniCPM5-2B (GGUF only); TwIL-8B (non-commercial, too big, no tool evals); DR-Tulu2-4B (Qwen3.5-4B tuned for web
+  search only).
+- **Candidates left:** LFM3-1.7B (LiquidAI, LFM Open License v1.0, free under $10 M revenue; BF16 3.22 GiB, native in
+  vLLM, `lfm2` parser). On its own card it loses to Qwen3.5-4B on BFCL V4 (55.1 vs 71.4), ToolSandbox (75.4 vs 80.4)
+  and tau3 (66.0 vs 68.0) and wins on MCP-Atlas (41.4 vs 32.6): mixed, as in unit 5. Nanbeige4.3-3B (Apache 2.0,
+  2026-12-08, native `NanbeigeForCausalLM`, `qwen3_coder` parser, INT4 compressed-tensors 3.73 GiB): vendor table
+  beats LFM3, Spark and Qwen3.5-9B on every tool and agent row, but has no Qwen3.5-4B column, is two days old (12
+  downloads), has no outside numbers, and is a looped transformer (22 layers run twice: about twice the compute per
+  token and, if each pass keeps its own KV, about 2.9k tokens in our 512 MiB KV budget vs Qwen3.5-4B's 10.9k).
+- **Decided:** Qwen3.5-4B w4a16 (revision 7a61387) stays the served model, also for the agent. One served model at a
+  time means a switch would also change G1's arm and the explanations measured in cycles 2-3. The agent
+  needs `--enable-auto-tool-choice --tool-call-parser qwen3_coder` added to vLLM's args (not set today), which is a
+  vLLM arg change, so `vllm-up` start-series runs after it. Nanbeige4.3-3B is the one model to revisit if the agent
+  fails on tool calls (a paired check on tune cases, KV fit measured first); no read spent on it now.
+
+## 2026-12-10 Unit 19: the agent's context budget (side-agent note) and trimmed tool outputs
+- **Note (side agent):** vLLM was sized for one question, one answer: no tool calling switched on, 8,192 tokens per
+  request and about 10.9k in the whole server, while an agent resends every tool schema and every earlier tool result
+  on each step. Any arg change means a start-series run. Model comparisons must also check the agent's text fits in
+  8 GB and that vLLM parses the model's tool calls.
+- **Measured (Qwen3.5-4B's own tokenizer, 20 random detector alarms in compose's db, before the trim):** schemas plus
+  server instructions about 955 tokens on every step; alarm_lookup 171 / 177 (median / max), specialist_label 63 / 67,
+  procedure_search k=5 1,836 / 2,596, trend_summary with 10 signals 1,198 / 1,206, trace up over all edge kinds 35 /
+  3,386. One call of each: about 4.5k typical, 8.3k worst, so the 8,192 limit broke on one unlucky trace.
+- **Decided (user):** trim the outputs before touching vLLM's memory. `procedure_search` defaults to k=3 (the scored
+  @3; the cap stays 20); `trace` returns `{id, hops}` nearest first, at most 40 nodes, with `truncated` counting the
+  rest; `trend_summary` refuses more than 8 signals. After: schemas 904 + 69, procedure_search 1,071 / 1,318,
+  trace 702 / 703, trend_summary (8) 952 / 960; one call of each about 3.9k typical, 4.2k worst.
+- **Plan for the loop:** cap tool calls per alarm (about 6), keep thinking short, log prompt tokens per step so the
+  eval reports them. Only if that is not enough: raise `--kv-cache-memory` / `--max-model-len`, the riskiest knob
+  (a fixed KV size is what made starts reliable on 2026-12-06), with a start-series at the same hold.
+- **vLLM args:** `--enable-auto-tool-choice --tool-call-parser=qwen3_coder` added in compose and the k3d overlay;
+  smoke call and start-series results go in their own entry.
+
+## 2026-12-10 Unit 19: tool-call args, smoke call and start series
+- **Smoke (compose, 2026-12-10):** vLLM healthy with `--enable-auto-tool-choice --tool-call-parser=qwen3_coder`;
+  4.42 GiB weights, 10,922 KV tokens, 1.33x concurrency at 8,192 (unchanged). With the five MCP schemas in OpenAI form
+  and one detector alarm id, both calls came back as parsed `tool_calls` (finish `tool_calls`) with the exact alarm
+  id: thinking off called `alarm_lookup` (prompt 1,074 tokens, 73 completion); thinking on called `procedure_search`
+  with k=3 (prompt 1,072, 291 completion). `qwen3_coder` is the right parser for Qwen3.5. A plain chat without tools
+  still answers as before (finish `stop`, no tool calls).
+- **Start series (k3d, live Deployment patched to the repo's args, overlay not re-applied so triage's Rollout was
+  untouched):** 3/3 clean with nothing held (143-154 s), 2/2 clean with 831 MiB held (144-183 s); KV 10,922 tokens in
+  every start. The args do not change start reliability.
+
+## 2026-12-10 Unit 19: the agent loop
+- **Built (`kingswalk.agent`, 18b8fe0):** EulerWalk's shape: LangGraph `StateGraph` (agent node, `ToolNode`,
+  `tools_condition`), `ChatOpenAI` on vLLM, MCP tools bridged as `StructuredTool`s with compact JSON results, tool
+  errors returned as text, a repeated identical call answered from history. Step cap and a rejected request
+  (`APIStatusError`, e.g. context overflow) end as scored non-answers. Input: the alarm id only. Output: closing lines
+  `Fault:` (IDV 1-20, 0 = cannot tell), `Records:` (ARR ids, best first), `Unit:` (graph node id, first token kept),
+  plus tool calls, prompt and completion tokens per step, seconds.
+- **Cap:** 6 tool calls; calls past it get "Tool budget spent" without running; `recursion_limit` 2 x (6 + 2) + 1 as
+  backstop (an endless caller ends with 8 calls, 2 refused). **Thinking:** on, `thinking_token_budget` 256 (vLLM
+  0.34 supports it with the qwen3 reasoning parser; checked live: budget 64 gave 258 characters of thinking, 256 gave
+  1,101, unlimited spent all 2,048 tokens thinking with no answer). `--thinking-budget 0` turns it off.
+- **Deps:** langgraph 1.3.1, langchain-openai 1.8.8 (current releases; EulerWalk had 1.2.21 / 1.8.0). Brings
+  langsmith transitively; its tracing stays off unless `LANGSMITH_TRACING` is set.
+- **Tests (offline, no GPU):** scripted model turns against the real MCP tools on the test db: parse, compact JSON,
+  repeat guard, cap and step cap with exact counts, rejected request, token logging, thinking budget in the request.
+  Mutation check: no cap, cap off by one, no repeat guard, wrong token field, no step cap all fail (the last survived
+  at first; the test now pins 2 refused calls).
+- **Bug found live and fixed:** the model makes two tool calls in one step and `ToolNode` runs them in parallel; each
+  tool call opened `db.connect()`, whose schema DDL (`CREATE OR REPLACE VIEW triage_current`) deadlocked against the
+  other call's read. The tools server now connects read-only without DDL; regression test holds a read on the view
+  with a 2 s lock timeout (fails on the old code).
+- **Live smoke (3 load-run detector alarms, not eval cases):** all final, 8.5-12 s, 3-4 tool calls, largest prompt
+  2,513 tokens (limit 8,192). Seen, not acted on: the model answers `Unit:` with sensor ids (XMEAS(17), XMEAS(20))
+  where the gold uses equipment or valve nodes; any prompt change waits for the tune cases and the change budget.
+
+## 2026-12-10 Unit 19: agent eval pre-registration (before any case is loaded or scored)
+- **Cases:** the MEDIUM retrieval cases, one per Rieth run with a first detector alarm after the onset: tune
+  `results/retrieval-cases-tune.json` (sha256 5e506f11c83e..., 340 cases, 17 observable faults x 20, no misses), confirm
+  `results/retrieval-cases-confirm.json` (768d2c70e657...) at the confirm read only. Each case goes into Postgres
+  (`python -m kingswalk.agent_eval load`) as plant `eval`, run and alarm id `case-<12 hex of sha256(split/fault/run)>`
+  (no fault number visible), detector alarm with the case's onset, raising sample and contributors, samples 1 to
+  onset + 9 only: **the agent answers at W = 10**, G1's moment (the system's first answer); the specialist tool then
+  uses its W = 10 window and no tool can see later samples. Load refuses a case whose stored window gives
+  `procedure_search` a top 3 other than the scored trace + rank.
+- **Arms (same cases, same stored data):** **pipeline** (no LLM): the specialist's class, `procedure_search` top 3,
+  the unit of its first record. **one-shot**: one LLM call given fixed evidence (alarm_lookup, specialist_label,
+  procedure_search k=3, trend_summary of the contributors from onset - 20 to onset + 9) and the agent's closing-lines
+  instruction. **agent**: `kingswalk.agent` as committed (6-call cap, thinking budget 256). LLM arms: Qwen3.5-4B w4a16
+  as served, temperature 0, at most 1,024 tokens.
+- **Reader and metrics (`kingswalk.agent_eval`):** the agent's parser (last `Fault:` / `Records:` / `Unit:` lines);
+  a missing, unparsed or rejected answer is wrong. Fault top-1 over all 17 faults (and named 1-14, 16-20 apart).
+  Procedure match = any gold record in the first 3 answered (faults 1-14; 16-20 apart). Root unit = the answer, or for
+  a signal its unit in the plant graph, in the gold's units (1-14; 16-20 apart). Citation validity = every id named
+  outside the Unit line (records, XMEAS/XMV/CTRL by shape, case ids, any graph node id as a whole token) appears in
+  what the arm was shown (a record shows its signal); share of citing answers with all valid. Latency p50 / p95 per
+  arm. Reader probes (each fault's gold in 4 phrasings per unit) score 1.0 on every metric (test).
+- **Rule (decided on confirm; tune is development):**
+  1. Fault class: G1's rule, agent vs pipeline: accuracy claim only if the agent's top-1 is at least 3 points above
+     the pipeline's with more wins than losses and sign-test p < 0.05; otherwise the explanation claim stands (the
+     fault class shown is the specialist's).
+  2. Procedure@3 and root unit (faults 1-14): agent vs pipeline and agent vs one-shot, paired bootstrap (10,000
+     resamples of cases, seed 20261210, percentile 95%): "agent better" only if the interval's low end is above 0,
+     "agent worse" if its high end is below 0, otherwise no difference shown. Same test for top-1 agent vs one-shot.
+  3. Citations: "the agent cites validly" only if at least 0.95 of its citing answers have all citations valid.
+  4. Latency, prompt tokens, tool calls, statuses: reported, no claim. HIGH (pre-trip) alarms: not in this set, so
+     not measured; the claim says so.
+- **Tune budget:** at most 3 changes on tune in total across both LLM arms (prompts, cap, thinking budget), each logged
+  here before the run it affects; tune cases read while shaping go in `results/agent-looked-tune.json`. Contamination:
+  the 3 load-run alarms seen in the agent smoke are not eval cases.
+- **Confirm read: once, from a committed tree, and not before the user decides whether confirm must be re-salted
+  first.** The eval plan re-salts the confirm half after three decision reads; three are counted, and unit 18's
+  retrieval read and unit 19's trace read used the same confirm runs (side-agent note 2026-12-10). Open: re-salt, or
+  count retrieval reads apart and read once more on the current half.
+
+## 2026-12-10 Unit 19: confirm re-salted before the agent's confirm read (user)
+- **Decided (user):** re-salt confirm before the agent's one confirm read (the eval plan re-salts after three decision
+  reads; three were counted, and unit 18's retrieval read and unit 19's trace read used the same runs).
+- **How:** splits are fixed run ranges in the hash-pinned `data/splits.json`, not a salt. A new split `confirm_b` =
+  testing runs 41-60 (fault-free and faulty twins), taken out of `benchmark`'s 1-100: read so far only by the
+  detection benchmark, the same exposure confirm (21-40) had before its first decision read. `free` (101-300) stays
+  for replays and demos (looked at, never scored). `confirm` (21-40) stays as it is, so units 4-19's confirm results
+  keep their meaning; it is spent. Tune (1-20) is unchanged, so the agent's tune runs are not affected.
+- **When:** built right before the agent's confirm read, in its own commit: `confirm_b` in `data/splits.json` with
+  `SPLITS_SHA256` updated (split id changes), `retrieval cases --split confirm_b` (MEDIUM cases with the pinned
+  detector, counted misses), `live-check`, then `agent_eval load` and the three arms once. The pre-registration's
+  rule applies unchanged; its "confirm" means `confirm_b`.
+
+## 2026-12-10 Unit 19: agent eval stays at W = 10 only (side-agent note, user; before any score)
+- **Note (side agent):** the eval stores samples only to onset + 9, so every number describes the first answer (the
+  specialist is about 91% right there, about 98% at W = 40); asked whether to test at 40 too, before tune scores.
+- **Decided (user):** W = 10 only, no W = 40 pass. Why: at W = 40 the specialist's 0.985 leaves at most about 1.5 points
+  for the agent, below G1's 3-point bar, so fault class could not decide anything; procedure and unit rank on the
+  alarm window, which is the same at either W. Claim wording names the moment: "at the first answer (30 minutes after
+  the alarm)".
+
+## 2026-12-10 Unit 19: agent tune read t1 (W = 10, 340 cases, code d291691)
+- **Result** (`results/agent-score-tune-t1.json`, sha b5f94e483afb; predictions pipeline c1be9b266585, oneshot and
+  agent untracked in `results/`):
+
+  | | pipeline | one-shot | agent |
+  |---|---|---|---|
+  | top-1 | 0.918 | 0.168 | 0.903 |
+  | top-1 named / 16-20 | 0.908 / 0.94 | 0.129 / 0.26 | 0.896 / 0.92 |
+  | no answer | 0 | 237 | 4 |
+  | procedure@3 (1-14) | 0.733 | 0.25 | 0.713 |
+  | root unit (1-14) | 0.467 | 0.171 | 0.383 |
+  | citing / all valid | - | 340 / 0.815 | 335 / 0.997 |
+  | seconds p50 / p95 | 0.05 / 0.06 | 12.1 / 12.8 | 7.1 / 14.5 |
+
+- **Rule (tune, development only):** fault class agent vs pipeline 0 wins / 5 losses, p 0.0625: explanation claim.
+  Agent vs pipeline: procedure@3 -0.021 [-0.042, -0.004] and root unit -0.083 [-0.133, -0.033], agent worse on both.
+  Agent vs one-shot: better on procedure@3 (+0.46), root unit (+0.21) and top-1 (+0.74). Cites validly (0.997 >= 0.95).
+- **Diagnosis:** 208 of one-shot's 237 non-answers stop mid-sentence: thinking is capped at 256 tokens, the model keeps
+  reasoning in visible text and reaches `max_tokens` 1024 before the closing lines. So the one-shot baseline is
+  weakened by the output limit, and the agent-vs-one-shot gaps overstate the agent. Root unit: the agent's `Unit:` line
+  named a sensor XMEAS(n) in 148 of 340 answers and a valve in 170; the gold names equipment, valves and feed or
+  cooling-water lines.
+- **Looked at on tune:** aggregate counts above, and the last 200 characters of three one-shot answers
+  (case-fde0f5a94c64, case-db2d7f3d273a, case-6f7abae4c891); listed in `results/agent-looked-tune.json`.
+
+## 2026-12-10 Unit 19: tune changes 1 and 2 of 3, before run t2 (user)
+- **Change 1 (one-shot only):** output limit 1024 -> 4096 tokens (`agent_eval.ONESHOT_MAX_TOKENS`). Why: the t1
+  non-answers above. Fits: largest one-shot prompt 2,166 tokens + 4,096 < 8,192. The agent arm keeps 1024 per step.
+- **Change 2 (both LLM arms, shared `agent.CLOSING`):** the `Unit:` line must be one of the plant graph's nodes of kind
+  equipment, connector or inline (27 ids, listed in the prompt from `data/plant_graph.json`, not picked by hand), never a
+  sensor XMEAS(n) or a controller CTRLn. Wording note: "equipment or valve" alone would exclude feed and cooling-water
+  lines (FEED-AC, FEED-A, CWS-REACTOR, CWS-CONDENSER), which the gold names as the starting unit for some faults, so
+  those faults could never score; the list covers every gold unit (test) and is not limited to them (feeds D/E, PURGE,
+  PRODUCT, CWR-*, STEAM and all 11 valves are on it too).
+- **Run t2:** pipeline (unchanged code path, rerun for a complete tag), one-shot and agent under tag t2 on tune, then
+  `score --tag t2`. One tune change remains after this.
+
+## 2026-12-10 Unit 19: agent tune read t2 (changes 1 and 2, code de6f71c)
+- **Result** (`results/agent-score-tune-t2.json`, sha ffb3849df20f; predictions pipeline 1d29092fb54a, oneshot
+  77c1c46cb610, agent 2b7c3280fd23):
+
+  | | pipeline | one-shot t1 -> t2 | agent t1 -> t2 |
+  |---|---|---|---|
+  | top-1 | 0.918 | 0.168 -> 0.224 | 0.903 -> 0.888 |
+  | no answer | 0 | 237 -> 179 | 4 -> 5 |
+  | procedure@3 (1-14) | 0.733 | 0.25 -> 0.317 | 0.713 -> 0.713 |
+  | root unit (1-14) | 0.467 | 0.171 -> 0.237 | 0.383 -> 0.375 |
+  | citing, all valid | - | 0.815 -> 0.312 | 0.997 -> 0.974 |
+  | seconds p50 / p95 | 0.05 / 0.06 | 47.7 / 48.5 | 9.5 / 17.4 |
+
+- **Rule (tune):** fault class agent vs pipeline 0 wins / 10 losses, p 0.002: explanation claim. Agent vs pipeline:
+  procedure@3 -0.021 [-0.042, -0.004], root unit -0.092 [-0.138, -0.050], agent worse on both. Agent vs one-shot:
+  better on procedure@3 (+0.40), root unit (+0.14), top-1 (+0.66). Cites validly (0.974).
+- **Read (aggregates only, no case text):** change 1 did not reach its aim: one-shot's median answer is about 11,000
+  characters (about the full 4,096 tokens), 115 answers have no `Fault:` line, 8 copied the template onto `Unit:`, and
+  the longer text cites ids it was not shown (validity 0.31). Change 2 is followed (332 of 340 agent units on the list)
+  but 311 are valves, so root unit did not move. Agent top-1 down 1.5 points; cause not checked (the longer prompt is
+  one candidate).
+
+## 2026-12-10 Unit 19: tune change 3 of 3, before run t3 (user)
+- **Change 3 (one-shot only):** its prompt asks for the three answer lines first, once, then the reasoning
+  (`agent_eval.ONESHOT_SYSTEM`; was "End with exactly these three lines"). Output limit stays 4096 (change 1), `Unit:`
+  list stays (change 2). The agent's prompt is unchanged. Why: t2 showed the missing answers come from reasoning in
+  visible text until the limit, not from the limit's size.
+- **Run t3:** one-shot only. The pipeline and agent code paths are unchanged since t2, so their t2 prediction files are
+  copied to t3 byte for byte (same sha) for `score --tag t3`. This is the last tune change; what t3 shows is what goes
+  to the confirm read.
+
+## 2026-12-11 Unit 19: agent tune read t3 (change 3, code 5620ed8); tune closed
+- **Result** (`results/agent-score-tune-t3.json`, sha bf01ad5f36df; one-shot rerun, pipeline and agent t2 files copied):
+  one-shot t2 -> t3: top-1 0.224 -> 0.138, no answer 179 -> 132, procedure@3 0.317 -> 0.429, root unit 0.237 -> 0.267,
+  citing all valid 0.312 -> 0.256, about 48 s per case. Pipeline and agent as in t2.
+- **Rule (tune):** as t2 against the pipeline (explanation claim, 0 / 10, p 0.002; agent worse on procedure@3 and root
+  unit). Agent vs one-shot better on procedure@3 +0.28 [0.23, 0.35], root unit +0.11 [0.05, 0.16], top-1 +0.75
+  [0.70, 0.79]. Cites validly 0.974.
+- **Repeated answer lines (side-agent note):** `parse` keeps the last line of each kind. One-shot: 146 of 340 answers
+  repeat a line, 76 of them with a different first and last reading, 22 with a different fault. Rescored in memory with
+  the first lines: one-shot top-1 0.115, procedure@3 0.429, root unit 0.258; no agent-vs-one-shot outcome changes.
+  Agent: 3 repeats, none disagree. Parser unchanged.
+- **Read (aggregates only):** 130 one-shot answers have no `Fault:` line, 77 say 0, 65 say 1; it still writes to the
+  limit. Reading of it: given all the evidence in one prompt, this model mostly does not commit to an answer.
+- **Tune closed:** 3 of 3 changes spent. The confirm read runs the code at 5620ed8's behaviour (one-shot: answer lines
+  first, 4096 tokens; both: `Unit:` from the 27 listed ids; agent 1024 per step, 6 calls, thinking 256), on `confirm_b`.
+
+## 2026-12-11 Unit 19: agent confirm read on confirm_b (c1, code 472821d, read once)
+- **Setup:** `confirm_b` built in its own commit (472821d: splits.json + `SPLITS_SHA256` bbc93e88..., retrieval cases 340,
+  0 misses, live-check 340 of 340 equal, `agent_eval load`); tree clean for the whole run; W = 10; tune setup frozen
+  at 5620ed8's behaviour. Arms pipeline 7550da120e4a, agent 69ea30d0d800, one-shot 4c0d4119afae (local, untracked);
+  score `results/agent-score-confirm_b-c1.json` sha 11df869705cf (repo 816e98b).
+
+  | | pipeline | one-shot | agent |
+  |---|---|---|---|
+  | top-1 | 0.909 | 0.124 | 0.882 |
+  | top-1 named / 16-20 | 0.912 / 0.90 | 0.108 / 0.16 | 0.879 / 0.89 |
+  | no answer | 0 | 150 | 4 |
+  | procedure@3 (1-14) | 0.762 | 0.446 | 0.746 |
+  | root unit (1-14) | 0.471 | 0.267 | 0.446 |
+  | citing, all valid | - | 0.226 | 0.979 |
+  | seconds p50 / p95 | 0.05 / 0.06 | 47.6 / 48.0 | 9.6 / 18.1 |
+
+- **Rule outcome:** (1) fault class agent vs pipeline 0 wins / 9 losses, p 0.004: explanation claim. (2) Agent vs
+  pipeline: procedure@3 -0.017 [-0.033, -0.004] agent worse; root unit -0.025 [-0.071, +0.021] no difference shown.
+  Agent vs one-shot: procedure@3 +0.30 [0.24, 0.36], root unit +0.18 [0.13, 0.23], top-1 +0.76 [0.71, 0.81], agent
+  better on all three. (3) Cites validly: 0.979 >= 0.95. (4) Agent statuses 339 final, 1 step cap; 4 tool-argument
+  errors in the log (an `alarm_id` argument `specialist_label` does not take, 3 times; one case id cut by a character),
+  each returned as a tool error, the case went on.
+- **Repeated answer lines:** one-shot 131 repeat a line, 76 disagree first vs last; reading the first lines changes no
+  agent-vs-one-shot outcome.
+- **Claim (wording for SPEC/README at ship):** "At the first answer (30 minutes after the alarm), the agent's fault
+  class is the specialist's, so its claim is explanation. Its procedures are slightly behind the pipeline's ranking
+  (-1.7 points at 3), with no difference shown on the root unit. It beats a one-shot LLM given the same evidence on all
+  three, and cites validly (98% of citing answers). HIGH alarms not measured." `confirm_b` is now spent for the agent.
+
+## 2026-12-11 Unit 19: tools server as a service moves to unit 20 (user)
+- **Decided:** unit 19 ships the MCP tools over stdio only (`kingswalk.tools`, started by `kingswalk.agent`). The
+  compose/k3d tools-server service (MCP over Postgres, with replicas) is built in unit 20.
+- **Why:** nothing calls the tools over the network in unit 19; the alarm console is the first network caller, so the
+  service is built and tested against it.
+
+## 2026-12-11 Unit 19: directed plant graph kept; two-way cooling-water patch not pursued (user)
+- **Decided:** the graph stays as the figure, every edge in flow direction. The two-way cooling-water segments (unit
+  17's fallback) are not applied in unit 19 or queued for a later unit.
+- **Why:** the trace + rank confirm read shows the graph's gain over the no-graph ranking within noise (+0.012 @3,
+  95% interval -0.013 to +0.042) and a lower root-unit match. The patch was dropped on 2026-12-09 because it shapes
+  the graph to known answers (faults 14 and 15 are those valves), which still holds; confirm is spent for this rule
+  and `confirm_b` for the agent, so a revert could not be read without a new split; the weakest faults (1 and 8, at
+  or below 0.35 @3 in every arm) are not on those edges. Claim wording stays: "the plant graph's contribution here is
+  not shown."
+
+## 2026-12-11 Unit 19 end: hardening pass (compose stack; the cluster was not used in unit 19)
+- **Log census (compose, containers up since 06-09 Dec; nothing lost):** no tracebacks or restarts after 09 Dec. The
+  earlier ones (detector, ingest, projection, dispatcher 4 each; triage 10) are the cold starts on 06 and 09 Dec
+  already logged in the cycle 3 pass (wait-for-dependencies proposal still open). db's 1,232 ERROR lines are
+  `test_ingest.py`'s injected `bug` constraint, spread over every test day (16 today); Kafka's churn is test topics
+  created and deleted; the rest are counts lines, health checks and Redis saves.
+- **vLLM (unit 19's runs):** 16,918 lines, 5,366 chat calls, all 200; warnings are deprecation notices, Triton JIT
+  on first use and the chat-template note. Exit 137 on each stop is the 10 s stop grace killing EngineCore after a
+  clean HTTP shutdown (not OOM, 0 restarts); harmless. Image by digest, weights by revision (compose and k3d).
+- **Code (`tools.py`, `agent.py`, `agent_eval.py`):** one short-lived read-only connection per tool call
+  (`connect_timeout` 5), nothing long-lived to inherit after an error; the MCP subprocess closes with its client.
+  Tool, argument and HTTP-status errors come back as scored answers; a dead or timed-out vLLM
+  (`APIConnectionError`, `APITimeoutError`) ends the run loudly and loses its answers, since a file is written only
+  at the end (loud is right for an eval; proposed: nothing unless a run is lost). Results and score files are
+  `write_once`. Empty graph: `procedure_search` fails with "no node", not an empty list.
+- **Config drift:** the graph in compose's db equals `data/plant_graph.json` (92 nodes, 114 edges, same edge set),
+  but nothing checks this at run time; `agent_eval load` compares against the same db graph, so a stale load would
+  pass. Proposed: `graph load` stores the file's sha and the tools refuse a mismatch.
+- **Growth:** compose db 2.8 GB (event_log 2.78 GB; unit 19's `eval` plant 124,717 rows); no stray databases. Agent
+  answer files (about 40 MB, untracked, shas in DECISIONS) exist only on the development machine.
+- **Backup restore proved:** new dump `backups/kingswalk-2026-12-11-unit19.dump` (489 MB, sha256 9ccdb7e3bc11, git-ignored),
+  restored into a scratch db: event_log 4,285,399 (eval 124,717), alarm 10,951, triage 33,819, node 92, edge 114, all
+  equal; scratch db dropped.
+- **Fixed:** nothing (no small safe fix found). **First run:** empty-db paths run in CI; not repeated.
