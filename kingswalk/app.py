@@ -89,7 +89,7 @@ async def citations(alarm: dict) -> list[dict]:
     return out
 
 
-@app.get("/alarms/{alarm_id}")
+@app.get("/alarms/{alarm_id:path}")  # live ids hold slashes: plant/run/sample/source
 async def get_alarm(alarm_id: str):
     def read():
         with connect() as conn:

@@ -57,6 +57,12 @@ def test_citations_degrade_when_the_tools_server_is_down(conn, monkeypatch):  # 
     assert api.counts["citations_error"] == before + 1
 
 
+def test_live_alarm_ids_with_slashes_resolve(conn, first):  # noqa: F811
+    add_alarm(conn, "p1/r1/120/detector", "detector", first["onset"], first["raised"], first["signals"])
+    r = TestClient(api.app).get("/alarms/p1/r1/120/detector")
+    assert r.status_code == 200 and r.json()["alarm_id"] == "p1/r1/120/detector"
+
+
 def test_unknown_ids_and_bad_trend_requests_are_refused(conn):  # noqa: F811
     c = TestClient(api.app)
     assert c.get("/alarms/nope").status_code == 404
