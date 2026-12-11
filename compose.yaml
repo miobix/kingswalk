@@ -14,6 +14,7 @@ services:
       - "127.0.0.1:8020:8020"
     environment:
       DATABASE_URL: postgresql://kingswalk:${POSTGRES_PASSWORD:-kingswalk}@db:5432/kingswalk
+      KINGSWALK_TOOLS_URL: http://tools:8022/mcp
     depends_on:
       db:
         condition: service_healthy

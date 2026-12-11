@@ -1,0 +1,95 @@
+import datetime as dt
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from kingswalk import app as api
+from kingswalk import db
+from test_retrieval import rows
+from test_tools import add_alarm, conn, first, http_tools  # noqa: F401 (fixtures)
+
+TRIAGE = ("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, anchor_sample, "
+          "window_end_sample) VALUES (%s, 'specialist', %s, 6, 0.9, '', 100, 120)")
+
+
+@pytest.fixture
+def client(conn, http_tools, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(api, "tools_target", lambda: http_tools)
+    conn.execute(TRIAGE, ("det-1", 10))
+    return TestClient(api.app)
+
+
+def test_every_citation_resolves_to_its_source(client, first):  # noqa: F811
+    a = client.get("/alarms/det-1").json()
+    assert a["citations_error"] is None and [t["window_samples"] for t in a["triage"]] == [10]
+    cites = a["citations"]
+    assert [c["kind"] for c in cites if c["kind"] == "procedure"] == ["procedure"] * 3
+    tags = {c["ref"] for c in cites if c["kind"] == "graph"}
+    assert tags and tags == {c["ref"] for c in cites if c["kind"] == "trend"}
+    for c in cites:
+        r = client.get(c["href"])
+        assert r.status_code == 200, (c, r.text)
+        body = r.json()
+        if c["kind"] == "procedure":
+            assert body["id"] == c["ref"] and body["title"] == c["title"] and body["operator_action"]
+        elif c["kind"] == "graph":
+            assert body["node"] == c["ref"] and body["up"]["nodes"] + body["down"]["nodes"]
+        else:
+            assert body["samples"][0] == first["onset"] - api.TREND_CONTEXT
+            assert body["samples"][-1] == min(first["raised"] + api.TREND_CONTEXT, len(rows()))
+            assert len(body["series"][c["ref"]]) == len(body["samples"])
+
+
+def test_alarm_list_carries_the_latest_triage(client):
+    with db.connect() as c:
+        c.execute(TRIAGE, ("det-1", 40))
+    (a,) = client.get("/alarms", params={"plant": "p1"}).json()
+    assert (a["alarm_id"], a["fault_class"], a["window_samples"]) == ("det-1", 6, 40)
+    assert client.get("/alarms", params={"plant": "nope"}).json() == []
+
+
+def test_citations_degrade_when_the_tools_server_is_down(conn, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(api, "tools_target", lambda: "http://127.0.0.1:1/mcp")
+    before = api.counts["citations_error"]
+    a = TestClient(api.app).get("/alarms/det-1").json()
+    assert a["alarm_id"] == "det-1" and a["citations"] == [] and a["citations_error"]
+    assert api.counts["citations_error"] == before + 1
+
+
+def test_unknown_ids_and_bad_trend_requests_are_refused(conn):  # noqa: F811
+    c = TestClient(api.app)
+    assert c.get("/alarms/nope").status_code == 404
+    assert c.get("/procedures/ARR-nope").status_code == 404
+    q = {"run": "r1", "start": 1, "end": 10}
+    assert c.get("/plants/p1/trend", params={**q, "signals": "XMEAS(99)"}).status_code == 422
+    assert c.get("/plants/p1/trend", params={**q, "end": 5000, "signals": "XMEAS(1)"}).status_code == 422
+    assert c.get("/plants/p9/trend", params={**q, "signals": "XMEAS(1)"}).status_code == 404
+    assert "kingswalk_events_total" in c.get("/metrics/").text
+
+
+def test_poll_sends_each_row_once_and_nothing_below_the_floor(conn, first):  # noqa: F811
+    with api.connect() as c:
+        t0 = c.execute("SELECT now() AS t").fetchone()["t"]
+        sent: dict = {}
+        events, cur = api.poll(c, t0 - dt.timedelta(minutes=1), t0 - dt.timedelta(minutes=1), sent)
+        assert [(e.event, json.loads(e.raw_data)["alarm_id"]) for e in events] == [("alarm", "det-1")]
+        assert api.poll(c, cur, t0 - dt.timedelta(minutes=1), sent)[0] == []  # re-read inside LAG_S, not resent
+        add_alarm(conn, "det-2", "detector", first["onset"], first["raised"], first["signals"])
+        conn.execute(TRIAGE, ("det-2", 10))
+        events, cur = api.poll(c, cur, t0 - dt.timedelta(minutes=1), sent)
+        assert [e.event for e in events] == ["alarm", "triage"] and events[0].id == cur.isoformat()
+        floor = c.execute("SELECT now() AS t").fetchone()["t"]
+        assert api.poll(c, floor, floor, {})[0] == []  # a fresh stream from now sees none of the older rows
+
+
+def test_stream_delivers_alarms_as_server_sent_events(conn):  # noqa: F811
+    since = (dt.datetime.now(dt.UTC) - dt.timedelta(hours=1)).isoformat()
+    with TestClient(api.app).stream("GET", "/stream/alarms", params={"since": since}) as r:
+        assert r.headers["content-type"].startswith("text/event-stream")
+        lines = []
+        for line in r.iter_lines():
+            lines.append(line)
+            if line.startswith("data:"):
+                break
+    assert "event: alarm" in lines and json.loads(lines[-1][len("data: "):])["alarm_id"] == "det-1"
