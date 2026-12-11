@@ -247,7 +247,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
     for name in ("load", "run", "score"):
         s = sub.add_parser(name)
-        s.add_argument("--split", choices=["tune", "confirm"], default="tune")
+        s.add_argument("--split", choices=["tune", "confirm", "confirm_b"], default="tune")
         s.add_argument("--out", type=Path, default=retrieval.RESULTS)
         if name == "load":
             s.add_argument("--rieth", type=Path, default=Path("data/local/rieth"))

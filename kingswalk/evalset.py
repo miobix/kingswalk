@@ -15,6 +15,7 @@ ALARM = "MD+Naive-D30"
 OBSERVABLE = [f for f in range(1, 21) if f not in UNOBSERVABLE]
 W_GRID = (10, 20, 40)
 SPLITS = {"train": ("faulty_training", 20), "tune": ("faulty_testing", 160), "confirm": ("faulty_testing", 160),
+          "confirm_b": ("faulty_testing", 160),
           "held_out": ("faulty_testing", 160)}
 DEV = ("train", "tune", "confirm")
 FLOOR_LIMIT = 0.30
