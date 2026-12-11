@@ -1,6 +1,7 @@
 """Agent tools over Postgres (plant graph trace, alarm lookup, procedure search, specialist label, trend summary) and
 the MCP server that serves them."""
 
+import argparse
 import json
 from functools import cache
 from typing import Any, Literal
@@ -9,11 +10,14 @@ import numpy as np
 import psycopg
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
 
 from kingswalk import db, graph, retrieval, specialist
 from kingswalk.alarms import Model
 from kingswalk.g1 import SIGNAL_TAGS
 
+HTTP_PORT = 8022
 MAX_SAMPLES = 500
 MAX_TRACE_NODES = 40
 MAX_TREND_SIGNALS = 8
@@ -174,11 +178,28 @@ def build_server(url: str | None = None, model: specialist.Exported | None = Non
         with connect() as conn:
             return trend_summary(conn, plant_id, run_id, start, end, signals)
 
+    @server.custom_route("/health", methods=["GET"])
+    async def _health(request: Request) -> Response:
+        try:
+            with psycopg.connect(url or db.database_url(), connect_timeout=3) as conn:
+                conn.execute("SELECT 1")
+        except psycopg.OperationalError:
+            return JSONResponse({"status": "database unreachable"}, status_code=503)
+        return JSONResponse({"status": "ok"})
+
     return server
 
 
-def main() -> None:
-    build_server().run()  # stdio
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(prog="python -m kingswalk.tools", description="MCP tools server (stdio by default)")
+    ap.add_argument("--http", action="store_true", help="serve MCP streamable HTTP at /mcp, stateless, and /health")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=HTTP_PORT)
+    a = ap.parse_args(argv)
+    if a.http:  # stateless: any replica answers any call, no session affinity
+        build_server().run("streamable-http", host=a.host, port=a.port, stateless_http=True, json_response=True)
+    else:
+        build_server().run()
 
 
 if __name__ == "__main__":
