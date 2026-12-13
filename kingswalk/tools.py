@@ -30,6 +30,13 @@ ALARM_COLS = ("alarm_id", "plant_id", "run_id", "source", "onset_sample", "raise
 detector = cache(Model.load)
 
 
+def leaves(e: BaseException) -> str:
+    """The innermost errors of an exception group, which is all a task group reports."""
+    if isinstance(e, BaseExceptionGroup):
+        return "; ".join(leaves(x) for x in e.exceptions)
+    return f"{type(e).__name__}: {e}"
+
+
 @cache
 def records() -> dict[str, dict]:
     path = retrieval.PROCEDURES / "records.jsonl"

@@ -139,6 +139,8 @@ jobs:
             [ "$got" = "$want" ] && exit 0; sleep 2
           done
           echo "triage for ci-alarm: '$got'"; docker compose logs triage triage-dispatch; exit 1
+      # The console shows both alarms with their triage, and every citation (procedure, graph, trend) opens.
+      - run: docker compose run --rm -T app python -m kingswalk.console_check --api http://app:8020 --plant ci-alarm --alarms 2
 
   # The same stack on k3s from the manifests, on the stock k3s image (the CUDA node image is too heavy here).
   k3d:

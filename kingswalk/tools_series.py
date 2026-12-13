@@ -10,15 +10,9 @@ import time
 from mcp import Client
 
 from kingswalk import graph
+from kingswalk.tools import leaves
 
 WALKS = [("up", ["pipe"]), ("down", ["pipe"]), ("up", ["signal", "sense"])]
-
-
-def leaves(e: BaseException) -> str:
-    """The innermost errors of an exception group, which is all a task group reports."""
-    if isinstance(e, BaseExceptionGroup):
-        return "; ".join(leaves(x) for x in e.exceptions)
-    return f"{type(e).__name__}: {e}"
 
 
 def calls() -> list[tuple[str, dict]]:

@@ -195,7 +195,7 @@ async def get_alarm(alarm_id: str):
         out["citations"] = await citations(a)
     except Exception as e:  # the alarm and its triage still show when the tools server is down or refuses
         counts["citations_error"] += 1
-        out["citations_error"] = f"{type(e).__name__}: {e}"
+        out["citations_error"] = tools.leaves(e)
     return out
 
 

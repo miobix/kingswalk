@@ -240,3 +240,21 @@ def test_injection_refuses_bad_requests(inject):
                  {"fault": 4, "speed": 0.5}):
         assert inject.post("/plants", json=body).status_code == 422, body
     assert launched == []
+
+
+def test_console_check_walks_every_alarm_and_citation(client, monkeypatch):
+    from kingswalk import console_check
+    import httpx
+
+    def get(path):  # web/dist exists only where the console was built
+        if path.startswith("/alarm/"):
+            return httpx.Response(200, text='<div id="root"></div>')
+        return client.get(path)
+
+    seen = []
+    assert console_check.check(lambda p: seen.append(p) or get(p), "p1", 1) == []
+    assert sum(p.startswith(("/procedures/", "/graph/", "/plants/")) for p in seen) >= 3
+    assert console_check.check(get, "p1", 2) == ["1 alarms for p1, expected 2"]
+    monkeypatch.setattr(api, "tools_target", lambda: "http://127.0.0.1:1/mcp")
+    (problem,) = console_check.check(get, "p1", 1)
+    assert problem.startswith("det-1: citations ConnectError")

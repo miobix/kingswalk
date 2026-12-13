@@ -201,6 +201,12 @@ rollout() {
   return 2
 }
 
+# The console's API from inside the cluster: both alarms, their triage, every citation through the tools Service.
+console_check() {
+  k run "console-$(date +%s)" --rm -i -q --restart=Never --image=kingswalk:k3d --image-pull-policy=Never -- \
+    python -m kingswalk.console_check --api http://app:8020 --plant "$1" --alarms 2
+}
+
 # A fault-6 run gives one detector and one pre-trip alarm, each triaged at W 10, 20, 40. With "llm", each alarm
 # also needs an explanation from vLLM (path llm).
 smoke() {
@@ -212,10 +218,10 @@ smoke() {
     got=$(k exec db-0 -- psql -U kingswalk -tAc "SELECT a.onset_sample, a.source, t.window_samples, t.anchor_sample,
       t.fault_class FROM alarm a JOIN triage t USING (alarm_id) WHERE a.plant_id = '$plant' AND t.path = 'specialist'
       ORDER BY 1, 3" || true)
-    if [ "$got" = "$want" ] && [ -z "$llm" ]; then echo "smoke ok: $plant"; return 0; fi
+    if [ "$got" = "$want" ] && [ -z "$llm" ]; then console_check "$plant" && echo "smoke ok: $plant"; return; fi
     if [ "$got" = "$want" ] && [ "$(k exec db-0 -- psql -U kingswalk -tAc "SELECT count(*) FROM alarm a JOIN triage t
       USING (alarm_id) WHERE a.plant_id = '$plant' AND t.path = 'llm'" || true)" = 2 ]; then
-      echo "smoke llm ok: $plant"; return 0
+      console_check "$plant" && echo "smoke llm ok: $plant"; return
     fi
     sleep 2
   done
