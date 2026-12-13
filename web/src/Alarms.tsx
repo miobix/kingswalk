@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { alarmPath, byUrgency, get, useFetch } from "./api";
 import type { Alarm, Citation, Detail, GraphNode, Plant, Procedure, Trend, Triage } from "./api";
 import { PlantDiagram, type Mark, type Shade, type Variant } from "./Diagram";
@@ -263,9 +263,8 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
       <section aria-labelledby="s4" className="panel">
         <h2 id="s4" className="bar"><span className="step">D</span>Response procedures</h2>
         <div className="pad">
-          <p className="lead">Alarm response procedures for the signals in this alarm, best match first. Each one was written in advance for one signal moving in one direction, like a page of an alarm response manual. They are not records of past incidents.</p>
-          {d.citations_error && <p className="warn">Procedures are unavailable: the tools server did not answer ({d.citations_error}).</p>}
-          {d.citations.filter((c) => c.kind === "procedure").map((c) => <ProcedureCard key={c.ref} c={c} />)}
+          <p className="lead">Alarm response procedures: first for the alarm signals themselves, then for the signals upstream that moved most. Each one was written in advance for one signal moving in one direction, like a page of an alarm response manual. They are not records of past incidents.</p>
+          <Procedures d={d} plant={plant} trend={trend} />
         </div>
       </section>
     </>
@@ -273,40 +272,77 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
 }
 
 function why(c: Citation): string {
-  const tag = c.ref.slice(4).replace(/-(HI|LO)$/, "");
-  const z = c.mean_z != null ? `${tag} moved ${c.mean_z > 0 ? "+" : ""}${Math.round(c.mean_z)} standard deviations from normal` : tag;
-  return c.pipe_hops ? `${z}, ${c.pipe_hops} ${c.pipe_hops === 1 ? "hop" : "hops"} upstream of the alarm signals` : `${z}, one of the alarm signals`;
+  const z = c.mean_z != null ? `${c.mean_z > 0 ? "Rose" : "Fell"} ${Math.abs(Math.round(c.mean_z))} standard deviations from normal` : "Moved from normal";
+  return c.pipe_hops ? `${z}, ${c.pipe_hops} ${c.pipe_hops === 1 ? "line" : "lines"} upstream of the alarm signals.` : `${z}; it is one of the alarm signals.`;
 }
 
-function ProcedureCard({ c }: { c: Citation }) {
-  const [open, setOpen] = useState(false);
-  const [full, setFull] = useState<Procedure | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const toggle = () => {
-    setOpen(!open);
-    if (!full) get<Procedure>(c.href).then(setFull, (e) => setErr(String(e)));
-  };
+type Row = Procedure & { tag: string; direction: "HI" | "LO"; trip_limit: string | null; why: string; own: boolean };
+
+/** Each alarm signal's own procedure first (its direction from where it stands at the alarm), then the matched ones. */
+function useProcedures(d: Detail, plant: Plant, trend: Trend | null): Row[] | null {
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const at = trend ? trend.samples.indexOf(d.raised_sample) : -1;
+  const own = at < 0 ? [] : d.signals.flatMap((t) => {
+    const v = trend!.series[t]?.[at], s = plant.byTag[t];
+    return v == null || !s ? [] : [`ARR-${t}-${v >= s.mu ? "HI" : "LO"}`];
+  });
+  const cites = d.citations.filter((c) => c.kind === "procedure" && !own.includes(c.ref));
+  const key = [...own, ...cites.map((c) => c.ref)].join(",");
+  useEffect(() => {
+    if (!trend) return;
+    let live = true;
+    const ids: [string, string, boolean][] = [...own.map((id) => [id, "", true] as [string, string, boolean]), ...cites.map((c) => [c.ref, why(c), false] as [string, string, boolean])];
+    Promise.allSettled(ids.map(([id]) => get<Row>(`/procedures/${encodeURIComponent(id)}`))).then((rs) => live && setRows(
+      rs.flatMap((r, i) => (r.status === "fulfilled" ? [{ ...r.value, why: ids[i][2] ? "It is an alarm signal." : ids[i][1], own: ids[i][2] }] : []))));
+    return () => {
+      live = false;
+    };
+  }, [key, !!trend]);
+  return rows;
+}
+
+const Tagged = ({ text }: { text: string }) => <>{text.split(/(XM(?:EAS|V)\(\d+\))/).map((p, i) => (i % 2 ? <b key={i}>{p}</b> : p))}</>;
+
+function Procedures({ d, plant, trend }: { d: Detail; plant: Plant; trend: Trend | null }) {
+  const rows = useProcedures(d, plant, trend);
+  const [open, setOpen] = useState<string | null>(null);
+  if (d.citations_error && !rows?.length) return <p className="warn">Procedures are unavailable: the tools server did not answer ({d.citations_error}).</p>;
+  if (!rows) return <p>Loading the procedures.</p>;
+  const dir = (r: Row) => (r.direction === "HI" ? "high" : "low");
   return (
-    <article className="procedure">
-      <div>
-        <h3>{c.title}</h3>
-        <div className="muted small">{c.ref}, {why(c)}</div>
-        {c.actions?.[0] && <p><b>First check:</b> {c.actions[0]}</p>}
-        {c.causes?.[0] && <p><b>Likely cause:</b> {c.causes[0]}</p>}
-        {open && (
-          <div className="procedure-full" id={`proc-${c.ref}`}>
-            {err && <p className="warn">The procedure could not be loaded: {err}</p>}
-            {full && (
-              <>
-                <h4>All checks</h4><ol>{full.operator_action.map((a) => <li key={a}>{a}</li>)}</ol>
-                <h4>Possible causes</h4><ul>{full.cause_candidates.map((a) => <li key={a}>{a}</li>)}</ul>
-                <h4>If it is not handled</h4><p>{full.consequence}</p>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-      <button className="btn" aria-expanded={open} aria-controls={`proc-${c.ref}`} onClick={toggle}>{open ? "Close procedure" : "Open procedure"}</button>
-    </article>
+    <table className="procs">
+      <thead><tr><th scope="col">Signal</th><th scope="col">First check</th><th scope="col">Likely cause</th><th scope="col"><span className="sr">Procedure</span></th></tr></thead>
+      {rows.map((r) => (
+        <tbody key={r.id} className={open === r.id ? "open" : undefined}>
+          <tr>
+            <th scope="row">
+              <span className="block"><b>{r.tag}</b> {dir(r)}</span>
+              <span className="muted small block">{plant.byTag[r.tag]?.name}</span>
+              {r.own && <span className="chip">Alarm signal</span>}
+            </th>
+            <td><Tagged text={r.operator_action[0]} /></td>
+            <td><Tagged text={r.cause_candidates[0]} /></td>
+            <td><button className={open === r.id ? "btn on" : "btn"} aria-expanded={open === r.id} aria-controls={`proc-${r.id}`}
+              onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "Close" : "Open"}</button></td>
+          </tr>
+          {open === r.id && (
+            <tr><td colSpan={4} className="sheet-cell">
+              <article className="sheet" id={`proc-${r.id}`} aria-label={r.title}>
+                <header><h3>{r.title}</h3><span className="muted n">{r.id}</span></header>
+                <dl className="facts">
+                  <dt>Signal</dt><dd><b>{r.tag}</b> {plant.byTag[r.tag]?.name.toLowerCase()}, {r.direction === "HI" ? "rising" : "falling"}</dd>
+                  <dt>Why it is here</dt><dd>{r.why}</dd>
+                  {r.trip_limit && <><dt>Limit</dt><dd>{r.trip_limit}</dd></>}
+                </dl>
+                <div className="sheet-cols">
+                  <div><h4>Operator actions</h4><ol className="steps">{r.operator_action.map((a) => <li key={a}><span><Tagged text={a} /></span></li>)}</ol></div>
+                  <div><h4>Possible causes</h4><ol className="causes">{r.cause_candidates.map((a) => <li key={a}><Tagged text={a} /></li>)}</ol></div>
+                </div>
+              </article>
+            </td></tr>
+          )}
+        </tbody>
+      ))}
+    </table>
   );
 }

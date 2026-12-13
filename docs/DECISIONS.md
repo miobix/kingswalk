@@ -1660,3 +1660,12 @@ their own).
   upstream in the graph).
 - **SSE:** the stream now sends a comment line on connect. Without it a buffering proxy (Vite's dev proxy here) holds
   the response headers until the first event, and the console shows "Connecting" while idle.
+- **Section D (round 7, user):** one table row per procedure (signal, first check, likely cause, open), so every
+  option is visible at once; opening a row shows the procedure as a report card (signal, why it is listed, limit,
+  numbered actions, possible causes). The "if not handled" text is left out of the card, to keep it short. Tabs per
+  procedure were rejected: they hide the options and do not scale as procedures are added.
+- **Alarm signals' own procedures come first** in the console, then the tools server's matches. The direction of
+  each own procedure is where the signal stands at the alarm against its normal mean. Why: on a pre-trip reactor
+  pressure alarm the ranking (`procedure_search`, unscored on pre-trip alarms) listed three upstream signals that
+  moved about 21 sd and left out `ARR-XMEAS(7)-HI`. This is a display rule only: `procedure_search` and the
+  retrieval scores are unchanged.
