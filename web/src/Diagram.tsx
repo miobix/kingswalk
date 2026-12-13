@@ -87,12 +87,7 @@ export function PlantDiagram({ variant, alt, shades = [], marks = [], trace = []
               </g>
             );
           })}
-          {marks.map((m) => {
-            const b = geo.boxes[m.tag];
-            if (!b) return null;
-            const cx = b.x + b.width / 2, cy = b.y + b.height / 2, r = Math.max(b.width, b.height) / 2 + 6 * k;
-            const left = cx > geo.vb[0] + geo.vb[2] * 0.8;
-            const lx = left ? cx - r - 6 * k : cx + r + 6 * k;
+          {placeLabels(marks, geo, k).map(({ m, cx, cy, r, left, lx, ly }) => {
             return (
               <g key={m.tag}>
                 <circle className={m.alarm ? "ring alarm" : "ring cited"} cx={cx} cy={cy} r={r} style={{ strokeWidth: 3 * k }} />
@@ -102,7 +97,7 @@ export function PlantDiagram({ variant, alt, shades = [], marks = [], trace = []
                     <text className="badge-n" y={4.5 * k} textAnchor="middle" fontSize={13 * k} fontWeight={800}>{m.n}</text>
                   </g>
                 )}
-                <text className="halo" x={lx} y={cy + 4 * k} textAnchor={left ? "end" : "start"} fontSize={15 * k} style={{ strokeWidth: 5 * k }}>
+                <text className="halo" x={lx} y={ly} textAnchor={left ? "end" : "start"} fontSize={15 * k} style={{ strokeWidth: 5 * k }}>
                   <tspan fontWeight={800}>{m.tag}</tspan>
                   <tspan x={lx} dy={17 * k}>{m.name}</tspan>
                 </text>
@@ -113,4 +108,33 @@ export function PlantDiagram({ variant, alt, shades = [], marks = [], trace = []
       )}
     </div>
   );
+}
+
+/** Ring and label for each mark; a label whose box would cover one already placed moves down below it (width
+ * estimated from its longer line). */
+function placeLabels(marks: Mark[], geo: Geo, k: number) {
+  const LINE = 17 * k, ABOVE = 15 * k, CHAR = 8.5 * k;
+  const placed: { x0: number; x1: number; top: number; bottom: number }[] = [];
+  return marks.flatMap((m) => {
+    const b = geo.boxes[m.tag];
+    if (!b) return [];
+    const cx = b.x + b.width / 2, cy = b.y + b.height / 2, r = Math.max(b.width, b.height) / 2 + 6 * k;
+    const left = cx > geo.vb[0] + geo.vb[2] * 0.8;
+    return [{ m, cx, cy, r, left, lx: left ? cx - r - 6 * k : cx + r + 6 * k }];
+  }).sort((a, b) => a.cy - b.cy).map((p) => {
+    const w = Math.max(p.m.tag.length, p.m.name.length) * CHAR;
+    const x0 = p.left ? p.lx - w : p.lx, x1 = p.left ? p.lx : p.lx + w;
+    let ly = p.cy + 4 * k;
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const q of placed) {
+        if (x0 < q.x1 && x1 > q.x0 && ly - ABOVE < q.bottom && ly + LINE + 4 * k > q.top) {
+          ly = q.bottom + ABOVE + 2 * k;
+          moved = true;
+        }
+      }
+    }
+    placed.push({ x0, x1, top: ly - ABOVE, bottom: ly + LINE + 4 * k });
+    return { ...p, ly };
+  });
 }

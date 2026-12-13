@@ -36,6 +36,11 @@ first every session, if present.
   TAG` (fresh tag; about 3-4 min each) -> `results/drill-TAG.json`; the fix runs even when the drill fails.
 - Console: built into the image (`web/`, React + Vite) at 127.0.0.1:8020/. Dev: `npm run dev` in `web/` (5180,
   `KINGSWALK_API` for another API port). The compose `app` runs the image: rebuild it to see API changes there.
+  Ask agent needs vLLM up (`KINGSWALK_AGENT_LLM`); fault injection only with `KINGSWALK_INJECT=1` when starting the
+  app (local only; injections live in the API process). `python -m kingswalk.console_check --plant P --alarms N`
+  walks a plant through the console's API (CI and `smoke` run it). Tools in k3d: 2 replicas; `deploy/k3d.sh
+  tools-proof [N]` deletes one mid-series (about 75 s). Apply k3d manifests only through `deploy/k3d.sh` (a plain
+  `kubectl apply -k` moves triage's image and starts a rollout).
 - Tests need the db up (`docker compose up -d --wait db`): `.venv\Scripts\python -m pytest tests -q` (Python 3.14 venv).
 - Simulator: `docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --fault 4:160`
   (JSON lines). Record runs come from the image only; a change to its output must update `sim/golden.sha256`.

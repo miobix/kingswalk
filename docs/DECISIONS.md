@@ -1669,3 +1669,56 @@ their own).
   pressure alarm the ranking (`procedure_search`, unscored on pre-trip alarms) listed three upstream signals that
   moved about 21 sd and left out `ARR-XMEAS(7)-HI`. This is a display rule only: `procedure_search` and the
   retrieval scores are unchanged.
+
+## 2026-12-13 Unit 20: tools server over HTTP, API and scope
+- **Scope:** the tools server over MCP streamable HTTP (stdio kept as the default), the API as its only network
+  client (the browser never speaks MCP), a React console, the agent on demand, a local fault injection control.
+  **Not included:** login or roles (the stack is 127.0.0.1 only); a browser test in CI (it adds Node, a browser
+  download and timing flakes to every PR, while the contract is an API fact checked by `console_check`); the agent on
+  every alarm (it would put the GPU in the live path).
+- **Stateless HTTP:** no session state on the server, so any replica answers any call and a deleted pod costs no
+  session. Each tool call opens its own read-only connection.
+- **The tools server loads the graph at startup** and `/health` refuses a graph whose sha256 differs from its file:
+  the graph was loaded in compose's database by hand only, and nothing checked it at run time.
+- **Model check:** none fits; the console displays results, and the LLM is already in the stack.
+- **Mid-run faults deferred:** the simulator driver reads its input once and sets faults from the onset table each
+  step. Mid-run commands need a lockstep mode (one command per sample) and the detector and specialist never saw a
+  fault switched off or a setpoint move.
+
+## 2026-12-13 Unit 20: Ask agent
+- **The agent's answer is its own row** (path `agent`), shown only inside the alarm; the list keeps the classifier's
+  fault (agent rows are left out of `triage_current`). Asking again at the same window replaces the answer.
+  Confidence is stored as 0 because the agent gives none; the console never shows it. One agent at a time (one GPU).
+- **Live check** on a simulated plant only (fault 4 after sample 160, seed 7): fault 4, unit XMV(10), three
+  procedures, 15.7 s. The alarms already in the database were held-out replays, so asking there was avoided.
+- **The API applies the schema at startup:** its own connections never ran it, so the new `citations` column waited
+  on another service's restart (seen live: `UndefinedColumn` on the first ask).
+- **Unit names** come from the agent's own list (graph nodes of kind equipment, connector, inline), checked equal to
+  `agent.UNITS` by a test, without loading the LLM stack in the API.
+
+## 2026-12-13 Unit 20: fault injection
+- **API subprocess, local only:** off unless `KINGSWALK_INJECT=1`, at most 2 running, a lock around the check and the
+  start. Plant id `injected`, random run id, so neither the id nor the plant code gives the fault away. The list of
+  injections lives in the API process: a restart ends its simulators and forgets them; the console's Injected tag
+  comes from the plant id, so it stays. Default 100x: the dispatcher's pace only sets its deadlines, so a faster plant
+  is fine. Live: fault 6 after sample 40 alarmed at sample 64.
+
+## 2026-12-13 Unit 20: tools server in k3d and the pod-delete proof
+- **2 replicas, readiness on `/health`, liveness on TCP** (restarting the tools server does not cure a database
+  outage). The API's memory limit went 256Mi -> 512Mi: about 170 MiB idle before the agent's client stack loads.
+- **`preStop` sleep 5 s:** without it, the session mode failed 3 of 14 proof runs with `ConnectError` (a deleted pod
+  stops listening while the Service still routes new connections to it). With it, 15 of 15 clean in both modes; at
+  the old rate that is about 3% by chance. At 1 replica the proof fails (session dropped; 10 calls lost, 1 changed).
+- **Apply the local overlay only through `deploy/k3d.sh`:** a plain `kubectl apply -k deploy/k8s/local` set triage's
+  template to `kingswalk-triage:k3d` and started an Argo canary. It was set back to the stable image within minutes
+  (no gate result written); `up` and `load off` keep triage on its live image.
+
+## 2026-12-13 Unit 20: console check and smaller fixes
+- **`console_check` in CI and the k3d smoke** instead of a browser test: it reads what the console reads and opens
+  every citation. It found that a down tools server showed "unhandled errors in a TaskGroup"; the API now reports the
+  innermost errors of the MCP client's exception group.
+- **Diagram labels** are placed top to bottom and move down when their estimated box covers one already placed (seen:
+  XMEAS(15) and XMEAS(17) at the stripper).
+- **`/about`:** each plant code is a separate run that starts blind; some runs have no fault and appear only when
+  they raise a false alarm (Rieth's fault-free runs had 11 detector alarms in compose); the analysis is live on
+  samples already received and looks back, not forward.
