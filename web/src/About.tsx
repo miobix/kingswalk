@@ -57,7 +57,9 @@ export function AboutPage({ plant }: { plant: Plant | null }) {
       <section aria-labelledby="a4" className="panel">
         <h2 id="a4" className="bar">Where the data comes from</h2>
         <div className="pad prose">
-          <p>Every plant in the alarm list is a run of the Tennessee Eastman process, sent to the console one sample at a time, the way a real plant would report. The console does not know in advance whether or when a fault starts: it watches the signals, raises an alarm when they move away from normal operation, and analyses the alarm. The runs come from two sources, handled the same way.</p>
+          <p><b>Each plant in the alarm list is a separate run</b> of the Tennessee Eastman process: its own copy of the plant, with its own history. The list is not one plant watched over time. Two plant codes are two different plants, and what the diagram and trends show for an alarm belongs to that run only. One plant can raise two alarms (medium when its signals first move away from normal, high if a shutdown limit comes close); those rows share a plant code.</p>
+          <p><b>What a run is.</b> A run starts in normal operation. In a faulty run, the fault switches on at a set moment and stays on until the run ends.Samples reach the console one at a time, one every 3 minutes of plant time, the way a real plant would report. The console starts every run blind: it does not know whether or when a fault will start, carries nothing over from other runs, and sees only the samples received so far.</p>
+          <p>The runs come from two sources, handled the same way.</p>
           <p><b>Simulated plants.</b> A simulator of the process runs here and streams its samples as they are computed, faster than real time. Many plants run side by side, and a fault can be switched on in any of them part way through.</p>
           <p><b>Recorded plants.</b> Runs from a public dataset of simulations (Rieth and others, 2017) are replayed sample by sample. The dataset has 500 runs for each fault and for normal operation; each test run lasts 48 hours and the fault starts after 8 hours. Because the fault behind each recorded run is known, these runs also show how often the alarms and the classifier are right.</p>
           <p><b>Plant codes</b> such as F363 name one run. They are scrambled on purpose, so the code never gives the fault away.</p>
@@ -66,7 +68,16 @@ export function AboutPage({ plant }: { plant: Plant | null }) {
       </section>
 
       <section aria-labelledby="a5" className="panel">
-        <h2 id="a5" className="bar">Sources</h2>
+        <h2 id="a5" className="bar">What the analysis can and cannot tell</h2>
+        <div className="pad prose">
+          <p><b>Live, on samples already received.</b> Each sample is checked as it arrives, so an alarm is raised as soon as the signals have moved away from normal. Plant time runs faster than the clock: at 100 times speed, a 48-hour run plays in about half an hour.</p>
+          <p><b>It looks back, not forward.</b> The console does not forecast what the plant will do or when equipment will fail; it is not predictive maintenance. It compares recent samples with how the plant behaves in normal operation and reports what has already changed. The model analysis waits for 30 minutes of plant time after the alarm, then reads that stretch of the trends.</p>
+          <p>A high alarm is the closest it comes to a warning: it fires when a signal has used up close to half its margin to a shutdown limit, before the plant trips. It still reads the current values, not a forecast.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="a6" className="panel">
+        <h2 id="a6" className="bar">Sources</h2>
         <ul className="pad sources">
           <li>Downs, J. J. and Vogel, E. F. (1993). A plant-wide industrial process control problem. Computers and Chemical Engineering 17(3), 245-255.</li>
           <li>Rieth, C. A., Amsel, B. D., Tran, R. and Cook, M. B. (2017). Additional Tennessee Eastman Process Simulation Data for Anomaly Detection Evaluation. Harvard Dataverse. <a href="https://doi.org/10.7910/DVN/6C3JR1">doi.org/10.7910/DVN/6C3JR1</a></li>
