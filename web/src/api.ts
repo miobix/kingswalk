@@ -80,28 +80,22 @@ export const byUrgency = (a: Alarm, b: Alarm) => rank(a) - rank(b) || b.stored_a
 /** The newest alarms, kept current from the server-sent stream; triageSeen bumps when a triage row arrives. */
 export function useLiveAlarms() {
   const [alarms, setAlarms] = useState<Alarm[]>([]);
-  const [live, setLive] = useState<"connecting" | "live" | "lost">("connecting");
-  const [lastEvent, setLastEvent] = useState<number | null>(null);
   const [triageSeen, setTriageSeen] = useState<Record<string, number>>({});
 
   useEffect(() => {
-    get<Alarm[]>(`/alarms?limit=${LIST_LIMIT}`).then(setAlarms, () => setLive("lost"));
+    get<Alarm[]>(`/alarms?limit=${LIST_LIMIT}`).then(setAlarms, () => {});
     const es = new EventSource("/stream/alarms");
-    es.onopen = () => setLive("live");
-    es.onerror = () => setLive("lost");
     es.addEventListener("alarm", (e) => {
       const a = JSON.parse((e as MessageEvent).data) as Alarm;
-      setLastEvent(Date.now());
       setAlarms((xs) => (xs.some((x) => x.alarm_id === a.alarm_id) ? xs : [a, ...xs].slice(0, LIST_LIMIT)));
     });
     es.addEventListener("triage", (e) => {
       const t = JSON.parse((e as MessageEvent).data) as Triage;
-      setLastEvent(Date.now());
       setTriageSeen((s) => ({ ...s, [t.alarm_id]: (s[t.alarm_id] ?? 0) + 1 }));
       setAlarms((xs) => xs.map((x) => (x.alarm_id === t.alarm_id && t.fault_class != null ? { ...x, fault_class: t.fault_class } : x)));
     });
     return () => es.close();
   }, []);
 
-  return { alarms, live, lastEvent, triageSeen };
+  return { alarms, triageSeen };
 }

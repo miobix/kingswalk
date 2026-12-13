@@ -37,21 +37,21 @@ h4 { margin: 12px 0 4px; font-size: 16px; }
 .medium { color: var(--med-text); }
 
 /* header */
-.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 10px 28px; background: var(--bar); color: var(--bar-ink); }
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24px; padding: 12px 28px 0; background: var(--bar); color: var(--bar-ink); }
+.top > .brand, .top > .counts { align-self: center; padding-bottom: 12px; }
 .brand { font-weight: 800; font-size: 24px; }
-.pages { display: flex; gap: 20px; margin-left: 8px; }
-.pages a { color: var(--bar-ink); text-decoration: none; font-weight: 700; padding: 10px 4px; border-bottom: 4px solid transparent; }
-.pages a[aria-current="page"] { border-bottom-color: var(--bar-ink); }
+.pages { display: flex; gap: 6px; margin-left: 8px; }
+.pages a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; font-size: 17px; font-weight: 700; text-decoration: none;
+  color: var(--bar-ink); background: #555E67; border: 2px solid #7D858D; border-bottom: 0; }
+.pages a:hover { background: #66707A; color: var(--bar-ink); }
+.pages a[aria-current="page"] { background: var(--bg); color: var(--ink); border-color: var(--bg); }
 .pages a:focus-visible, .top .btn:focus-visible { outline-color: var(--bar-ink); }
-.counts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-weight: 700; }
+.counts { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-weight: 700; }
 .tag { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; }
 .tag.high { background: var(--hi); color: #FFFFFF; }
 .tag.high .prio path { fill: #FFFFFF; }
 .tag.medium { background: var(--med); color: var(--ink); }
 .tag.medium .prio path { fill: var(--ink); }
-.live { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bar-ink); }
-.dot.lost { background: transparent; border: 2px solid var(--bar-ink); }
 
 /* layout */
 .page { max-width: 1400px; margin: 0 auto; padding: 24px 28px 56px; display: flex; flex-direction: column; gap: 28px; }

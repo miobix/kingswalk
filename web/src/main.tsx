@@ -22,20 +22,10 @@ function usePath(): [string, (to: string) => void] {
   return [path, navigate];
 }
 
-function useNow(ms: number) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(t);
-  }, [ms]);
-  return now;
-}
-
 function App() {
   const [path, navigate] = usePath();
   const plant = usePlant();
-  const { alarms, live, lastEvent, triageSeen } = useLiveAlarms();
-  const now = useNow(1000);
+  const { alarms, triageSeen } = useLiveAlarms();
   const about = path === "/about";
   const selected = path.startsWith("/alarm/") ? decodeURIComponent(path.slice("/alarm/".length)) : null;
   const high = alarms.filter((a) => a.priority === "high").length;
@@ -43,7 +33,6 @@ function App() {
     e.preventDefault();
     navigate(to);
   };
-  const ago = lastEvent ? Math.round((now - lastEvent) / 1000) : null;
 
   useEffect(() => {
     document.title = about ? "KingsWalk: about the plant" : selected ? "KingsWalk: alarm" : "KingsWalk";
@@ -61,10 +50,6 @@ function App() {
           <span>{alarms.length === LIST_LIMIT ? `Newest ${LIST_LIMIT} alarms` : `${alarms.length} open alarms`}</span>
           <span className="tag high n"><PriorityIcon p="high" size={16} />{high} high</span>
           <span className="tag medium n"><PriorityIcon p="medium" size={16} />{alarms.length - high} medium</span>
-        </div>
-        <div className="live" role="status">
-          <span className={`dot ${live}`} aria-hidden="true" />
-          {live === "lost" ? "Not receiving data; retrying" : live === "connecting" ? "Connecting" : ago == null ? "Receiving data" : `Receiving data, last event ${ago} s ago`}
         </div>
       </header>
       {about ? <AboutPage plant={plant} /> : plant ? (
