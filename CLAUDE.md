@@ -61,6 +61,9 @@ first every session, if present.
   by `.venv\Scripts\python -m kingswalk.graph load` (db up), walked by `graph trace START [--down] [--kinds ...]
   [--stop-at equipment]`. Every edge in flow direction only. TEP DEXPI file: `python -m kingswalk.dexpi fetch` into
   git-ignored `data/raw/dexpi/`, local cross-check only, never committed or shown (`docs/DATA.md`).
+- Plant diagrams: `python scripts/plant_layout.py` writes `data/plant.drawio` (checked against the graph), then
+  `.venv\Scripts\python -m kingswalk.pid export` (draw.io desktop 32.8.0, `KINGSWALK_DRAWIO` overrides the path) ->
+  `docs/img/plant-{reference,simplified,thumbnail}.*`; `pid check`, `pid evidence NODE` (graph edges + source lines).
 - Procedures and retrieval: records in `procedures/` (written blind: never hand-edit; a failing record is regenerated
   from its prompt cut to one id). `.venv\Scripts\python -m kingswalk.retrieval cases --split tune` (MEDIUM cases from
   Rieth with the pinned detector), `live-check --split S`, `score --split S [--dense | --lookup-only]`. Dense needs

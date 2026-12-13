@@ -1596,3 +1596,40 @@ their own).
   restored into a scratch db: event_log 4,285,399 (eval 124,717), alarm 10,951, triage 33,819, node 92, edge 114, all
   equal; scratch db dropped.
 - **Fixed:** nothing (no small safe fix found). **First run:** empty-db paths run in CI; not repeated.
+
+## 2026-12-13 Unit 20: plant diagrams (reference P&ID, simplified, thumbnail)
+- **Why:** the console needs to show where an alarm sits in the plant. The first minimap was drawn by hand for one
+  alarm, and the plant graph has no positions. Decided (user): a proper diagram first, then the console.
+- **Tool:** draw.io desktop 32.8.0 (winget `JGraph.Draw`, installer sha256 `3e260fd0ee55…bf40bca`, checked by winget),
+  run only on the development machine. Its CLI exports pages and chosen layers (`-l`, `--all-layers-bounds`), and it
+  keeps each cell's id in the SVG as `data-cell-id`. Symbols come from draw.io's process-engineering stencils
+  (vessels, agitators, heat exchangers, ISO compressors, tray column, pid2 valves and ISA bubbles). We place and
+  connect them but draw no symbol ourselves.
+  - Licence: jgraph/drawio is Apache-2.0; drawio-desktop is GPL-3.0 and is not shipped. The stencils `LICENSE` only
+    restricts use inside Atlassian products and says the restriction "does not apply to end-user diagram output", so
+    the exported images are committed.
+  - Alternatives: Equinor engineering-symbols (MIT, about 55 symbols, no reactor, column or compressor); chempid
+    (MIT, ISO 10628-2, needs LaTeX); our own SVG symbols (rejected: hand-drawn symbols are what this step replaces).
+  - Not verified: conformance to ISO 10628-2 or ISA-5.1. Both are paid standards we have not read; the user accepted
+    this (not a professional delivery).
+- **Reactor symbol:** draw.io's "Reactor" stencil is a packed bed, which TEP's reactor is not. `sim/teprob.f:107`
+  declares `XMV(12) Agitator Speed`, line 575 uses it, and lines 664-670 make the cooling UA depend on liquid level
+  (`UARLEV`). So the reactor is drawn as a dished vessel, the motor-driven turbine agitator stencil, and the cooling
+  water line as an internal coil below the impeller. XMV(12) is labelled fixed; it is not in the plant graph.
+- **Analyzers:** one bubble per reading (19 bubbles on three sample headers), chosen by the user over one bubble per
+  sample point after seeing both drawn in full. This keeps one drawn bubble per graph node, so `pid check` stays
+  exact and the console can highlight a single reading.
+- **One source, three outputs:** `scripts/plant_layout.py` writes `data/plant.drawio` and refuses to write a drawing
+  that fails `kingswalk.pid.check`. The check covers every graph node and edge, its ends and its layer, plus a
+  thumbnail cell for each equipment unit.
+  - Reference: page 1, all layers.
+  - Simplified: page 1 without the `analyzers` layer, at the same bounds. That layer holds composition readings, AIC
+    controllers and every edge that touches them (rule in `pid.layer`).
+  - Thumbnail: page 2, with units as `t:<graph id>` and zones as `zone:<name>`, so the console can colour or circle
+    them by id.
+- **Layout source:** Downs and Vogel's published arrangement, the plant graph and the model code only. The local DEXPI
+  file (`docs/DATA.md`: no licence) was not used for the layout.
+- **ISA letters** come from the graph: sensors by measured variable in the name, controllers by the sensor they read
+  (CTRL6's override shown as PIC 6B).
+- **Not done:** ISA line hops at every signal crossing; the FI-17 to FIC-11 signal still crosses mid-drawing (the
+  sensor and its valve are at opposite ends of the plant).
