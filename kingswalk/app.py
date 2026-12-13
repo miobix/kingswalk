@@ -4,8 +4,11 @@ import asyncio
 import datetime as dt
 import hashlib
 import json
+import logging
 import os
+import urllib.request
 from collections import defaultdict
+from contextlib import asynccontextmanager
 from functools import cache
 from pathlib import Path
 from typing import Annotated
@@ -20,13 +23,14 @@ from mcp import Client
 from prometheus_client import make_asgi_app
 from psycopg.rows import dict_row
 
-from kingswalk import tools
+from kingswalk import db, tools
 from kingswalk.db import database_url
 from kingswalk.g1 import FAULTS, SIGNAL_NAMES, SIGNAL_TAGS
 from kingswalk.graph import GRAPH
 from kingswalk.metrics import Counts
 
 TOOLS_URL = os.environ.get("KINGSWALK_TOOLS_URL", "http://127.0.0.1:8022/mcp")
+AGENT_LLM = os.environ.get("KINGSWALK_AGENT_LLM", "http://127.0.0.1:8021/v1")  # vLLM's OpenAI base
 EVAL_PLANT = "eval"  # agent_eval.PLANT, not imported: that module pulls in the LLM stack
 WEB = Path(os.environ.get("KINGSWALK_WEB", "web/dist"))
 POLL_S = 1.0
@@ -36,11 +40,26 @@ TREND_CONTEXT = 30  # samples either side of the alarm window in a trend citatio
 ALARM_COLS = "alarm_id, plant_id, run_id, source, onset_sample, raised_sample, priority, signals, statistic, " \
              "threshold, shelved, stored_at"
 TRIAGE_COLS = "alarm_id, path, window_samples, fault_class, confidence, explanation, anchor_sample, " \
-              "window_end_sample, config, stored_at"
+              "window_end_sample, config, citations, stored_at"
 
-app = FastAPI(title="KingsWalk")
+log = logging.getLogger("kingswalk.app")
+
+
+@asynccontextmanager
+async def lifespan(_):
+    """The schema is applied here too: the API's own connections never run it, so new columns would wait on other
+    services' restarts."""
+    try:
+        await run_in_threadpool(lambda: db.connect().close())
+    except psycopg.OperationalError as e:
+        log.warning("schema not applied, database unreachable: %s", str(e).splitlines()[0])
+    yield
+
+
+app = FastAPI(title="KingsWalk", lifespan=lifespan)
 app.mount("/metrics", make_asgi_app())
 counts = Counts("api", "citations_error")
+agent_lock = asyncio.Lock()  # one agent at a time: one GPU
 
 
 def tools_target():
@@ -166,6 +185,82 @@ async def get_alarm(alarm_id: str):
         counts["citations_error"] += 1
         out["citations_error"] = f"{type(e).__name__}: {e}"
     return out
+
+
+def llm_up() -> bool:
+    try:
+        with urllib.request.urlopen(f"{AGENT_LLM}/models", timeout=2) as r:
+            return r.status == 200
+    except OSError:
+        return False
+
+
+@app.get("/agent")
+async def agent_status():
+    return {"available": await run_in_threadpool(llm_up), "busy": agent_lock.locked()}
+
+
+async def run_agent(alarm_id: str) -> dict:
+    from kingswalk import agent  # the LLM stack loads only when the agent is asked
+
+    (r,) = await agent.run([alarm_id], agent.chat_model(AGENT_LLM), tools_target())
+    return r
+
+
+@cache
+def agent_units() -> set[str]:
+    """agent.UNITS without loading the LLM stack: what the agent may name as the unit where a fault starts."""
+    g = json.loads(GRAPH.read_text(encoding="utf-8"))
+    return {n["id"] for n in g["nodes"] if n.get("kind") in ("equipment", "connector", "inline")}
+
+
+def agent_row(a: dict, r: dict) -> tuple:
+    """The agent's answer as a triage row: window and anchor from its own specialist_label call (else the alarm
+    window), fault 0 when it cannot tell, confidence 0 (it gives none), its records and unit as citations."""
+    label = None
+    for c in r["tool_calls"]:
+        if c["tool"] == "specialist_label" and str(c.get("result", "")).startswith("{"):
+            label = json.loads(c["result"])
+    anchor, w = ((label["anchor_sample"], label["window_samples"]) if label
+                 else (a["onset_sample"], a["raised_sample"] - a["onset_sample"] + 1))
+    cites = [{"kind": "procedure", "ref": x} for x in dict.fromkeys(r["records"])]
+    if r["unit"] and r["unit"] in agent_units():
+        cites.append({"kind": "graph", "ref": r["unit"]})
+    text = r["text"] if r["status"] == "final" else f"The agent did not finish ({r['status']}). {r['text']}".strip()
+    return (a["alarm_id"], "agent", w, r["fault"] or 0, 0.0, text, anchor, anchor + w - 1, "agent", json.dumps(cites))
+
+
+STORE_AGENT = ("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, anchor_sample, "
+               "window_end_sample, config, citations) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+               "ON CONFLICT (alarm_id, path, window_samples) DO UPDATE SET fault_class = EXCLUDED.fault_class, "
+               "explanation = EXCLUDED.explanation, anchor_sample = EXCLUDED.anchor_sample, "
+               "window_end_sample = EXCLUDED.window_end_sample, citations = EXCLUDED.citations, stored_at = now() "
+               f"RETURNING {TRIAGE_COLS}")
+
+
+@app.post("/alarms/{alarm_id:path}/agent")
+async def ask_agent(alarm_id: str):
+    """Run the agent on one alarm over the tools server and store its answer (path agent); asking again at the
+    same window replaces it."""
+    def read():
+        with connect() as conn:
+            return conn.execute(f"SELECT {ALARM_COLS} FROM alarm WHERE alarm_id = %s", (alarm_id,)).fetchone()
+
+    a = await run_in_threadpool(read)
+    if a is None:
+        raise HTTPException(404, f"no alarm {alarm_id!r}")
+    if agent_lock.locked():
+        raise HTTPException(409, "the agent is busy with another alarm")
+    async with agent_lock:
+        if not await run_in_threadpool(llm_up):
+            raise HTTPException(503, "the language model is not running")
+        r = await run_agent(alarm_id)
+
+        def store():
+            with connect() as conn:
+                return conn.execute(STORE_AGENT, agent_row(a, r)).fetchone()
+
+        return await run_in_threadpool(store)
 
 
 @app.get("/procedures/{record_id}")

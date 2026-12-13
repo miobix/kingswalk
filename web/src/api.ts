@@ -23,6 +23,7 @@ export type Triage = {
   fault_class: number | null;
   confidence: number | null;
   explanation: string | null;
+  citations?: { kind: string; ref: string }[];
   stored_at: string;
 };
 

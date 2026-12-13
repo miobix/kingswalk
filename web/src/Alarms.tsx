@@ -256,6 +256,7 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
               </>
             ) : <p className="muted">No explanation for this alarm: the language model was off when it was analysed.</p>}
           </div>
+          <AgentOutput d={d} plant={plant} />
         </div>
       </section>
 
@@ -267,6 +268,63 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
         </div>
       </section>
     </>
+  );
+}
+
+const CLOSING = /^\W*(Fault|Records|Unit)\W*:.*$/gim;
+const recordText = (ref: string) => ref.replace(/^ARR-(.*)-(HI|LO)$/, (_, t, dir) => `${t} ${dir === "HI" ? "high" : "low"}`);
+
+function AgentOutput({ d, plant }: { d: Detail; plant: Plant }) {
+  const stored = latest(d.triage, "agent") ?? null;
+  const [row, setRow] = useState<Triage | null>(stored);
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const status = useFetch<{ available: boolean; busy: boolean }>("/agent", asking ? 1 : 0);
+  useEffect(() => {
+    setRow(stored);
+    setError(null);
+  }, [d.alarm_id, stored?.stored_at]);
+
+  async function ask() {
+    setAsking(true);
+    setError(null);
+    try {
+      const r = await fetch(`/alarms/${alarmPath(d.alarm_id)}/agent`, { method: "POST" });
+      const body = await r.json();
+      if (!r.ok) throw new Error(body.detail ?? r.status);
+      setRow(body);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  const available = status.data?.available ?? false;
+  const records = (row?.citations ?? []).filter((c) => c.kind === "procedure").map((c) => recordText(c.ref));
+  const unit = row?.citations?.find((c) => c.kind === "graph")?.ref;
+  const text = (row?.explanation ?? "").replace(CLOSING, "").trim();
+  const fault = row ? (row.fault_class ? faultName(plant, row.fault_class) : "it could not tell the fault") : "";
+  return (
+    <div className="output">
+      <h3>Agent</h3>
+      <p className="muted">A language model that looks things up itself (plant graph, procedures, classifier, trends) and gives its own answer.</p>
+      {row && (
+        <>
+          <p className="answer">{fault.charAt(0).toUpperCase() + fault.slice(1)}</p>
+          {unit && <p><b>Where it starts:</b> {UNIT_NAME[unit] ?? (plant.byTag[unit] ? `${plant.byTag[unit].name}, ${unit}` : unit)}</p>}
+          {records.length > 0 && <p><b>Procedures it picked:</b> {listText(records)}</p>}
+          {text && <p className="explanation">{text}</p>}
+        </>
+      )}
+      <p className="agent-ask">
+        <button className="btn" disabled={!available || asking || status.data?.busy} onClick={ask}>{row ? "Ask the agent again" : "Ask the agent"}</button>
+        <span className="muted">{asking ? "The agent is working through its tools; this takes up to a minute."
+          : !status.data ? "" : !available ? "The agent needs the language model, which is not running."
+          : status.data.busy ? "The agent is busy with another alarm." : ""}</span>
+      </p>
+      {error && <p>The agent could not answer: {error}</p>}
+    </div>
   );
 }
 

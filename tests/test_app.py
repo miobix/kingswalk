@@ -127,3 +127,61 @@ def test_stream_delivers_alarms_as_server_sent_events(conn):  # noqa: F811
             if line.startswith("data:"):
                 break
     assert "event: alarm" in lines and json.loads(lines[-1][len("data: "):])["alarm_id"] == "det-1"
+
+
+def fake_agent(fault=4, records=("ARR-XMV(10)-HI",), unit="REACTOR", label=True, status="final"):
+    calls = [{"tool": "specialist_label", "args": {}, "result": json.dumps(
+        {"fault_class": 4, "probability": 0.9, "window_samples": 10, "anchor_sample": 101})}] if label else []
+    return {"fault": fault, "records": list(records), "unit": unit, "text": "Cooling water.\nFault: 4",
+            "status": status, "tool_calls": calls}
+
+
+def test_agent_answer_is_stored_with_citations_and_stays_out_of_the_list(client, monkeypatch):
+    async def run(alarm_id):
+        return answers.pop(0)
+
+    answers = [fake_agent(), fake_agent(fault=None, unit="XMEAS(9)")]
+    monkeypatch.setattr(api, "llm_up", lambda: True)
+    monkeypatch.setattr(api, "run_agent", run)
+    row = client.post("/alarms/det-1/agent").json()
+    assert (row["path"], row["fault_class"], row["window_samples"], row["anchor_sample"], row["window_end_sample"]) == \
+        ("agent", 4, 10, 101, 110)
+    assert row["citations"] == [{"kind": "procedure", "ref": "ARR-XMV(10)-HI"}, {"kind": "graph", "ref": "REACTOR"}]
+    (listed,) = client.get("/alarms", params={"plant": "p1"}).json()
+    assert listed["triage_path"] == "specialist" and listed["fault_class"] == 6
+    again = client.post("/alarms/det-1/agent").json()  # same window: replaced; no fault is 0; a sensor is not a unit
+    assert again["fault_class"] == 0 and len(again["citations"]) == 1
+    agent_rows = [t for t in client.get("/alarms/det-1").json()["triage"] if t["path"] == "agent"]
+    assert len(agent_rows) == 1 and agent_rows[0]["citations"] == again["citations"]
+
+
+def test_agent_without_a_label_uses_the_alarm_window_and_says_when_it_did_not_finish(client, first, monkeypatch):  # noqa: F811
+    async def run(alarm_id):
+        return fake_agent(label=False, status="step cap")
+
+    monkeypatch.setattr(api, "llm_up", lambda: True)
+    monkeypatch.setattr(api, "run_agent", run)
+    row = client.post("/alarms/det-1/agent").json()
+    assert (row["anchor_sample"], row["window_samples"]) == (first["onset"], first["raised"] - first["onset"] + 1)
+    assert row["explanation"].startswith("The agent did not finish (step cap).")
+
+
+def test_agent_is_refused_when_busy_down_or_unknown(client, monkeypatch):
+    monkeypatch.setattr(api, "llm_up", lambda: False)
+    assert client.get("/agent").json() == {"available": False, "busy": False}
+    assert client.post("/alarms/det-1/agent").status_code == 503
+    assert client.post("/alarms/nope/agent").status_code == 404
+    monkeypatch.setattr(api.agent_lock, "locked", lambda: True)
+    assert client.post("/alarms/det-1/agent").status_code == 409
+
+
+def test_agent_units_match_the_agents_own_list():
+    from kingswalk import agent
+    assert api.agent_units() == set(agent.UNITS)
+
+
+def test_startup_applies_the_schema(conn):  # noqa: F811
+    conn.execute("ALTER TABLE triage DROP COLUMN citations CASCADE")
+    with TestClient(api.app):
+        pass
+    assert conn.execute("SELECT citations FROM triage_current LIMIT 1").fetchall() is not None

@@ -198,3 +198,5 @@ tbody td { padding: 11px 0; }
 .zname { font-size: 14px; fill: var(--muted); }
 .leader { stroke: var(--muted); stroke-width: 1; fill: none; }
 .compare .band { opacity: .6; }
+.agent-ask { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 12px !important; }
+.btn:disabled { cursor: not-allowed; opacity: 0.55; }
