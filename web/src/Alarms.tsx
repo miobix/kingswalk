@@ -67,7 +67,7 @@ export function AlarmsPage({ alarms, plant, selected, navigate, triageSeen }: {
 }
 
 function AlarmView({ d, plant, navigate }: { d: Detail; plant: Plant; navigate: Nav }) {
-  const data = useAlarmData(d);
+  const data = useAlarmData(d, plant);
   return <><SectionA d={d} plant={plant} navigate={navigate} data={data} /><DetailBody d={d} plant={plant} data={data} /></>;
 }
 
@@ -156,9 +156,10 @@ function Status({ perUnit, navigate }: { perUnit: Record<string, { n: number; hi
 const latest = (t: Triage[], path: string) => t.filter((r) => r.path === path).sort((a, b) => b.window_samples - a.window_samples)[0];
 const explanationOf = (d: Detail) => latest(d.triage, "llm")?.explanation ?? "";
 
-function useAlarmData(d: Detail) {
+function useAlarmData(d: Detail, plant: Plant) {
   const cited = citedTags(explanationOf(d));
-  const tags = [...new Set([...d.signals, ...cited])].slice(0, MAX_TREND_SIGNALS);
+  // the explanation can name a signal that does not exist; it keeps its number but has no trend
+  const tags = [...new Set([...d.signals, ...cited])].filter((t) => plant.byTag[t]).slice(0, MAX_TREND_SIGNALS);
   const span = `run=${encodeURIComponent(d.run_id)}&start=${Math.max(1, d.onset_sample - TREND_BEFORE)}&end=${d.raised_sample + TREND_AFTER}`;
   const trend = useFetch<Trend>(`/plants/${encodeURIComponent(d.plant_id)}/trend?${span}&signals=${tags.map(encodeURIComponent).join(",")}`);
   const rows: TrendRow[] = tags.map((t) => ({ tag: t, alarm: d.signals.includes(t), n: cited.includes(t) ? cited.indexOf(t) + 1 : undefined }));
@@ -240,13 +241,11 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
           <div className="output">
             <h3>Fault classifier</h3>
             <p className="answer">{final?.fault_class != null ? `${faultName(plant, final.fault_class)[0].toUpperCase()}${faultName(plant, final.fault_class).slice(1)}` : "No answer yet"}</p>
-            {final && <p className="muted">Its answer at {final.window_samples} samples after the alarm.</p>}
           </div>
           <div className="output">
             <h3>Language model explanation</h3>
             {llm?.explanation ? (
               <>
-                <p className="muted">Written at {llm.window_samples} samples after the alarm. Generated text; it can be wrong.{cited.length > 0 && " Numbers match the plant in section A and the trends in section B."}</p>
                 <p className="explanation">
                   {splitByTags(llm.explanation).map((p, i) => (
                     <span key={i}>{p.text}{p.tag && (
@@ -264,7 +263,7 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
         <h2 id="s4" className="bar"><span className="step">D</span>Response procedures</h2>
         <div className="pad">
           <p className="lead">Alarm response procedures: first for the alarm signals themselves, then for the signals upstream that moved most. Each one was written in advance for one signal moving in one direction, like a page of an alarm response manual. They are not records of past incidents.</p>
-          <Procedures d={d} plant={plant} trend={trend} />
+          <Procedures d={d} plant={plant} trend={trend} trendFailed={!!trendError} />
         </div>
       </section>
     </>
@@ -279,7 +278,7 @@ function why(c: Citation): string {
 type Row = Procedure & { tag: string; direction: "HI" | "LO"; trip_limit: string | null; why: string; own: boolean };
 
 /** Each alarm signal's own procedure first (its direction from where it stands at the alarm), then the matched ones. */
-function useProcedures(d: Detail, plant: Plant, trend: Trend | null): Row[] | null {
+function useProcedures(d: Detail, plant: Plant, trend: Trend | null, trendFailed: boolean): Row[] | null {
   const [rows, setRows] = useState<Row[] | null>(null);
   const at = trend ? trend.samples.indexOf(d.raised_sample) : -1;
   const own = at < 0 ? [] : d.signals.flatMap((t) => {
@@ -289,7 +288,7 @@ function useProcedures(d: Detail, plant: Plant, trend: Trend | null): Row[] | nu
   const cites = d.citations.filter((c) => c.kind === "procedure" && !own.includes(c.ref));
   const key = [...own, ...cites.map((c) => c.ref)].join(",");
   useEffect(() => {
-    if (!trend) return;
+    if (!trend && !trendFailed) return;
     let live = true;
     const ids: [string, string, boolean][] = [...own.map((id) => [id, "", true] as [string, string, boolean]), ...cites.map((c) => [c.ref, why(c), false] as [string, string, boolean])];
     Promise.allSettled(ids.map(([id]) => get<Row>(`/procedures/${encodeURIComponent(id)}`))).then((rs) => live && setRows(
@@ -297,14 +296,14 @@ function useProcedures(d: Detail, plant: Plant, trend: Trend | null): Row[] | nu
     return () => {
       live = false;
     };
-  }, [key, !!trend]);
+  }, [key, !!trend, trendFailed]);
   return rows;
 }
 
 const Tagged = ({ text }: { text: string }) => <>{text.split(/(XM(?:EAS|V)\(\d+\))/).map((p, i) => (i % 2 ? <b key={i}>{p}</b> : p))}</>;
 
-function Procedures({ d, plant, trend }: { d: Detail; plant: Plant; trend: Trend | null }) {
-  const rows = useProcedures(d, plant, trend);
+function Procedures({ d, plant, trend, trendFailed }: { d: Detail; plant: Plant; trend: Trend | null; trendFailed: boolean }) {
+  const rows = useProcedures(d, plant, trend, trendFailed);
   const [open, setOpen] = useState<string | null>(null);
   if (d.citations_error && !rows?.length) return <p className="warn">Procedures are unavailable: the tools server did not answer ({d.citations_error}).</p>;
   if (!rows) return <p>Loading the procedures.</p>;

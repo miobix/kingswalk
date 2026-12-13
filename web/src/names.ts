@@ -43,5 +43,5 @@ export function splitByTags(text: string): { text: string; tag?: { lead: string;
 
 export const faultName = (plant: Plant, f: number) => {
   const n = plant.faults[String(f)];
-  return !n || n === "Unknown" ? `an unknown fault (IDV ${f})` : `${lower(n)} (IDV ${f})`;
+  return !n || n === "Unknown" ? `IDV ${f} (Unknown)` : `${lower(n)} (IDV ${f})`;
 };
