@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # KingsWalk on k3d. Usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] |
-# drill ingest|dlq TAG | monitor | down | delete-with-data
+# drill ingest|dlq TAG | tools-proof [N] | monitor | down | delete-with-data
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
@@ -225,6 +225,29 @@ smoke() {
   return 1
 }
 
+# Tools server survives losing a replica: a fixed call series from a pod, through the Service, while one tools pod is
+# deleted; every call must answer, byte-identical to its first answer. Session mode (the agent's) and fresh (the API's).
+tools-proof() {
+  local n=${1:-400} mode pod victim rc=0 out
+  for mode in session fresh; do
+    pod="tools-series-$mode-$(date +%s)"
+    k run "$pod" --image=kingswalk:k3d --image-pull-policy=Never --restart=Never --command -- \
+      python -m kingswalk.tools_series --n "$n" $([ "$mode" = fresh ] && echo --fresh) >/dev/null
+    k wait --for=condition=Ready "pod/$pod" --timeout=120s >/dev/null
+    until k logs "pod/$pod" 2>/dev/null | grep -q "^$((n / 10))/"; do sleep 1; done
+    victim=$(k get pod -l app=tools -o jsonpath='{.items[0].metadata.name}')
+    echo "$mode: deleting $victim after $((n / 10)) of $n calls"
+    k delete pod "$victim" --wait=false >/dev/null
+    until [[ "$(k get pod "$pod" -o jsonpath='{.status.phase}')" =~ Succeeded|Failed ]]; do sleep 2; done
+    [ "$(k get pod "$pod" -o jsonpath='{.status.phase}')" = Succeeded ] || rc=1
+    out=$(k logs "pod/$pod" | tail -n 1)
+    echo "$mode: $out"
+    k delete pod "$pod" --wait=false >/dev/null
+  done
+  k rollout status deployment/tools --timeout=120s >/dev/null
+  return $rc
+}
+
 # Runs the nightly backup now: dump to backups/k3d/, restore check in a scratch database. With a name, the dump is
 # also kept in backups/k3d/keep/ (an eval read's rows outlive the 7-day retention); nothing there is deleted automatically.
 backup() {
@@ -257,4 +280,4 @@ monitor() {
 down() { k3d cluster stop "$CLUSTER"; }
 delete-with-data() { k3d cluster delete "$CLUSTER"; }
 
-"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | drill ingest|dlq TAG | monitor | down | delete-with-data}" "${@:2}"
+"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | drill ingest|dlq TAG | tools-proof [N] | monitor | down | delete-with-data}" "${@:2}"

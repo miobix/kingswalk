@@ -202,3 +202,17 @@ def test_http_health_says_when_the_database_is_down(monkeypatch):
     from starlette.testclient import TestClient
     app = tools.build_server().streamable_http_app(stateless_http=True)
     assert TestClient(app).get("/health").status_code == 503
+
+
+def test_call_series_passes_on_a_live_server_and_counts_lost_calls(http_tools):
+    from kingswalk import tools_series
+    ok = asyncio.run(tools_series.series(http_tools, 8, fresh=False, pause_s=0))
+    assert (ok["failed"], ok["changed"]) == (0, 0)
+    lost = asyncio.run(tools_series.series("http://127.0.0.1:1/mcp", 3, fresh=True, pause_s=0))
+    assert lost["failed"] == 3 and lost["failures"][0]["call"] == 0
+
+
+def test_call_series_reports_a_session_that_dies():
+    from kingswalk import tools_series
+    out = asyncio.run(tools_series.series("http://127.0.0.1:1/mcp", 3, fresh=False, pause_s=0))
+    assert out["crashed"] and out["failed"] == 0

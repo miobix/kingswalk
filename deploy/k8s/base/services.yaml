@@ -36,6 +36,9 @@ spec:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef: {name: db, key: url}
+            - {name: KINGSWALK_TOOLS_URL, value: "http://tools:8022/mcp"}
+            # Ask agent works while vLLM is scaled up (local overlay); elsewhere the button stays off.
+            - {name: KINGSWALK_AGENT_LLM, value: "http://vllm:8000/v1"}
           readinessProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 5
@@ -46,7 +49,64 @@ spec:
             timeoutSeconds: 5
           resources:
             requests: {cpu: 50m, memory: 64Mi}
-            limits: {memory: 256Mi}
+            # About 170 MiB idle; Ask agent loads the LLM client stack on top.
+            limits: {memory: 512Mi}
+---
+# MCP tools server, stateless over HTTP: any replica answers any call, so two survive losing one.
+apiVersion: v1
+kind: Service
+metadata:
+  name: tools
+  labels: {app: tools}
+spec:
+  selector: {app: tools}
+  ports:
+    - name: http
+      port: 8022
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tools
+  labels: {app: tools}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: tools}
+  template:
+    metadata:
+      labels: {app: tools}
+    spec:
+      containers:
+        - name: tools
+          image: kingswalk:k3d
+          imagePullPolicy: Never
+          command: [python, -m, kingswalk.tools, --http, --host, "0.0.0.0"]
+          # A deleted pod keeps serving until the Service stops sending it new connections; without this a client's
+          # reconnect could land on a closed port (session mode, 3 of 14 pod-delete proofs; see DECISIONS).
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5}
+          ports:
+            - name: http
+              containerPort: 8022
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: db, key: url}
+          # Ready only with the database up and the plant graph it serves equal to its own file.
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
 ---
 # Consumers run one at a time: two detectors would split the partitions and their per-plant state mid-rollout.
 apiVersion: apps/v1
