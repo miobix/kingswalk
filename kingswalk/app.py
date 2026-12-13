@@ -2,24 +2,32 @@
 
 import asyncio
 import datetime as dt
+import hashlib
 import json
 import os
+from collections import defaultdict
+from functools import cache
+from pathlib import Path
 from typing import Annotated
 
 import psycopg
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
+from fastapi.staticfiles import StaticFiles
 from mcp import Client
 from prometheus_client import make_asgi_app
 from psycopg.rows import dict_row
 
 from kingswalk import tools
 from kingswalk.db import database_url
-from kingswalk.g1 import SIGNAL_TAGS
+from kingswalk.g1 import FAULTS, SIGNAL_NAMES, SIGNAL_TAGS
+from kingswalk.graph import GRAPH
 from kingswalk.metrics import Counts
 
 TOOLS_URL = os.environ.get("KINGSWALK_TOOLS_URL", "http://127.0.0.1:8022/mcp")
+WEB = Path(os.environ.get("KINGSWALK_WEB", "web/dist"))
 POLL_S = 1.0
 LAG_S = 5.0  # rows commit after their stored_at; re-read this far back, drop what was already sent
 MAX_TREND_SAMPLES = 2000
@@ -36,6 +44,41 @@ counts = Counts("api", "citations_error")
 
 def tools_target():
     return TOOLS_URL
+
+
+def plant_code(plant_id: str, run_id: str) -> str:
+    """What the console shows for a plant: raw ids can spell the fault (rieth-f04-r416)."""
+    return hashlib.sha256(f"{plant_id}/{run_id}".encode()).hexdigest()[:4].upper()
+
+
+def coded(row: dict) -> dict:
+    return {**row, "plant_code": plant_code(row["plant_id"], row["run_id"])}
+
+
+@cache
+def units() -> dict[str, str | None]:
+    """Each signal's unit: the nearest equipment over pipe and sense lines; a valve belongs to the vessel it drains
+    (upstream first at the first hop), a line to where it flows (downstream first after that)."""
+    g = json.loads(GRAPH.read_text(encoding="utf-8"))
+    kind = {n["id"]: n["kind"] for n in g["nodes"]}
+    up, down = defaultdict(list), defaultdict(list)
+    for e in g["edges"]:
+        if e["kind"] in ("pipe", "sense"):
+            up[e["target"]].append(e["source"])
+            down[e["source"]].append(e["target"])
+
+    def nearest(start: str) -> str | None:
+        seen, frontier = {start}, [start]
+        while frontier:
+            nxt = [m for n in frontier for m in (up[n] + down[n] if n == start else down[n] + up[n]) if m not in seen]
+            for m in nxt:
+                if kind[m] == "equipment":
+                    return m
+            seen.update(nxt)
+            frontier = list(dict.fromkeys(nxt))
+        return None
+
+    return {t: nearest(t) for t in SIGNAL_TAGS}
 
 
 def connect() -> psycopg.Connection:
@@ -64,7 +107,17 @@ def list_alarms(plant: str | None = None, since: dt.datetime | None = None,
             "AND (%(since)s::timestamptz IS NULL OR a.stored_at > %(since)s) "
             "ORDER BY a.stored_at DESC, a.alarm_id LIMIT %(limit)s",
             {"plant": plant, "since": since, "limit": limit}).fetchall()
-    return rows
+    return [coded(r) for r in rows]
+
+
+@app.get("/plant")
+def plant():
+    """What the console needs about the plant: each signal's name, unit and normal-operation mean and sd (the
+    detector's), and the fault names."""
+    m, u = tools.detector(), units()
+    return {"signals": [{"tag": t, "name": n, "unit": u[t], "mu": float(m.mu[i]), "sd": float(m.sd[i])}
+                        for i, (t, n) in enumerate(zip(SIGNAL_TAGS, SIGNAL_NAMES, strict=True))],
+            "faults": {str(k): v for k, v in FAULTS.items()}}
 
 
 async def citations(alarm: dict) -> list[dict]:
@@ -76,7 +129,8 @@ async def citations(alarm: dict) -> list[dict]:
         raise RuntimeError(r.content[0].text)
     out, tags = [], []
     for p in r.structured_content["result"]:
-        out.append({"kind": "procedure", "ref": p["record"], "title": p["title"], "href": f"/procedures/{p['record']}"})
+        out.append({"kind": "procedure", "ref": p["record"], "title": p["title"], "href": f"/procedures/{p['record']}",
+                    "mean_z": p["mean_z"], "pipe_hops": p["pipe_hops"], "actions": p["actions"], "causes": p["causes"]})
         tag = p["record"][len("ARR-"):].rsplit("-", 1)[0]
         if tag not in tags:
             tags.append(tag)
@@ -101,7 +155,7 @@ async def get_alarm(alarm_id: str):
     a, t = await run_in_threadpool(read)
     if a is None:
         raise HTTPException(404, f"no alarm {alarm_id!r}")
-    out = {**a, "triage": t, "citations": [], "citations_error": None}
+    out = {**coded(a), "triage": t, "citations": [], "citations_error": None}
     try:
         out["citations"] = await citations(a)
     except Exception as e:  # the alarm and its triage still show when the tools server is down or refuses
@@ -160,6 +214,7 @@ def poll(conn, cursor: dt.datetime, floor: dt.datetime, sent: dict) -> tuple[lis
             k = (table, *(row[c] for c in key))
             if k not in sent:
                 sent[k] = row["stored_at"]
+                row = coded(row) if table == "alarm" else row
                 events.append(ServerSentEvent(event=table, raw_data=json.dumps(row, default=str), id=now.isoformat()))
     for k in [k for k, t in sent.items() if t <= lo]:
         del sent[k]
@@ -179,6 +234,7 @@ async def stream_alarms(since: dt.datetime | None = None, last_event_id: Annotat
         else:
             cursor = floor = since or await run_in_threadpool(lambda: conn.execute("SELECT now() AS t").fetchone()["t"])
         sent: dict = {}
+        yield ServerSentEvent(comment="open")  # flushes headers through buffering proxies
         while True:
             events, cursor = await run_in_threadpool(poll, conn, cursor, floor, sent)
             for e in events:
@@ -186,3 +242,13 @@ async def stream_alarms(since: dt.datetime | None = None, last_event_id: Annotat
             await asyncio.sleep(POLL_S)
     finally:
         await run_in_threadpool(conn.close)
+
+
+if (WEB / "index.html").is_file():  # the built console (web/); absent in tests and API-only runs
+    app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="assets")
+
+    @app.get("/", include_in_schema=False)
+    @app.get("/about", include_in_schema=False)
+    @app.get("/alarm/{alarm_id:path}", include_in_schema=False)
+    def console(alarm_id: str = ""):
+        return FileResponse(WEB / "index.html")

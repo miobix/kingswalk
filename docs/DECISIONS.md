@@ -1633,3 +1633,30 @@ their own).
   (CTRL6's override shown as PIC 6B).
 - **Not done:** ISA line hops at every signal crossing; the FI-17 to FIC-11 signal still crosses mid-drawing (the
   sensor and its valve are at opposite ends of the plant).
+
+## 2026-12-13 Unit 20: alarm console (React + Vite in `web/`, served by the API)
+- **Design** agreed with the user over six rounds on a design canvas. ISA-101 grey (colour only for alarm priority:
+  red diamond high, yellow triangle medium), Public Sans bundled so the console works offline. One alarms screen
+  with two states (plant overview with no alarm selected, one alarm open) plus `/about`. Sections lettered A-D
+  (anomalies detected, sensor trends, model analysis, response procedures): numbers already mark the signals named
+  in the explanation, and roman numerals clash with the M and V in signal tags.
+- **Fewer numbers:** no detector statistic or threshold and no per-window confidence on screen. The classifier's
+  answers across windows read as one sentence; procedure matches show deviations rounded to whole numbers.
+- **The alarm UI does not explain the project.** The empty state is about the plant (per-unit status); the
+  `/about` page covers the process, its signals and faults, the data and sources. Its trip limits and analyzer
+  rates were checked against `sim/teprob.f:703-710` and `741-760`.
+- **Routes:** `/`, `/about`, `/alarm/{id}` (singular, so it never clashes with the API's `/alarms/{id}`). The API
+  serves `web/dist` only when it exists (`KINGSWALK_WEB`), so tests and API-only runs are unchanged. The image
+  builds it in a Node stage pinned by digest from `package-lock.json` (`npm ci`).
+- **`GET /plant`:** each signal's name, unit and the detector's normal mean and standard deviation. The unit is the
+  nearest equipment in the plant graph over pipe and sense lines (a valve counts for the vessel it drains, a line
+  for where it flows). "Compare signals" plots every signal in these standard deviations, the scale the detector
+  sees; the default view keeps each signal in its own units.
+- **Plant codes** hash `plant_id/run_id`, not `plant_id` alone: eval cases all share plant id `eval`, so one code
+  per run is the only way to tell them apart. Known limit: a live alarm id still contains the raw plant id, and it
+  shows in the alarm's URL.
+- **Overlays** are found at runtime from the exported SVGs' `data-cell-id`s (graph node ids), so a redrawn diagram
+  needs no console change. For a sensor the blue trace starts from the vessel it measures (sensors have no pipe
+  upstream in the graph).
+- **SSE:** the stream now sends a comment line on connect. Without it a buffering proxy (Vite's dev proxy here) holds
+  the response headers until the first event, and the console shows "Connecting" while idle.

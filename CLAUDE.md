@@ -34,6 +34,8 @@ first every session, if present.
   `deploy/k8s/local/monitoring/alerts.yml`; every alert needs a promtool test in `alerts_test.yml` (CI job `alerts`)
   and a section in `docs/RUNBOOK.md` whose anchor matches its `runbook_url`. Drills: `deploy/k3d.sh drill ingest|dlq
   TAG` (fresh tag; about 3-4 min each) -> `results/drill-TAG.json`; the fix runs even when the drill fails.
+- Console: built into the image (`web/`, React + Vite) at 127.0.0.1:8020/. Dev: `npm run dev` in `web/` (5180,
+  `KINGSWALK_API` for another API port). The compose `app` runs the image: rebuild it to see API changes there.
 - Tests need the db up (`docker compose up -d --wait db`): `.venv\Scripts\python -m pytest tests -q` (Python 3.14 venv).
 - Simulator: `docker compose run --rm -T app python -m kingswalk.sim --seed 1 --samples 480 --fault 4:160`
   (JSON lines). Record runs come from the image only; a change to its output must update `sim/golden.sha256`.

@@ -10,6 +10,11 @@ curl http://127.0.0.1:8020/health
 ```
 The API listens on 127.0.0.1:8020, Postgres on 127.0.0.1:5436 and Kafka on 127.0.0.1:19092 (localhost only, no auth).
 
+The alarm console is at http://127.0.0.1:8020/: open alarms by plant unit, each alarm with the plant diagram, its
+signals' trends, the classifier's answer, the language model's explanation and the matching response procedures;
+`/about` describes the plant. To work on it, run `npm ci` then `npm run dev` in `web/` (http://127.0.0.1:5180,
+calling the API on 8020; `KINGSWALK_API` points it elsewhere).
+
 Tests need the database up (`docker compose up -d --wait db`):
 ```
 py -3.14 -m venv .venv

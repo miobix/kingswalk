@@ -109,6 +109,7 @@ jobs:
       - if: failure()
         run: docker compose logs
       - run: curl -fsS http://127.0.0.1:8020/health
+      - run: curl -fsS http://127.0.0.1:8020/about | grep -q "<div id=\"root\">" && curl -fsS http://127.0.0.1:8020/plant > /dev/null
       # The image is the source of record runs: a toolchain change that alters the numbers fails here.
       - run: docker compose run --rm -T app python -m kingswalk.sim --seed 42 --samples 200 --fault 4:20 | sha256sum -c sim/golden.sha256
       # The simulator streams through the broker and a consumer group reads every sample back.

@@ -7,5 +7,10 @@
 !data/specialist.npz
 !data/plant_graph.json
 !procedures/records.jsonl
+!web/
+!docs/img/plant-reference.svg
+!docs/img/plant-thumbnail.svg
+web/node_modules/
+web/dist/
 **/__pycache__/
 **/*.pyc

@@ -3,6 +3,14 @@ COPY sim/*.f /src/
 RUN gfortran -std=legacy -O2 -static-libgfortran -static-libquadmath -static-libgcc \
     -o /tep /src/temain_mod.f /src/teprob.f
 
+FROM node:24.18.0-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS web
+WORKDIR /build/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY docs/img/plant-reference.svg docs/img/plant-thumbnail.svg /build/docs/img/
+COPY web/ ./
+RUN npm run build
+
 FROM python:3.14.10-slim-trixie@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f
 
 LABEL org.opencontainers.image.source=https://github.com/miobix/kingswalk
@@ -24,6 +32,7 @@ COPY sim/LICENSE /usr/share/doc/tep/LICENSE
 COPY data/detector.npz data/specialist.npz data/plant_graph.json data/
 COPY procedures/records.jsonl procedures/
 COPY kingswalk/ kingswalk/
+COPY --from=web /build/web/dist web/dist/
 
 USER app
 EXPOSE 8020

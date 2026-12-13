@@ -33,6 +33,7 @@ def test_every_citation_resolves_to_its_source(client, first):  # noqa: F811
         body = r.json()
         if c["kind"] == "procedure":
             assert body["id"] == c["ref"] and body["title"] == c["title"] and body["operator_action"]
+            assert body["operator_action"][0] == c["actions"][0] and isinstance(c["pipe_hops"], int)
         elif c["kind"] == "graph":
             assert body["node"] == c["ref"] and body["up"]["nodes"] + body["down"]["nodes"]
         else:
@@ -47,6 +48,24 @@ def test_alarm_list_carries_the_latest_triage(client):
     (a,) = client.get("/alarms", params={"plant": "p1"}).json()
     assert (a["alarm_id"], a["fault_class"], a["window_samples"]) == ("det-1", 6, 40)
     assert client.get("/alarms", params={"plant": "nope"}).json() == []
+
+
+def test_plant_codes_are_short_stable_and_differ_per_run(client):
+    a = client.get("/alarms/det-1").json()
+    assert a["plant_code"] == api.plant_code(a["plant_id"], a["run_id"]) and len(a["plant_code"]) == 4
+    assert a["plant_id"] not in a["plant_code"] and api.plant_code("eval", "c1") != api.plant_code("eval", "c2")
+    (row,) = client.get("/alarms", params={"plant": "p1"}).json()
+    assert row["plant_code"] == a["plant_code"]
+
+
+def test_plant_lists_every_signal_with_its_unit_and_normal_range():
+    p = TestClient(api.app).get("/plant").json()
+    sig = {s["tag"]: s for s in p["signals"]}
+    assert len(sig) == 52 and all(s["unit"] and s["sd"] > 0 for s in sig.values())
+    assert sig["XMV(10)"]["unit"] == "REACTOR" and sig["XMV(7)"]["unit"] == "SEPARATOR"
+    assert sig["XMV(8)"]["unit"] == "STRIPPER" and sig["XMEAS(22)"]["unit"] == "CONDENSER"
+    assert abs(sig["XMEAS(9)"]["mu"] - 120.4) < 0.1
+    assert p["faults"]["12"] and "3" not in p["faults"]
 
 
 def test_citations_degrade_when_the_tools_server_is_down(conn, monkeypatch):  # noqa: F811
