@@ -1722,3 +1722,12 @@ their own).
 - **`/about`:** each plant code is a separate run that starts blind; some runs have no fault and appear only when
   they raise a false alarm (Rieth's fault-free runs had 11 detector alarms in compose); the analysis is live on
   samples already received and looks back, not forward.
+
+## 2026-12-13 Unit 20: k3d CI image import verified
+- **Seen:** the k3d CI job failed on main's unit 19 merge (2026-12-11) and on this PR's first run, with every app pod
+  in `ErrImageNeverPull`. The unit 19 branch passed 8 minutes before main failed with the same code, and the runner
+  image was the same. k3d logged "Successfully imported" each time, but the node step took about 1 s instead of 21-28 s
+  in green runs: the node loaded nothing.
+- **Fix:** `deploy/k3d.sh` imports through `import_images`, which checks that the node lists each image by its id
+  (`crictl images`) and imports again, up to 5 times, then fails with the node's list. The cause (most likely the
+  node's runtime not ready right after cluster create) is not proven; the check makes it visible and retried.

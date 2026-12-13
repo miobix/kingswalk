@@ -38,7 +38,7 @@ up() {
   fi
   # Under the Rollout, triage's code changes only through `rollout TAG`: up leaves its image and pods alone.
   [ -n "$rolled" ] || docker tag kingswalk:k3d kingswalk-triage:k3d
-  k3d image import kingswalk:k3d kingswalk-triage:k3d -c "$CLUSTER"
+  import_images kingswalk:k3d kingswalk-triage:k3d
   apply_overlay "$overlay"
   # Same tag after a rebuild: restart so pods pick up the imported image (vLLM's image is pinned: no reload).
   # Triage's pods belong to the Rollout locally (the Deployment is its template, at 0): restarting it would roll.
@@ -47,6 +47,25 @@ up() {
   for r in $(k get statefulset,deployment -o name); do k rollout status "$r" --timeout=300s; done
   # The NodePort can still route to a terminating pod for a moment.
   curl -fsS --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:8030/health && echo
+}
+
+# k3d can report an import as done while the node loaded nothing (CI, right after cluster create: the pods then sit in
+# ErrImageNeverPull). Import again until the node lists every image by its id.
+import_images() {
+  local try img id missing
+  for try in 1 2 3 4 5; do
+    k3d image import "$@" -c "$CLUSTER"
+    missing=
+    for img in "$@"; do
+      id=$(docker image inspect -f '{{.Id}}' "$img"); id=${id#sha256:}
+      docker exec "k3d-$CLUSTER-server-0" crictl images 2>/dev/null |
+        grep -qE "^docker.io/library/${img%%:*} +${img#*:} +${id:0:13} " || missing="$missing $img(${id:0:13})"
+    done
+    [ -z "$missing" ] && return 0
+    echo "import attempt $try: node lacks$missing"; sleep 5
+  done
+  docker exec "k3d-$CLUSTER-server-0" crictl images 2>/dev/null | grep kingswalk
+  return 1
 }
 
 # Applies an overlay, keeping triage on the image its last rollout set (re-applying must not start a rollout).
@@ -157,7 +176,7 @@ rollout() {
   [ "$(k get rollout triage -o jsonpath='{.status.phase}')" = Healthy ] || { echo "triage Rollout missing or not Healthy"; return 1; }
   ! docker image inspect "kingswalk-triage:$tag" >/dev/null 2>&1 || { echo "kingswalk-triage:$tag exists: use a fresh tag"; return 1; }
   docker tag "$src" "kingswalk-triage:$tag"
-  k3d image import "kingswalk-triage:$tag" -c "$CLUSTER" >/dev/null
+  import_images "kingswalk-triage:$tag" >/dev/null
   old_image=$(k get deployment triage -o jsonpath='{.spec.template.spec.containers[0].image}')
   old_build=$(k get deployment triage -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="KINGSWALK_BUILD")].value}')
   speed=$(k get deployment triage-dispatch -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="KINGSWALK_SPEED")].value}')
