@@ -1,10 +1,16 @@
 import asyncio
 import json
+import os
+import socket
+import subprocess
+import sys
+import time
 
+import httpx
 import numpy as np
 import psycopg
 import pytest
-from mcp import Client
+from mcp import Client, StdioServerParameters
 from mcp.server.mcpserver.exceptions import ToolError
 
 from kingswalk import alarms, db, graph, ingest, retrieval, specialist, tools
@@ -145,3 +151,68 @@ def test_tool_calls_take_no_schema_locks(conn, db_url, monkeypatch):
         reader.execute("SELECT * FROM triage_current").fetchall()
         got = asyncio.run(run())
     assert [r.is_error for r in got] == [False] * 4
+
+
+CALLS = [("trace", {"node": "XMEAS(7)", "kinds": ["pipe", "signal"]}), ("alarm_lookup", {"alarm_id": "det-1"}),
+         ("procedure_search", {"alarm_id": "det-1", "k": 5}), ("specialist_label", {"alarm_id": "det-1"}),
+         ("trend_summary", {"plant_id": "p1", "run_id": "r1", "start": 1, "end": 120,
+                            "signals": ["XMEAS(1)", "XMV(3)"]}),
+         ("alarm_lookup", {"alarm_id": "nope"})]
+
+
+async def transcript(server) -> list[str]:
+    async with Client(server) as client:
+        out = [(await client.list_tools()).model_dump_json()]
+        for name, args in CALLS:
+            out.append((await client.call_tool(name, args)).model_dump_json())
+    return out
+
+
+@pytest.fixture
+def http_tools(conn, db_url):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    proc = subprocess.Popen([sys.executable, "-m", "kingswalk.tools", "--http", "--port", str(port)])
+    try:
+        deadline = time.monotonic() + 60
+        while True:
+            try:
+                if httpx.get(f"http://127.0.0.1:{port}/health", timeout=1).status_code == 200:
+                    break
+            except httpx.TransportError:
+                pass
+            assert proc.poll() is None and time.monotonic() < deadline, "tools server did not become healthy"
+            time.sleep(0.3)
+        yield f"http://127.0.0.1:{port}/mcp"
+    finally:
+        proc.terminate()
+        proc.wait(10)
+
+
+def test_http_answers_byte_identical_to_stdio(http_tools):
+    stdio = StdioServerParameters(command=sys.executable, args=["-m", "kingswalk.tools"], env=dict(os.environ))
+    via_stdio, via_http = asyncio.run(transcript(stdio)), asyncio.run(transcript(http_tools))
+    assert via_http == via_stdio
+    assert [json.loads(t)["is_error"] for t in via_http[1:]] == [False] * 5 + [True]  # only the unknown alarm
+
+
+def test_http_health_says_when_the_database_is_down(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://x:y@127.0.0.1:1/none")
+    from starlette.testclient import TestClient
+    app = tools.build_server().streamable_http_app(stateless_http=True)
+    assert TestClient(app).get("/health").status_code == 503
+
+
+def test_call_series_passes_on_a_live_server_and_counts_lost_calls(http_tools):
+    from kingswalk import tools_series
+    ok = asyncio.run(tools_series.series(http_tools, 8, fresh=False, pause_s=0))
+    assert (ok["failed"], ok["changed"]) == (0, 0)
+    lost = asyncio.run(tools_series.series("http://127.0.0.1:1/mcp", 3, fresh=True, pause_s=0))
+    assert lost["failed"] == 3 and lost["failures"][0]["call"] == 0
+
+
+def test_call_series_reports_a_session_that_dies():
+    from kingswalk import tools_series
+    out = asyncio.run(tools_series.series("http://127.0.0.1:1/mcp", 3, fresh=False, pause_s=0))
+    assert out["crashed"] and out["failed"] == 0

@@ -56,8 +56,9 @@ CREATE OR REPLACE VIEW triage_disagreement AS
     SELECT alarm_id, window_samples, t.config AS stable_config, s.config AS shadow_config,
            t.fault_class AS stable_class, s.fault_class AS shadow_class, t.fault_class <> s.fault_class AS disagree
     FROM triage t JOIN triage_shadow s USING (alarm_id, path, window_samples) WHERE path = 'specialist';
+ALTER TABLE triage ADD COLUMN IF NOT EXISTS citations jsonb NOT NULL DEFAULT '[]';
 CREATE OR REPLACE VIEW triage_current AS
-    SELECT DISTINCT ON (alarm_id) * FROM triage
+    SELECT DISTINCT ON (alarm_id) * FROM triage WHERE path <> 'agent'
     ORDER BY alarm_id, window_samples DESC, path = 'llm' DESC, path = 'specialist' DESC, stored_at DESC;
 CREATE TABLE IF NOT EXISTS node (
     id text PRIMARY KEY,
@@ -74,6 +75,13 @@ CREATE TABLE IF NOT EXISTS edge (
     PRIMARY KEY (source, target, kind)
 );
 CREATE INDEX IF NOT EXISTS edge_target ON edge (target);
+CREATE TABLE IF NOT EXISTS graph_version (
+    id boolean PRIMARY KEY DEFAULT true CHECK (id),
+    sha256 text NOT NULL,
+    nodes integer NOT NULL,
+    edges integer NOT NULL,
+    loaded_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS dlq_replay (
     id bigserial PRIMARY KEY,
     source_partition integer NOT NULL,

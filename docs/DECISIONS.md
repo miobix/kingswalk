@@ -1596,3 +1596,138 @@ their own).
   restored into a scratch db: event_log 4,285,399 (eval 124,717), alarm 10,951, triage 33,819, node 92, edge 114, all
   equal; scratch db dropped.
 - **Fixed:** nothing (no small safe fix found). **First run:** empty-db paths run in CI; not repeated.
+
+## 2026-12-13 Unit 20: plant diagrams (reference P&ID, simplified, thumbnail)
+- **Why:** the console needs to show where an alarm sits in the plant. The first minimap was drawn by hand for one
+  alarm, and the plant graph has no positions. Decided (user): a proper diagram first, then the console.
+- **Tool:** draw.io desktop 32.8.0 (winget `JGraph.Draw`, installer sha256 `3e260fd0ee55…bf40bca`, checked by winget),
+  run only on the development machine. Its CLI exports pages and chosen layers (`-l`, `--all-layers-bounds`), and it
+  keeps each cell's id in the SVG as `data-cell-id`. Symbols come from draw.io's process-engineering stencils
+  (vessels, agitators, heat exchangers, ISO compressors, tray column, pid2 valves and ISA bubbles). We place and
+  connect them but draw no symbol ourselves.
+  - Licence: jgraph/drawio is Apache-2.0; drawio-desktop is GPL-3.0 and is not shipped. The stencils `LICENSE` only
+    restricts use inside Atlassian products and says the restriction "does not apply to end-user diagram output", so
+    the exported images are committed.
+  - Alternatives: Equinor engineering-symbols (MIT, about 55 symbols, no reactor, column or compressor); chempid
+    (MIT, ISO 10628-2, needs LaTeX); our own SVG symbols (rejected: hand-drawn symbols are what this step replaces).
+  - Not verified: conformance to ISO 10628-2 or ISA-5.1. Both are paid standards we have not read; the user accepted
+    this (not a professional delivery).
+- **Reactor symbol:** draw.io's "Reactor" stencil is a packed bed, which TEP's reactor is not. `sim/teprob.f:107`
+  declares `XMV(12) Agitator Speed`, line 575 uses it, and lines 664-670 make the cooling UA depend on liquid level
+  (`UARLEV`). So the reactor is drawn as a dished vessel, the motor-driven turbine agitator stencil, and the cooling
+  water line as an internal coil below the impeller. XMV(12) is labelled fixed; it is not in the plant graph.
+- **Analyzers:** one bubble per reading (19 bubbles on three sample headers), chosen by the user over one bubble per
+  sample point after seeing both drawn in full. This keeps one drawn bubble per graph node, so `pid check` stays
+  exact and the console can highlight a single reading.
+- **One source, three outputs:** `scripts/plant_layout.py` writes `data/plant.drawio` and refuses to write a drawing
+  that fails `kingswalk.pid.check`. The check covers every graph node and edge, its ends and its layer, plus a
+  thumbnail cell for each equipment unit.
+  - Reference: page 1, all layers.
+  - Simplified: page 1 without the `analyzers` layer, at the same bounds. That layer holds composition readings, AIC
+    controllers and every edge that touches them (rule in `pid.layer`).
+  - Thumbnail: page 2, with units as `t:<graph id>` and zones as `zone:<name>`, so the console can colour or circle
+    them by id.
+- **Layout source:** Downs and Vogel's published arrangement, the plant graph and the model code only. The local DEXPI
+  file (`docs/DATA.md`: no licence) was not used for the layout.
+- **ISA letters** come from the graph: sensors by measured variable in the name, controllers by the sensor they read
+  (CTRL6's override shown as PIC 6B).
+- **Not done:** ISA line hops at every signal crossing; the FI-17 to FIC-11 signal still crosses mid-drawing (the
+  sensor and its valve are at opposite ends of the plant).
+
+## 2026-12-13 Unit 20: alarm console (React + Vite in `web/`, served by the API)
+- **Design** agreed with the user over six rounds on a design canvas. ISA-101 grey (colour only for alarm priority:
+  red diamond high, yellow triangle medium), Public Sans bundled so the console works offline. One alarms screen
+  with two states (plant overview with no alarm selected, one alarm open) plus `/about`. Sections lettered A-D
+  (anomalies detected, sensor trends, model analysis, response procedures): numbers already mark the signals named
+  in the explanation, and roman numerals clash with the M and V in signal tags.
+- **Fewer numbers:** no detector statistic or threshold and no per-window confidence on screen. The classifier's
+  answers across windows read as one sentence; procedure matches show deviations rounded to whole numbers.
+- **The alarm UI does not explain the project.** The empty state is about the plant (per-unit status); the
+  `/about` page covers the process, its signals and faults, the data and sources. Its trip limits and analyzer
+  rates were checked against `sim/teprob.f:703-710` and `741-760`.
+- **Routes:** `/`, `/about`, `/alarm/{id}` (singular, so it never clashes with the API's `/alarms/{id}`). The API
+  serves `web/dist` only when it exists (`KINGSWALK_WEB`), so tests and API-only runs are unchanged. The image
+  builds it in a Node stage pinned by digest from `package-lock.json` (`npm ci`).
+- **`GET /plant`:** each signal's name, unit and the detector's normal mean and standard deviation. The unit is the
+  nearest equipment in the plant graph over pipe and sense lines (a valve counts for the vessel it drains, a line
+  for where it flows). "Compare signals" plots every signal in these standard deviations, the scale the detector
+  sees; the default view keeps each signal in its own units.
+- **Plant codes** hash `plant_id/run_id`, not `plant_id` alone: eval cases all share plant id `eval`, so one code
+  per run is the only way to tell them apart. Known limit: a live alarm id still contains the raw plant id, and it
+  shows in the alarm's URL.
+- **Overlays** are found at runtime from the exported SVGs' `data-cell-id`s (graph node ids), so a redrawn diagram
+  needs no console change. For a sensor the blue trace starts from the vessel it measures (sensors have no pipe
+  upstream in the graph).
+- **SSE:** the stream now sends a comment line on connect. Without it a buffering proxy (Vite's dev proxy here) holds
+  the response headers until the first event, and the console shows "Connecting" while idle.
+- **Section D (round 7, user):** one table row per procedure (signal, first check, likely cause, open), so every
+  option is visible at once; opening a row shows the procedure as a report card (signal, why it is listed, limit,
+  numbered actions, possible causes). The "if not handled" text is left out of the card, to keep it short. Tabs per
+  procedure were rejected: they hide the options and do not scale as procedures are added.
+- **Alarm signals' own procedures come first** in the console, then the tools server's matches. The direction of
+  each own procedure is where the signal stands at the alarm against its normal mean. Why: on a pre-trip reactor
+  pressure alarm the ranking (`procedure_search`, unscored on pre-trip alarms) listed three upstream signals that
+  moved about 21 sd and left out `ARR-XMEAS(7)-HI`. This is a display rule only: `procedure_search` and the
+  retrieval scores are unchanged.
+
+## 2026-12-13 Unit 20: tools server over HTTP, API and scope
+- **Scope:** the tools server over MCP streamable HTTP (stdio kept as the default), the API as its only network
+  client (the browser never speaks MCP), a React console, the agent on demand, a local fault injection control.
+  **Not included:** login or roles (the stack is 127.0.0.1 only); a browser test in CI (it adds Node, a browser
+  download and timing flakes to every PR, while the contract is an API fact checked by `console_check`); the agent on
+  every alarm (it would put the GPU in the live path).
+- **Stateless HTTP:** no session state on the server, so any replica answers any call and a deleted pod costs no
+  session. Each tool call opens its own read-only connection.
+- **The tools server loads the graph at startup** and `/health` refuses a graph whose sha256 differs from its file:
+  the graph was loaded in compose's database by hand only, and nothing checked it at run time.
+- **Model check:** none fits; the console displays results, and the LLM is already in the stack.
+- **Mid-run faults deferred:** the simulator driver reads its input once and sets faults from the onset table each
+  step. Mid-run commands need a lockstep mode (one command per sample) and the detector and specialist never saw a
+  fault switched off or a setpoint move.
+
+## 2026-12-13 Unit 20: Ask agent
+- **The agent's answer is its own row** (path `agent`), shown only inside the alarm; the list keeps the classifier's
+  fault (agent rows are left out of `triage_current`). Asking again at the same window replaces the answer.
+  Confidence is stored as 0 because the agent gives none; the console never shows it. One agent at a time (one GPU).
+- **Live check** on a simulated plant only (fault 4 after sample 160, seed 7): fault 4, unit XMV(10), three
+  procedures, 15.7 s. The alarms already in the database were held-out replays, so asking there was avoided.
+- **The API applies the schema at startup:** its own connections never ran it, so the new `citations` column waited
+  on another service's restart (seen live: `UndefinedColumn` on the first ask).
+- **Unit names** come from the agent's own list (graph nodes of kind equipment, connector, inline), checked equal to
+  `agent.UNITS` by a test, without loading the LLM stack in the API.
+
+## 2026-12-13 Unit 20: fault injection
+- **API subprocess, local only:** off unless `KINGSWALK_INJECT=1`, at most 2 running, a lock around the check and the
+  start. Plant id `injected`, random run id, so neither the id nor the plant code gives the fault away. The list of
+  injections lives in the API process: a restart ends its simulators and forgets them; the console's Injected tag
+  comes from the plant id, so it stays. Default 100x: the dispatcher's pace only sets its deadlines, so a faster plant
+  is fine. Live: fault 6 after sample 40 alarmed at sample 64.
+
+## 2026-12-13 Unit 20: tools server in k3d and the pod-delete proof
+- **2 replicas, readiness on `/health`, liveness on TCP** (restarting the tools server does not cure a database
+  outage). The API's memory limit went 256Mi -> 512Mi: about 170 MiB idle before the agent's client stack loads.
+- **`preStop` sleep 5 s:** without it, the session mode failed 3 of 14 proof runs with `ConnectError` (a deleted pod
+  stops listening while the Service still routes new connections to it). With it, 15 of 15 clean in both modes; at
+  the old rate that is about 3% by chance. At 1 replica the proof fails (session dropped; 10 calls lost, 1 changed).
+- **Apply the local overlay only through `deploy/k3d.sh`:** a plain `kubectl apply -k deploy/k8s/local` set triage's
+  template to `kingswalk-triage:k3d` and started an Argo canary. It was set back to the stable image within minutes
+  (no gate result written); `up` and `load off` keep triage on its live image.
+
+## 2026-12-13 Unit 20: console check and smaller fixes
+- **`console_check` in CI and the k3d smoke** instead of a browser test: it reads what the console reads and opens
+  every citation. It found that a down tools server showed "unhandled errors in a TaskGroup"; the API now reports the
+  innermost errors of the MCP client's exception group.
+- **Diagram labels** are placed top to bottom and move down when their estimated box covers one already placed (seen:
+  XMEAS(15) and XMEAS(17) at the stripper).
+- **`/about`:** each plant code is a separate run that starts blind; some runs have no fault and appear only when
+  they raise a false alarm (Rieth's fault-free runs had 11 detector alarms in compose); the analysis is live on
+  samples already received and looks back, not forward.
+
+## 2026-12-13 Unit 20: k3d CI image import verified
+- **Seen:** the k3d CI job failed on main's unit 19 merge (2026-12-11) and on this PR's first run, with every app pod
+  in `ErrImageNeverPull`. The unit 19 branch passed 8 minutes before main failed with the same code, and the runner
+  image was the same. k3d logged "Successfully imported" each time, but the node step took about 1 s instead of 21-28 s
+  in green runs: the node loaded nothing.
+- **Fix:** `deploy/k3d.sh` imports through `import_images`, which checks that the node lists each image by its id
+  (`crictl images`) and imports again, up to 5 times, then fails with the node's list. The cause (most likely the
+  node's runtime not ready right after cluster create) is not proven; the check makes it visible and retried.

@@ -141,8 +141,9 @@ def main(argv=None) -> None:
     ap.add_argument("alarm_ids", nargs="+")
     ap.add_argument("--url", default=LLM_BASE)
     ap.add_argument("--thinking-budget", type=int, default=THINKING_BUDGET, help="0 turns thinking off")
+    ap.add_argument("--tools-url", help="the tools server's MCP endpoint, e.g. http://tools:8022/mcp; default: stdio")
     args = ap.parse_args(argv)
-    server = StdioServerParameters(command=sys.executable, args=["-m", "kingswalk.tools"])
+    server = args.tools_url or StdioServerParameters(command=sys.executable, args=["-m", "kingswalk.tools"])
     for r in asyncio.run(run(args.alarm_ids, chat_model(args.url, args.thinking_budget), server)):
         print(json.dumps(r))
 

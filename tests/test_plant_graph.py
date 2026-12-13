@@ -1,7 +1,10 @@
 import json
 import re
+import threading
+import time
 from pathlib import Path
 
+import psycopg
 import pytest
 
 from kingswalk import db, graph
@@ -129,6 +132,51 @@ def test_load_replaces_the_graph_and_counts_match(conn):
     assert graph.load(conn, GRAPH) == (len(GRAPH["nodes"]), len(GRAPH["edges"]))
     assert conn.execute("SELECT count(*) FROM node").fetchone()[0] == len(GRAPH["nodes"])
     assert conn.execute("SELECT count(*) FROM edge").fetchone()[0] == len(GRAPH["edges"])
+
+
+def test_ensure_loads_an_empty_database_then_leaves_it(db_url):
+    with db.connect(db_url) as c:
+        assert graph.loaded_sha(c) is None and graph.ensure(c)
+        assert graph.loaded_sha(c) == graph.digest(GRAPH)
+        assert c.execute("SELECT count(*) FROM node").fetchone()[0] == len(GRAPH["nodes"])
+        first = c.execute("SELECT loaded_at FROM graph_version").fetchone()[0]
+        assert not graph.ensure(c)
+        assert c.execute("SELECT loaded_at FROM graph_version").fetchone()[0] == first
+
+
+def test_two_loads_at_once_both_succeed(conn, db_url):
+    errors = []
+
+    def second():
+        try:
+            with psycopg.connect(db_url, autocommit=True) as c2:  # no schema DDL, which would wait anyway
+                graph.load(c2, GRAPH)
+        except Exception as e:
+            errors.append(e)
+
+    with conn.transaction():  # the first load stays open while the second starts
+        graph.load(conn, GRAPH)
+        t = threading.Thread(target=second)
+        t.start()
+        time.sleep(1)
+    t.join(30)
+    assert not t.is_alive() and errors == []
+    assert conn.execute("SELECT count(*) FROM node").fetchone()[0] == len(GRAPH["nodes"])
+
+
+def test_a_changed_file_is_reloaded_and_health_refuses_until_it_is(conn, tmp_path, db_url):
+    from starlette.testclient import TestClient
+
+    from kingswalk import tools
+    changed = {**GRAPH, "edges": GRAPH["edges"][:-1]}
+    path = tmp_path / "plant_graph.json"
+    path.write_text(json.dumps(changed), encoding="utf-8")
+    health = TestClient(tools.build_server(db_url, graph_file=path).streamable_http_app(stateless_http=True))
+    r = health.get("/health")
+    assert r.status_code == 503 and r.json()["status"] == "graph mismatch"
+    assert graph.ensure(conn, path)
+    assert conn.execute("SELECT count(*) FROM edge").fetchone()[0] == len(GRAPH["edges"]) - 1
+    assert health.get("/health").json() == {"status": "ok", "graph": graph.digest(changed)}
 
 
 def test_upstream_of_the_reactor_to_the_next_units(conn):

@@ -3,12 +3,27 @@
 A plant alarm pipeline with a triage agent, built on the Tennessee Eastman Process (the standard public
 chemical-plant simulation). Work in progress, built in units; `docs/STATUS.md` says where it stands.
 
+**Scope:** KingsWalk runs far more services than the task needs. One process that reads the simulator, writes
+Postgres and calls the models would give the same answers (inside the cluster, live triage equals the batch run on
+every tune case). The streaming, serving, Kubernetes, release and monitoring parts were added on purpose, one per
+cycle, to practise building and running them, and each is measured as if it mattered.
+
 ## Run
 ```
 docker compose up --build --wait
 curl http://127.0.0.1:8020/health
 ```
 The API listens on 127.0.0.1:8020, Postgres on 127.0.0.1:5436 and Kafka on 127.0.0.1:19092 (localhost only, no auth).
+
+The alarm console is at http://127.0.0.1:8020/: open alarms by plant unit, each alarm with the plant diagram, its
+signals' trends, the classifier's answer, the language model's explanation and the matching response procedures;
+`/about` describes the plant. The fault classifier is a trained model, not the language
+model: it answers again at 10, 20 and 40 samples after the alarm, and the console shows its latest answer (earlier
+ones are in the `triage` table and `/alarms/{id}`). While vLLM is up (`docker compose --profile gpu up -d --wait
+vllm`), "Ask the agent" runs the triage agent (below) on the open alarm and shows its answer beside the classifier's.
+Started with `KINGSWALK_INJECT=1` in the environment, the overview also starts a new simulated plant with a fault
+of your choice (at most two at once); its alarms are tagged Injected. To work on it, run `npm ci` then `npm run dev` in `web/` (http://127.0.0.1:5180,
+calling the API on 8020; `KINGSWALK_API` points it elsewhere).
 
 Tests need the database up (`docker compose up -d --wait db`):
 ```
@@ -20,13 +35,14 @@ py -3.14 -m venv .venv
 The same stack also runs on local Kubernetes (k3d, one node; Git Bash on Windows), beside compose:
 ```
 deploy/k3d.sh up        # about 2 minutes on a fresh cluster; API on 127.0.0.1:8030
-deploy/k3d.sh smoke     # a simulated fault run, detected and triaged inside the cluster
+deploy/k3d.sh smoke     # a simulated fault run, detected, triaged and shown by the console's API inside the cluster
 deploy/k3d.sh llm on    # vLLM on the GPU in the cluster (first time: weights download); llm off frees the GPU
 deploy/k3d.sh smoke llm # the same run, with an LLM explanation for each alarm
 deploy/k3d.sh rollout T # a new triage build, checked before it goes live (see "Releasing a new triage build")
 deploy/k3d.sh backup    # a database dump in backups/k3d/, restored into a scratch database to prove it
 deploy/k3d.sh monitor   # Grafana 127.0.0.1:3006, Prometheus 127.0.0.1:9091, Alertmanager 127.0.0.1:9094 (Ctrl+C ends)
 deploy/k3d.sh drill ingest T  # stops ingest under load, waits for its alerts, restarts it, waits until they clear
+deploy/k3d.sh tools-proof     # 400 tool calls through the tools Service while one of its 2 pods is deleted: none lost
 deploy/k3d.sh down      # stops the cluster and keeps its data; delete-with-data erases it
 ```
 The cluster watches itself: every service reports its counts and latencies to Prometheus, the Grafana dashboard shows

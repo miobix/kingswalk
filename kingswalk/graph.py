@@ -1,6 +1,7 @@
 """Plant graph: load data/plant_graph.json into node/edge and trace it with a recursive CTE (from EulerWalk)."""
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -12,15 +13,44 @@ from kingswalk import db
 GRAPH = Path("data/plant_graph.json")
 
 
+LOAD_LOCK = 6021
+
+
+def digest(graph: dict) -> str:
+    """sha256 of the graph's content (key order and formatting do not count)."""
+    return hashlib.sha256(json.dumps(graph, sort_keys=True).encode()).hexdigest()
+
+
+def loaded_sha(conn) -> str | None:
+    row = conn.execute("SELECT sha256 FROM graph_version").fetchone()
+    return row[0] if row else None
+
+
 def load(conn: psycopg.Connection, graph: dict) -> tuple[int, int]:
-    """Replaces the whole graph in one transaction; returns (nodes, edges)."""
+    """Replaces the whole graph and its recorded sha in one transaction; returns (nodes, edges). Loads run one at a
+    time: a second DELETE started during the first would miss its rows and then hit duplicate keys."""
     with conn.transaction(), conn.cursor() as cur:
+        cur.execute("SELECT pg_advisory_xact_lock(%s)", (LOAD_LOCK,))
         cur.execute("DELETE FROM node")  # edges go with it (ON DELETE CASCADE)
         cur.executemany("INSERT INTO node (id, tag, kind, class, name) VALUES (%s, %s, %s, %s, %s)",
                         [(n["id"], n.get("tag"), n["kind"], n["class"], n["name"]) for n in graph["nodes"]])
         cur.executemany("INSERT INTO edge (source, target, kind, line) VALUES (%s, %s, %s, %s)",
                         [(e["source"], e["target"], e["kind"], e.get("line")) for e in graph["edges"]])
+        cur.execute("INSERT INTO graph_version (sha256, nodes, edges) VALUES (%s, %s, %s) ON CONFLICT (id) DO UPDATE "
+                    "SET sha256 = excluded.sha256, nodes = excluded.nodes, edges = excluded.edges, loaded_at = now()",
+                    (digest(graph), len(graph["nodes"]), len(graph["edges"])))
     return len(graph["nodes"]), len(graph["edges"])
+
+
+def ensure(conn: psycopg.Connection, path: Path = GRAPH) -> bool:
+    """Loads the graph file unless the database already holds the same content; True if it loaded."""
+    graph = json.loads(path.read_text(encoding="utf-8"))
+    with conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (LOAD_LOCK,))  # replicas starting together load once
+        if loaded_sha(conn) == digest(graph):
+            return False
+        load(conn, graph)
+    return True
 
 
 TRACE_SQL = """

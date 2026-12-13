@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # KingsWalk on k3d. Usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] |
-# drill ingest|dlq TAG | monitor | down | delete-with-data
+# drill ingest|dlq TAG | tools-proof [N] | monitor | down | delete-with-data
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
@@ -38,7 +38,7 @@ up() {
   fi
   # Under the Rollout, triage's code changes only through `rollout TAG`: up leaves its image and pods alone.
   [ -n "$rolled" ] || docker tag kingswalk:k3d kingswalk-triage:k3d
-  k3d image import kingswalk:k3d kingswalk-triage:k3d -c "$CLUSTER"
+  import_images kingswalk:k3d kingswalk-triage:k3d
   apply_overlay "$overlay"
   # Same tag after a rebuild: restart so pods pick up the imported image (vLLM's image is pinned: no reload).
   # Triage's pods belong to the Rollout locally (the Deployment is its template, at 0): restarting it would roll.
@@ -47,6 +47,25 @@ up() {
   for r in $(k get statefulset,deployment -o name); do k rollout status "$r" --timeout=300s; done
   # The NodePort can still route to a terminating pod for a moment.
   curl -fsS --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:8030/health && echo
+}
+
+# k3d can report an import as done while the node loaded nothing (CI, right after cluster create: the pods then sit in
+# ErrImageNeverPull). Import again until the node lists every image by its id.
+import_images() {
+  local try img id missing
+  for try in 1 2 3 4 5; do
+    k3d image import "$@" -c "$CLUSTER"
+    missing=
+    for img in "$@"; do
+      id=$(docker image inspect -f '{{.Id}}' "$img"); id=${id#sha256:}
+      docker exec "k3d-$CLUSTER-server-0" crictl images 2>/dev/null |
+        grep -qE "^docker.io/library/${img%%:*} +${img#*:} +${id:0:13} " || missing="$missing $img(${id:0:13})"
+    done
+    [ -z "$missing" ] && return 0
+    echo "import attempt $try: node lacks$missing"; sleep 5
+  done
+  docker exec "k3d-$CLUSTER-server-0" crictl images 2>/dev/null | grep kingswalk
+  return 1
 }
 
 # Applies an overlay, keeping triage on the image its last rollout set (re-applying must not start a rollout).
@@ -157,7 +176,7 @@ rollout() {
   [ "$(k get rollout triage -o jsonpath='{.status.phase}')" = Healthy ] || { echo "triage Rollout missing or not Healthy"; return 1; }
   ! docker image inspect "kingswalk-triage:$tag" >/dev/null 2>&1 || { echo "kingswalk-triage:$tag exists: use a fresh tag"; return 1; }
   docker tag "$src" "kingswalk-triage:$tag"
-  k3d image import "kingswalk-triage:$tag" -c "$CLUSTER" >/dev/null
+  import_images "kingswalk-triage:$tag" >/dev/null
   old_image=$(k get deployment triage -o jsonpath='{.spec.template.spec.containers[0].image}')
   old_build=$(k get deployment triage -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="KINGSWALK_BUILD")].value}')
   speed=$(k get deployment triage-dispatch -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="KINGSWALK_SPEED")].value}')
@@ -201,6 +220,12 @@ rollout() {
   return 2
 }
 
+# The console's API from inside the cluster: both alarms, their triage, every citation through the tools Service.
+console_check() {
+  k run "console-$(date +%s)" --rm -i -q --restart=Never --image=kingswalk:k3d --image-pull-policy=Never -- \
+    python -m kingswalk.console_check --api http://app:8020 --plant "$1" --alarms 2
+}
+
 # A fault-6 run gives one detector and one pre-trip alarm, each triaged at W 10, 20, 40. With "llm", each alarm
 # also needs an explanation from vLLM (path llm).
 smoke() {
@@ -212,10 +237,10 @@ smoke() {
     got=$(k exec db-0 -- psql -U kingswalk -tAc "SELECT a.onset_sample, a.source, t.window_samples, t.anchor_sample,
       t.fault_class FROM alarm a JOIN triage t USING (alarm_id) WHERE a.plant_id = '$plant' AND t.path = 'specialist'
       ORDER BY 1, 3" || true)
-    if [ "$got" = "$want" ] && [ -z "$llm" ]; then echo "smoke ok: $plant"; return 0; fi
+    if [ "$got" = "$want" ] && [ -z "$llm" ]; then console_check "$plant" && echo "smoke ok: $plant"; return; fi
     if [ "$got" = "$want" ] && [ "$(k exec db-0 -- psql -U kingswalk -tAc "SELECT count(*) FROM alarm a JOIN triage t
       USING (alarm_id) WHERE a.plant_id = '$plant' AND t.path = 'llm'" || true)" = 2 ]; then
-      echo "smoke llm ok: $plant"; return 0
+      console_check "$plant" && echo "smoke llm ok: $plant"; return
     fi
     sleep 2
   done
@@ -223,6 +248,29 @@ smoke() {
   k exec db-0 -- psql -U kingswalk -c "SELECT t.path, left(t.explanation, 120) FROM alarm a JOIN triage t
     USING (alarm_id) WHERE a.plant_id = '$plant' AND t.path <> 'specialist'" || true
   return 1
+}
+
+# Tools server survives losing a replica: a fixed call series from a pod, through the Service, while one tools pod is
+# deleted; every call must answer, byte-identical to its first answer. Session mode (the agent's) and fresh (the API's).
+tools-proof() {
+  local n=${1:-400} mode pod victim rc=0 out
+  for mode in session fresh; do
+    pod="tools-series-$mode-$(date +%s)"
+    k run "$pod" --image=kingswalk:k3d --image-pull-policy=Never --restart=Never --command -- \
+      python -m kingswalk.tools_series --n "$n" $([ "$mode" = fresh ] && echo --fresh) >/dev/null
+    k wait --for=condition=Ready "pod/$pod" --timeout=120s >/dev/null
+    until k logs "pod/$pod" 2>/dev/null | grep -q "^$((n / 10))/"; do sleep 1; done
+    victim=$(k get pod -l app=tools -o jsonpath='{.items[0].metadata.name}')
+    echo "$mode: deleting $victim after $((n / 10)) of $n calls"
+    k delete pod "$victim" --wait=false >/dev/null
+    until [[ "$(k get pod "$pod" -o jsonpath='{.status.phase}')" =~ Succeeded|Failed ]]; do sleep 2; done
+    [ "$(k get pod "$pod" -o jsonpath='{.status.phase}')" = Succeeded ] || rc=1
+    out=$(k logs "pod/$pod" | tail -n 1)
+    echo "$mode: $out"
+    k delete pod "$pod" --wait=false >/dev/null
+  done
+  k rollout status deployment/tools --timeout=120s >/dev/null
+  return $rc
 }
 
 # Runs the nightly backup now: dump to backups/k3d/, restore check in a scratch database. With a name, the dump is
@@ -257,4 +305,4 @@ monitor() {
 down() { k3d cluster stop "$CLUSTER"; }
 delete-with-data() { k3d cluster delete "$CLUSTER"; }
 
-"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | drill ingest|dlq TAG | monitor | down | delete-with-data}" "${@:2}"
+"${1:?usage: deploy/k3d.sh up [local|ci] | llm on|off | load on|off | scale fixed N|hpa|keda | rollout TAG [IMAGE] | smoke [llm] | backup [name] | drill ingest|dlq TAG | tools-proof [N] | monitor | down | delete-with-data}" "${@:2}"

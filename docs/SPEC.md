@@ -782,3 +782,47 @@
   citing answers). HIGH alarms not measured."
 - **Not in this unit:** the tools server as a network service (stdio only); HIGH (pre-trip) cases; answers later than
   W = 10; the agent inside the triage service.
+
+## 23. Unit 20: alarm console
+- **Tools server as a service:** `python -m kingswalk.tools --http` serves the five MCP tools over streamable HTTP at
+  `/mcp`, stateless (any replica answers any call) with JSON responses, and `/health`. At startup it loads the plant
+  graph into Postgres unless the same content is there (advisory lock, so replicas starting together load once);
+  `/health` is 503 when the database is down or the loaded graph's sha256 differs from `data/plant_graph.json`.
+  Stdio stays the default; `kingswalk.agent --tools-url URL` uses HTTP. A fixed call list gives byte-identical answers
+  over stdio and HTTP (test). Compose service `tools` (internal network only); in k3d a Deployment of 2 replicas
+  behind Service `tools:8022` (base, so local and CI), ready on `/health`, live on TCP, `preStop` sleep 5 s.
+- **Pod-delete proof** (`deploy/k3d.sh tools-proof [N]`, `kingswalk.tools_series`): N calls (default 400) from a pod
+  through the Service, one tools pod deleted after a tenth, every answer compared with the first answer to the same
+  call; once with one MCP session (the agent's way) and once with a client per call (the API's). Result: 15 of 15
+  runs clean in both modes (12,000 calls). Without the `preStop` sleep, the session mode failed 3 of 14 runs; at 1
+  replica the proof fails.
+- **API** (`kingswalk/app.py`, FastAPI, 127.0.0.1:8020): `GET /alarms` (newest first with the latest triage; eval
+  cases only on request), `GET /alarms/{id}` (alarm, every triage row, citations), `GET /stream/alarms` (server-sent
+  events, 1 s poll of `alarm` and `triage`), `GET /plants/{plant}/trend`, `GET /plant` (signals with names, units and
+  the detector's normal mean and sd; fault names), `GET /procedures/{id}`, `GET /graph/{node}`, `GET /metrics`. The
+  API is the tools server's only network client: citations are `procedure_search`'s records, the graph node each is
+  about and that signal's trend over the alarm window, each with an href that opens it. When the tools server is
+  down, the alarm and its triage still load with `citations_error` set. The API applies the database schema at
+  startup.
+- **Console** (`web/`, React + Vite, built in the image and served by the API): routes `/`, `/alarm/{id}`, `/about`.
+  The alarm list by priority with a unit filter; with no alarm open, the plant overview shaded per unit and plant
+  status by unit; with one open, sections A to D: anomalies detected (full P&ID with alarm signals ringed and signals
+  named in the explanation numbered), sensor trends (separate strips, or all signals in the detector's deviations),
+  classifier, language model and agent, and response procedures (the alarm signals' own first, then the matches).
+  ISA-101 grey; colour only for alarm priority. Plant codes are 4 hex characters of sha256(plant/run).
+- **Ask agent:** `POST /alarms/{id}/agent` runs the agent on one alarm over the tools server and stores a `triage` row
+  with path `agent`: window and anchor from its own `specialist_label` call (else the alarm window), fault 0 when it
+  cannot tell, confidence 0 (it gives none), its records and unit in the new `citations` column (jsonb). One at a time
+  (409 while busy, 503 when vLLM is down, `GET /agent` says which); asking again at the same window replaces the
+  answer. Agent rows stay out of `triage_current`, so the list keeps the classifier's fault. Compose and k3d point the
+  API at vLLM (`KINGSWALK_AGENT_LLM`); the button works while vLLM is up.
+- **Inject a fault (local only):** `POST /plants {fault, onset, seed, samples, speed}` starts the simulator as an API
+  subprocess, streaming to Kafka as plant `injected` with a random run id. Off unless `KINGSWALK_INJECT=1` (403); at
+  most 2 running (409); `GET /plants` lists this API process's injections. The console shows the form and the list
+  when it is on, and tags injected plants' alarms. Faults are set at launch only.
+- **Console check** (`python -m kingswalk.console_check --plant P --alarms N`): a plant's alarms through the API the
+  way the console reads them (classifier answer, citations with no error, every citation's link, the console page).
+  CI's compose job runs it on the fault-6 run; `deploy/k3d.sh smoke` runs it from a pod.
+- **Not in this unit:** login or roles (127.0.0.1 only); a browser test in CI (the browser check was local, Chrome);
+  faults switched on or off mid-run and setpoint changes (the simulator reads its fault table once); the agent on
+  every alarm; HIGH retrieval cases.

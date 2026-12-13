@@ -1,19 +1,25 @@
 """Agent tools over Postgres (plant graph trace, alarm lookup, procedure search, specialist label, trend summary) and
 the MCP server that serves them."""
 
+import argparse
 import json
+import sys
 from functools import cache
+from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
 import psycopg
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
 
 from kingswalk import db, graph, retrieval, specialist
 from kingswalk.alarms import Model
 from kingswalk.g1 import SIGNAL_TAGS
 
+HTTP_PORT = 8022
 MAX_SAMPLES = 500
 MAX_TRACE_NODES = 40
 MAX_TREND_SIGNALS = 8
@@ -22,6 +28,13 @@ ALARM_COLS = ("alarm_id", "plant_id", "run_id", "source", "onset_sample", "raise
 
 
 detector = cache(Model.load)
+
+
+def leaves(e: BaseException) -> str:
+    """The innermost errors of an exception group, which is all a task group reports."""
+    if isinstance(e, BaseExceptionGroup):
+        return "; ".join(leaves(x) for x in e.exceptions)
+    return f"{type(e).__name__}: {e}"
 
 
 @cache
@@ -129,9 +142,11 @@ INSTRUCTIONS = ("Tools over one Tennessee Eastman plant: its graph (equipment, v
                 "Cite records by id (ARR-<signal>-<HI|LO>), graph nodes by id and alarms by alarm_id.")
 
 
-def build_server(url: str | None = None, model: specialist.Exported | None = None) -> MCPServer:
+def build_server(url: str | None = None, model: specialist.Exported | None = None,
+                 graph_file: Path = graph.GRAPH) -> MCPServer:
     server = MCPServer("kingswalk", instructions=INSTRUCTIONS)
     labeller = model or specialist.Exported.load()
+    expected = graph.digest(json.loads(graph_file.read_text(encoding="utf-8")))
 
     def connect():  # read only: db.connect's schema DDL would deadlock against parallel tool calls
         return psycopg.connect(url or db.database_url(), connect_timeout=5, autocommit=True)
@@ -174,11 +189,35 @@ def build_server(url: str | None = None, model: specialist.Exported | None = Non
         with connect() as conn:
             return trend_summary(conn, plant_id, run_id, start, end, signals)
 
+    @server.custom_route("/health", methods=["GET"])
+    async def _health(request: Request) -> Response:
+        try:
+            with psycopg.connect(url or db.database_url(), connect_timeout=3) as conn:
+                loaded = graph.loaded_sha(conn)
+        except psycopg.errors.UndefinedTable:
+            loaded = None
+        except psycopg.OperationalError:
+            return JSONResponse({"status": "database unreachable"}, status_code=503)
+        if loaded != expected:  # traces would answer from another graph than this server's file
+            return JSONResponse({"status": "graph mismatch", "loaded": loaded, "expected": expected}, status_code=503)
+        return JSONResponse({"status": "ok", "graph": expected})
+
     return server
 
 
-def main() -> None:
-    build_server().run()  # stdio
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(prog="python -m kingswalk.tools", description="MCP tools server (stdio by default)")
+    ap.add_argument("--http", action="store_true", help="serve MCP streamable HTTP at /mcp, stateless, and /health")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=HTTP_PORT)
+    a = ap.parse_args(argv)
+    with db.connect() as conn:
+        if graph.ensure(conn):
+            print(f"loaded {graph.GRAPH} sha256 {graph.loaded_sha(conn)}", file=sys.stderr, flush=True)
+    if a.http:  # stateless: any replica answers any call, no session affinity
+        build_server().run("streamable-http", host=a.host, port=a.port, stateless_http=True, json_response=True)
+    else:
+        build_server().run()
 
 
 if __name__ == "__main__":
