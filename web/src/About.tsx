@@ -57,9 +57,10 @@ export function AboutPage({ plant }: { plant: Plant | null }) {
       <section aria-labelledby="a4" className="panel">
         <h2 id="a4" className="bar">Where the data comes from</h2>
         <div className="pad prose">
-          <p><b>Live plants</b> come from a simulator of the process, running here and sending one sample every 3 simulated minutes, faster than real time.</p>
-          <p><b>Recorded plants</b> come from a public dataset of simulated runs (Rieth and others, 2017): 500 runs for each fault and for normal operation. Each test run lasts 48 hours, and the fault starts after 8 hours.</p>
-          <p><b>Plant codes</b> such as F363 are short codes for one run. They are scrambled on purpose: the dataset's own run names would give the fault away.</p>
+          <p>Every plant in the alarm list is a run of the Tennessee Eastman process, sent to the console one sample at a time, the way a real plant would report. The console does not know in advance whether or when a fault starts: it watches the signals, raises an alarm when they move away from normal operation, and analyses the alarm. The runs come from two sources, handled the same way.</p>
+          <p><b>Simulated plants.</b> A simulator of the process runs here and streams its samples as they are computed, faster than real time. Many plants run side by side, and a fault can be switched on in any of them part way through.</p>
+          <p><b>Recorded plants.</b> Runs from a public dataset of simulations (Rieth and others, 2017) are replayed sample by sample. The dataset has 500 runs for each fault and for normal operation; each test run lasts 48 hours and the fault starts after 8 hours. Because the fault behind each recorded run is known, these runs also show how often the alarms and the classifier are right.</p>
+          <p><b>Plant codes</b> such as F363 name one run. They are scrambled on purpose, so the code never gives the fault away.</p>
           <p>The diagrams are drawn from the plant's original description and the simulator's code.</p>
         </div>
       </section>

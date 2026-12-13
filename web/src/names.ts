@@ -29,14 +29,13 @@ const TAG = /XM(?:EAS|V)\(\d+\)/g;
 /** Signal tags in order of first mention: their position is the number shown in text, trends and diagram. */
 export const citedTags = (text: string) => [...new Set(text.match(TAG) ?? [])];
 
-/** The explanation split so each tag mention can carry its marker. */
-export function splitByTags(text: string): { text: string; tag?: string }[] {
-  const out: { text: string; tag?: string }[] = [];
+/** The explanation split so each tag mention carries its marker; brackets and punctuation around a tag stay with it. */
+export function splitByTags(text: string): { text: string; tag?: { lead: string; tag: string; tail: string } }[] {
+  const out: { text: string; tag?: { lead: string; tag: string; tail: string } }[] = [];
   let last = 0;
-  for (const m of text.matchAll(TAG)) {
-    const end = m.index! + m[0].length;
-    out.push({ text: text.slice(last, end), tag: m[0] });
-    last = end;
+  for (const m of text.matchAll(/(\(?)(XM(?:EAS|V)\(\d+\))([)\].,;:]*)/g)) {
+    out.push({ text: text.slice(last, m.index), tag: { lead: m[1], tag: m[2], tail: m[3] } });
+    last = m.index! + m[0].length;
   }
   out.push({ text: text.slice(last) });
   return out;

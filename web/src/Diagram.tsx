@@ -18,7 +18,7 @@ const COUNT_AT: Record<Variant, Record<string, [number, number]>> = {
 const cellId = (v: Variant, unit: string) => (v === "thumbnail" ? `t:${unit}` : unit);
 
 type Box = { x: number; y: number; width: number; height: number };
-type Geo = { vb: number[]; boxes: Record<string, Box> };
+type Geo = { vb: number[]; boxes: Record<string, Box>; traced: string[] };
 
 export function PlantDiagram({ variant, alt, shades = [], marks = [], trace = [] }: {
   variant: Variant; alt: string; shades?: Shade[]; marks?: Mark[]; trace?: string[];
@@ -54,8 +54,10 @@ export function PlantDiagram({ variant, alt, shades = [], marks = [], trace = []
     root.removeAttribute("height");
     root.setAttribute("aria-hidden", "true");
     root.querySelectorAll<SVGElement>('[data-cell-id="note:title"], [data-cell-id^="note:eq-"]').forEach((e) => (e.style.display = "none"));
-    root.querySelectorAll(".trace").forEach((e) => e.classList.remove("trace"));
-    for (const id of trace) root.querySelector(`[data-cell-id="${CSS.escape(id)}"]`)?.classList.add("trace");
+    // traced lines are redrawn in the overlay, so the diagram's dimming does not fade them
+    const traced = trace.flatMap((id) => [...(root.querySelector(`[data-cell-id="${CSS.escape(id)}"]`)?.querySelectorAll("path") ?? [])]
+      .filter((p) => p.getAttribute("fill") === "none" && p.getAttribute("stroke") !== "none")
+      .map((p) => p.getAttribute("d") ?? ""));
     const b = root.viewBox.baseVal;
     const vb = [b.x, b.y, b.width, b.height];
     const boxes: Record<string, Box> = {};
@@ -63,7 +65,7 @@ export function PlantDiagram({ variant, alt, shades = [], marks = [], trace = []
       const shape = root.querySelector(`[data-cell-id="${CSS.escape(id)}"]`)?.firstElementChild;
       if (shape instanceof SVGGraphicsElement) boxes[id] = shape.getBBox();
     }
-    setGeo({ vb, boxes });
+    setGeo({ vb, boxes, traced });
   }, [svg, variant, key]);
 
   const k = geo ? geo.vb[2] / Math.max(px, 1) : 1; // diagram units per screen pixel
@@ -72,6 +74,7 @@ export function PlantDiagram({ variant, alt, shades = [], marks = [], trace = []
       <div ref={host} dangerouslySetInnerHTML={svg ? { __html: svg } : undefined} />
       {geo && (
         <svg className="plant-overlay" viewBox={geo.vb.join(" ")} aria-hidden="true">
+          {geo.traced.map((d, i) => <path key={i} d={d} className="trace-line" style={{ strokeWidth: 5 * k }} />)}
           {shades.map((s) => {
             const b = geo.boxes[cellId(variant, s.unit)];
             const at = COUNT_AT[variant][s.unit];

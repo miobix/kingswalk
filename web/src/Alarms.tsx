@@ -222,8 +222,6 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
   const spec = d.triage.filter((t) => t.path === "specialist" && t.fault_class != null).sort((a, b) => a.window_samples - b.window_samples);
   const llm = latest(d.triage, "llm");
   const final = spec[spec.length - 1];
-  const agree = spec.filter((t) => t.fault_class === final?.fault_class).map((t) => t.window_samples);
-  const differ = spec.filter((t) => t.fault_class !== final?.fault_class);
   const cited = citedTags(llm?.explanation ?? "");
 
   return (
@@ -237,24 +235,23 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
       </section>
 
       <section aria-labelledby="s3" className="panel">
-        <h2 id="s3" className="bar"><span className="step">C</span>Model analysis</h2>
-        <div className="pad stack-gap">
-          <div>
-            <h3>{final?.fault_class != null ? `Fault classifier: ${faultName(plant, final.fault_class)}` : "Fault classifier: no answer yet"}</h3>
-            <p className="muted">
-              A trained classifier, no language model. It answers again as more data arrives.
-              {final && ` It gave this answer at ${listText(agree.map(String))} samples after the alarm`}
-              {final && (differ.length ? `, but ${listText(differ.map((t) => `${faultName(plant, t.fault_class!)} at ${t.window_samples}`))}, so treat it with some care.` : ".")}
-            </p>
+        <h2 id="s3" className="bar"><span className="step">C</span>Classifier and language model</h2>
+        <div className="pad outputs">
+          <div className="output">
+            <h3>Fault classifier</h3>
+            <p className="answer">{final?.fault_class != null ? `${faultName(plant, final.fault_class)[0].toUpperCase()}${faultName(plant, final.fault_class).slice(1)}` : "No answer yet"}</p>
+            {final && <p className="muted">Its answer at {final.window_samples} samples after the alarm.</p>}
           </div>
-          <div>
-            <h3>{llm ? `Language model explanation, written at ${llm.window_samples} samples` : "Language model explanation"}</h3>
+          <div className="output">
+            <h3>Language model explanation</h3>
             {llm?.explanation ? (
               <>
-                <p className="muted">Generated text; it can be wrong. {cited.length > 0 && "Numbers match the plant in section A and the trends in section B."}</p>
+                <p className="muted">Written at {llm.window_samples} samples after the alarm. Generated text; it can be wrong.{cited.length > 0 && " Numbers match the plant in section A and the trends in section B."}</p>
                 <p className="explanation">
                   {splitByTags(llm.explanation).map((p, i) => (
-                    <span key={i}>{p.text}{p.tag && <a className="m" href="#s2" aria-label={`Signal ${cited.indexOf(p.tag) + 1}, ${p.tag}`}>{cited.indexOf(p.tag) + 1}</a>}</span>
+                    <span key={i}>{p.text}{p.tag && (
+                      <span className="nowrap">{p.tag.lead}{p.tag.tag}<a className="m" href="#s2" aria-label={`Signal ${cited.indexOf(p.tag.tag) + 1}, ${p.tag.tag}`}>{cited.indexOf(p.tag.tag) + 1}</a>{p.tag.tail}</span>
+                    )}</span>
                   ))}
                 </p>
               </>

@@ -3,6 +3,15 @@ import type { Plant, Trend } from "./api";
 
 export type TrendRow = { tag: string; alarm: boolean; n?: number };
 
+const SAMPLE_MIN = 3;
+/** How long before the latest data the change began, from the plant's 3-minute samples. */
+export function sinceText(samples: number): string {
+  const min = samples * SAMPLE_MIN;
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60), m = min % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
 const fmt = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(1) : Math.abs(v) >= 10 ? v.toFixed(2) : v.toFixed(3));
 
 function Marker({ row }: { row: TrendRow }) {
@@ -29,7 +38,7 @@ export function Trends({ trend, rows, plant, onset, raised }: {
       </div>
       {compare ? <Compare {...{ trend, rows, plant, onset, raised }} /> : (
         <>
-          <p className="lead">Each signal in its own units. The shaded band marks when the change began; the data ends at the latest sample received.</p>
+          <p className="lead">Each signal in its own units. The shaded band runs from when the change began to the alarm.</p>
           {rows.map((r) => {
             const v = trend.series[r.tag];
             if (!v) return null;
@@ -47,7 +56,7 @@ export function Trends({ trend, rows, plant, onset, raised }: {
               </div>
             );
           })}
-          <div className="axis muted small"><span /><div><span style={{ left: pct(onset) }} className="mid">change began</span><span className="end">latest data</span></div><span /></div>
+          <div className="axis muted small"><span /><div><span style={{ left: pct(onset) }} className="mid">change began {sinceText(s[n - 1] - onset)} ago</span><span className="end">latest data</span></div><span /></div>
         </>
       )}
     </>
@@ -72,10 +81,10 @@ function Compare({ trend, rows, plant, onset, raised }: {
   });
   const all = z.flatMap((r) => r.z);
   const top = Math.max(4, ...all) + 0.5, bottom = Math.min(-4, ...all) - 0.5;
-  const H = 340, L = 28, labelW = Math.min(230, w * 0.32), W = Math.max(w - L - labelW - 12, 100);
+  const H = 360, T = 10, B = 36, L = 62, labelW = Math.min(230, w * 0.32), W = Math.max(w - L - labelW - 12, 100);
   const s = trend.samples;
   const x = (sample: number) => L + ((sample - s[0]) / Math.max(s[s.length - 1] - s[0], 1)) * W;
-  const y = (v: number) => 10 + ((top - v) / (top - bottom)) * (H - 20);
+  const y = (v: number) => T + ((top - v) / (top - bottom)) * (H - T - B);
   const out = z.filter((r) => r.z.some((v) => Math.abs(v) > 3));
   const calm = z.length - out.length;
   // labels at the right edge, by the line's last value, pushed apart so two-line labels never overlap
@@ -89,7 +98,7 @@ function Compare({ trend, rows, plant, onset, raised }: {
     l.at = Math.max(l.at, prev ? prev.at + 22 + 16 * prev.lines.length : 14);
   });
   const last = labels[labels.length - 1];
-  const over = last ? last.at + 16 * last.lines.length - (H - 6) : 0;
+  const over = last ? last.at + 16 * last.lines.length - (H - B) : 0;
   if (over > 0) labels.forEach((l) => (l.at -= over));
   const lx = L + W + 12;
   return (
@@ -100,9 +109,12 @@ function Compare({ trend, rows, plant, onset, raised }: {
           aria-label={`${out.map((r) => r.tag).join(", ") || "No signal"} leave the normal band; ${calm} stay inside it.`}>
           <rect className="normal" x={L} y={y(3)} width={W} height={y(-3) - y(3)} />
           <path d={`M${L} ${y(0)}H${L + W}`} className="zero" />
-          <rect className="band" x={x(onset)} y={0} width={Math.max(x(raised) - x(onset), 4)} height={H} />
-          <text x={L - 6} y={y(3) + 5} textAnchor="end" className="tick">+3</text>
-          <text x={L - 6} y={y(-3) + 5} textAnchor="end" className="tick">-3</text>
+          <rect className="band" x={x(onset)} y={T} width={Math.max(x(raised) - x(onset), 3)} height={H - T - B} />
+          <path d={`M${L} ${T}V${H - B}H${L + W}`} className="frame" />
+          {[3, -3].map((v) => <text key={v} x={L - 6} y={y(v) + 5} textAnchor="end" className="tick">{v > 0 ? `+${v}` : v}</text>)}
+          <text transform={`translate(16 ${(T + H - B) / 2}) rotate(-90)`} textAnchor="middle" className="tick">standard deviations from normal</text>
+          <text x={x(onset)} y={H - B + 22} textAnchor="middle" className="tick">change began {sinceText(s[s.length - 1] - onset)} ago</text>
+          <text x={L + W} y={H - B + 22} textAnchor="end" className="tick strong-tick">latest data</text>
           {z.map((r) => (
             <polyline key={r.tag} className={out.includes(r) ? "zline strong" : "zline"}
               points={r.z.map((v, i) => `${x(s[i]).toFixed(1)},${y(v).toFixed(1)}`).join(" ")} />

@@ -3,7 +3,7 @@
   --bg: #C9CCCF; --panel: #E2E4E6; --panel-line: #A9AEB3; --line: #B3B8BD; --ink: #14181C; --muted: #41484F;
   --bar: #3B434B; --bar-ink: #FFFFFF; --btn: #EEF0F1; --btn-line: #7D858D; --link: #1B3D63;
   --hi: #C8102E; --med: #F2B705; --med-line: #8F6B00; --med-text: #5E4600;
-  --trace: #1F4FA0; --band: rgba(242, 183, 5, .35); --sel: #F2F3F4; --cell: #ECEDEE;
+  --trace: #0B5ED7; --band: rgba(242, 183, 5, .35); --sel: #F2F3F4; --cell: #ECEDEE;
   color-scheme: light;
   font-family: "Public Sans Variable", system-ui, sans-serif;
   font-size: 16px; line-height: 1.5; color: var(--ink); background: var(--bg);
@@ -16,6 +16,13 @@ a:hover { color: var(--ink); }
 h1 { margin: 8px 0 6px; font-size: 42px; line-height: 1.12; font-weight: 800; max-width: 32ch; }
 h3 { margin: 0 0 4px; font-size: 18px; }
 h4 { margin: 12px 0 4px; font-size: 16px; }
+p, li, dd, h1, h3 { text-wrap: pretty; }
+.nowrap { white-space: nowrap; }
+section[id], h2[id] { scroll-margin-top: 88px; }
+.outputs { display: flex; flex-direction: column; gap: 22px; }
+.output { border-left: 6px solid var(--bar); padding: 2px 0 2px 16px; }
+.output p { margin: 4px 0 0; max-width: 76ch; }
+.output .answer { font-size: 20px; font-weight: 700; margin: 0; }
 .n { font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
@@ -37,8 +44,9 @@ h4 { margin: 12px 0 4px; font-size: 16px; }
 .medium { color: var(--med-text); }
 
 /* header */
-.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24px; padding: 12px 28px 0; background: var(--bar); color: var(--bar-ink); }
+.top { position: sticky; top: 0; z-index: 10; height: 72px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24px; padding: 12px 28px 0; background: var(--bar); color: var(--bar-ink); }
 .top > .brand, .top > .counts { align-self: center; padding-bottom: 12px; }
+@media (max-width: 900px) { .top { position: static; height: auto; } }
 .brand { font-weight: 800; font-size: 24px; }
 .pages { display: flex; gap: 6px; margin-left: 8px; }
 .pages a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; font-size: 17px; font-weight: 700; text-decoration: none;
@@ -74,7 +82,7 @@ button.btn.bar-btn { background: var(--btn); border-color: var(--btn); }
 .toggle-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 
 /* alarm list */
-.list { position: sticky; top: 16px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; min-width: 0; }
+.list { position: sticky; top: 88px; max-height: calc(100vh - 104px); display: flex; flex-direction: column; min-width: 0; }
 .rows { overflow-y: auto; min-height: 0; border-top: 1px solid var(--line); }
 .rows .row:first-child { border-top: 0; }
 .unit-filter { padding: 14px 14px 6px; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -92,7 +100,7 @@ button.btn.bar-btn { background: var(--btn); border-color: var(--btn); }
 .plant svg { display: block; width: 100%; height: auto; }
 .plant > div > svg { color-scheme: light !important; opacity: .72; }
 .plant-overlay { position: absolute; inset: 0; pointer-events: none; }
-.plant .trace path { stroke: var(--trace) !important; stroke-width: 5 !important; opacity: 1; }
+.trace-line { fill: none; stroke: var(--trace); stroke-linejoin: round; stroke-linecap: round; }
 .shade { stroke-width: 2.5; }
 .shade.high { fill: var(--hi); fill-opacity: .4; stroke: var(--hi); }
 .shade.medium { fill: var(--med); fill-opacity: .45; stroke: var(--med-line); }
@@ -127,7 +135,9 @@ button.btn.bar-btn { background: var(--btn); border-color: var(--btn); }
 .compare { display: block; }
 .compare .normal { fill: var(--bg); }
 .compare .zero { stroke: #8A9096; stroke-width: 1; }
-.compare .tick { fill: var(--muted); font-size: 15px; }
+.compare .tick { fill: var(--muted); font-size: 14px; }
+.compare .strong-tick { fill: var(--ink); font-weight: 700; }
+.compare .frame { fill: none; stroke: var(--muted); stroke-width: 1; }
 .zline { fill: none; stroke: #8A9096; stroke-width: 1.5; }
 .zline.strong { stroke: var(--ink); stroke-width: 3; }
 .zlabel { fill: var(--ink); font-size: 17px; }
@@ -168,3 +178,4 @@ tbody td { padding: 11px 0; }
 }
 .zname { font-size: 14px; fill: var(--muted); }
 .leader { stroke: var(--muted); stroke-width: 1; fill: none; }
+.compare .band { opacity: .6; }
