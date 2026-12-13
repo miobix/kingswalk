@@ -129,7 +129,7 @@ def test_stream_delivers_alarms_as_server_sent_events(conn):  # noqa: F811
     assert "event: alarm" in lines and json.loads(lines[-1][len("data: "):])["alarm_id"] == "det-1"
 
 
-def fake_agent(fault=4, records=("ARR-XMV(10)-HI",), unit="REACTOR", label=True, status="final"):
+def fake_agent(fault: int | None = 4, records=("ARR-XMV(10)-HI",), unit="REACTOR", label=True, status="final"):
     calls = [{"tool": "specialist_label", "args": {}, "result": json.dumps(
         {"fault_class": 4, "probability": 0.9, "window_samples": 10, "anchor_sample": 101})}] if label else []
     return {"fault": fault, "records": list(records), "unit": unit, "text": "Cooling water.\nFault: 4",
@@ -185,3 +185,58 @@ def test_startup_applies_the_schema(conn):  # noqa: F811
     with TestClient(api.app):
         pass
     assert conn.execute("SELECT citations FROM triage_current LIMIT 1").fetchall() is not None
+
+
+class FakeSim:
+    def __init__(self, args, **_):
+        self.args, self.code = args, None
+        launched.append(self)
+
+    def poll(self):
+        return self.code
+
+    def terminate(self):
+        self.code = -15
+
+
+launched: list[FakeSim] = []
+
+
+@pytest.fixture
+def inject(monkeypatch):
+    launched.clear()
+    monkeypatch.setattr(api, "INJECT", True)
+    monkeypatch.setattr(api, "injected", {})
+    monkeypatch.setattr(api.subprocess, "Popen", FakeSim)
+    return TestClient(api.app)
+
+
+def test_injection_is_off_unless_turned_on(monkeypatch):
+    monkeypatch.setattr(api, "INJECT", False)
+    c = TestClient(api.app)
+    assert c.post("/plants", json={"fault": 4}).status_code == 403
+    assert c.get("/plants").json()["enabled"] is False
+
+
+def test_injection_starts_the_simulator_at_most_twice_at_once(inject):
+    r = inject.post("/plants", json={"fault": 4, "onset": 100, "seed": 7, "samples": 300, "speed": 50})
+    assert r.status_code == 201, r.text
+    p = r.json()
+    assert (p["plant_id"], p["fault"], p["status"]) == (api.INJECT_PLANT, 4, "running")
+    args = launched[0].args
+    assert args[1:3] == ["-m", "kingswalk.sim"] and "4:100" in args and args[args.index("--run-id") + 1] == p["run_id"]
+    assert args[args.index("--seed") + 1] == "7" and args[args.index("--kafka") + 1] == api.KAFKA
+    assert p["plant_code"] == api.plant_code("injected", p["run_id"])
+    assert inject.post("/plants", json={"fault": 6}).status_code == 201
+    assert inject.post("/plants", json={"fault": 1}).status_code == 409
+    launched[0].code = 0
+    assert inject.post("/plants", json={"fault": 1}).status_code == 201
+    listed = inject.get("/plants").json()["plants"]
+    assert [x["status"] for x in listed] == ["running", "running", "done"] and listed[-1]["run_id"] == p["run_id"]
+
+
+def test_injection_refuses_bad_requests(inject):
+    for body in ({"fault": 0}, {"fault": 21}, {"fault": 4, "onset": 480}, {"fault": 4, "samples": 5000},
+                 {"fault": 4, "speed": 0.5}):
+        assert inject.post("/plants", json=body).status_code == 422, body
+    assert launched == []

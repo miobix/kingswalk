@@ -47,7 +47,8 @@ export function AlarmsPage({ alarms, plant, selected, navigate, triageSeen }: {
         <button key={a.alarm_id} className={a.alarm_id === selected ? "row sel" : "row"} aria-current={a.alarm_id === selected}
           onClick={() => navigate(a.alarm_id === selected ? "/" : `/alarm/${alarmPath(a.alarm_id)}`)}>
           <PriorityIcon p={a.priority} />
-          <span><b className="block">{alarmLine(a, plant)}</b><span className="muted small n">Plant {a.plant_code}, sample {a.raised_sample}</span></span>
+          <span><b className="block">{alarmLine(a, plant)}</b><span className="muted small n">Plant {a.plant_code}, sample {a.raised_sample}</span>
+            {a.plant_id === INJECTED && <span className="chip plain">Injected</span>}</span>
         </button>
       ))}
       {!shown.length && <p className="muted pad">No open alarms.</p>}
@@ -58,7 +59,7 @@ export function AlarmsPage({ alarms, plant, selected, navigate, triageSeen }: {
     <main className="page split">
       {list}
       <div className="content">
-        {!selected ? <><OverviewPlant perUnit={perUnit} /><Status perUnit={perUnit} navigate={navigate} /></>
+        {!selected ? <><OverviewPlant perUnit={perUnit} /><Status perUnit={perUnit} navigate={navigate} /><InjectPanel plant={plant} /></>
           : !d ? <Loading error={detail.error} navigate={navigate} />
           : <AlarmView key={d.alarm_id} d={d} plant={plant} navigate={navigate} />}
       </div>
@@ -146,6 +147,75 @@ function Status({ perUnit, navigate }: { perUnit: Record<string, { n: number; hi
           </tbody>
         </table>
         <p>New to this plant? <a href="/about" onClick={(e) => { e.preventDefault(); navigate("/about"); }}>Read about the plant</a>: what each unit does, what is measured and where the data comes from.</p>
+      </div>
+    </section>
+  );
+}
+
+const INJECTED = "injected";
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+type Injected = { run_id: string; plant_code: string; fault: number; onset: number; seed: number; samples: number; speed: number; status: string };
+type Injections = { enabled: boolean; max_running: number; plants: Injected[] };
+
+function InjectPanel({ plant }: { plant: Plant }) {
+  const [tick, setTick] = useState(0);
+  const { data } = useFetch<Injections>("/plants", tick);
+  const [fault, setFault] = useState("4");
+  const [onset, setOnset] = useState("160");
+  const [seed, setSeed] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const running = data?.plants.filter((p) => p.status === "running").length ?? 0;
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setTick((n) => n + 1), 5000);
+    return () => clearInterval(t);
+  }, [running]);
+  if (!data?.enabled) return null;
+
+  async function start(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await fetch("/plants", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fault: Number(fault), onset: Number(onset), ...(seed ? { seed: Number(seed) } : {}) }) });
+      const body = await r.json();
+      if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : body.detail?.map((x: { msg: string }) => x.msg).join("; ") ?? r.status);
+      setTick((n) => n + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const full = running >= data.max_running;
+  return (
+    <section aria-labelledby="o3" className="panel">
+      <h2 id="o3" className="bar">Inject a fault</h2>
+      <div className="pad">
+        <p className="lead">Start a new simulated plant with a fault switched on part way through. It streams at 100 times real time (24 hours of plant time in about 15 minutes), and its alarms are tagged Injected in the list. At most {data.max_running} run at once.</p>
+        <form className="inject" onSubmit={start}>
+          <label>Fault<select value={fault} onChange={(e) => setFault(e.target.value)}>
+            {Object.keys(plant.faults).map((n) => <option key={n} value={n}>{upper(faultName(plant, Number(n)))}</option>)}
+          </select></label>
+          <label>Fault starts after sample<input type="number" min={0} max={479} value={onset} onChange={(e) => setOnset(e.target.value)} required /></label>
+          <label>Seed<input type="number" min={0} value={seed} placeholder="Random" onChange={(e) => setSeed(e.target.value)} /></label>
+          <button className="btn" disabled={busy || full}>Start plant</button>
+        </form>
+        {full && <p className="muted">{data.max_running} injected plants are running; wait for one to finish.</p>}
+        {error && <p>The plant could not be started: {error}</p>}
+        {data.plants.length > 0 && (
+          <table className="status">
+            <caption>Injected plants</caption>
+            <thead><tr><th scope="col">Plant</th><th scope="col">Fault</th><th scope="col">Starts after</th><th scope="col">Seed</th><th scope="col">Status</th></tr></thead>
+            <tbody>{data.plants.map((p) => (
+              <tr key={p.run_id}><th scope="row" className="n">{p.plant_code}</th><td>{upper(faultName(plant, p.fault))}</td>
+                <td className="n">sample {p.onset}</td><td className="n">{p.seed}</td><td>{p.status === "running" ? "Running" : p.status === "done" ? "Finished" : p.status}</td></tr>
+            ))}</tbody>
+          </table>
+        )}
       </div>
     </section>
   );

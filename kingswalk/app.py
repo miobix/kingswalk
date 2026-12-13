@@ -6,6 +6,10 @@ import hashlib
 import json
 import logging
 import os
+import secrets
+import subprocess
+import sys
+import threading
 import urllib.request
 from collections import defaultdict
 from contextlib import asynccontextmanager
@@ -22,6 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from mcp import Client
 from prometheus_client import make_asgi_app
 from psycopg.rows import dict_row
+from pydantic import BaseModel, Field, model_validator
 
 from kingswalk import db, tools
 from kingswalk.db import database_url
@@ -30,6 +35,10 @@ from kingswalk.graph import GRAPH
 from kingswalk.metrics import Counts
 
 TOOLS_URL = os.environ.get("KINGSWALK_TOOLS_URL", "http://127.0.0.1:8022/mcp")
+INJECT = os.environ.get("KINGSWALK_INJECT") == "1"  # local only: starts simulator processes
+KAFKA = os.environ.get("KINGSWALK_KAFKA", "127.0.0.1:19092")
+INJECT_PLANT = "injected"
+MAX_INJECT = 2
 AGENT_LLM = os.environ.get("KINGSWALK_AGENT_LLM", "http://127.0.0.1:8021/v1")  # vLLM's OpenAI base
 EVAL_PLANT = "eval"  # agent_eval.PLANT, not imported: that module pulls in the LLM stack
 WEB = Path(os.environ.get("KINGSWALK_WEB", "web/dist"))
@@ -54,6 +63,9 @@ async def lifespan(_):
     except psycopg.OperationalError as e:
         log.warning("schema not applied, database unreachable: %s", str(e).splitlines()[0])
     yield
+    for r in injected.values():
+        if r["proc"].poll() is None:
+            r["proc"].terminate()
 
 
 app = FastAPI(title="KingsWalk", lifespan=lifespan)
@@ -261,6 +273,56 @@ async def ask_agent(alarm_id: str):
                 return conn.execute(STORE_AGENT, agent_row(a, r)).fetchone()
 
         return await run_in_threadpool(store)
+
+
+class Injection(BaseModel):
+    fault: int = Field(ge=1, le=20, description="IDV number")
+    onset: int = Field(ge=0, default=160, description="the fault is on after this sample")
+    seed: int = Field(ge=0, le=2**31 - 1, default_factory=lambda: secrets.randbelow(2**31))
+    samples: int = Field(ge=20, le=960, default=480, description="180 s each; 480 = 24 h")
+    speed: float = Field(ge=1, le=1000, default=100, description="times real time")
+
+    @model_validator(mode="after")
+    def onset_inside(self):
+        if self.onset >= self.samples:
+            raise ValueError("onset must be before the last sample")
+        return self
+
+
+injected: dict[str, dict] = {}  # run_id -> injection and its simulator process; this API process only
+inject_lock = threading.Lock()
+
+
+def injection_view(run_id: str, r: dict) -> dict:
+    code = r["proc"].poll()
+    return {"plant_id": INJECT_PLANT, "run_id": run_id, "plant_code": plant_code(INJECT_PLANT, run_id),
+            **r["body"], "started_at": r["started_at"],
+            "status": "running" if code is None else "done" if code == 0 else f"failed ({code})"}
+
+
+@app.get("/plants")
+def list_injections():
+    return {"enabled": INJECT, "max_running": MAX_INJECT,
+            "plants": [injection_view(k, r) for k, r in reversed(injected.items())]}
+
+
+@app.post("/plants", status_code=201)
+def inject(body: Injection):
+    """Start a simulated plant with one fault, streamed to Kafka like any other; off unless KINGSWALK_INJECT=1.
+    The run id is random, so neither it nor the plant code gives the fault away."""
+    if not INJECT:
+        raise HTTPException(403, "fault injection is off (KINGSWALK_INJECT=1 turns it on, local only)")
+    with inject_lock:
+        if sum(r["proc"].poll() is None for r in injected.values()) >= MAX_INJECT:
+            raise HTTPException(409, f"{MAX_INJECT} injected plants are already running")
+        run_id = secrets.token_hex(4)
+        proc = subprocess.Popen([sys.executable, "-m", "kingswalk.sim", "--seed", str(body.seed), "--samples",
+                                 str(body.samples), "--fault", f"{body.fault}:{body.onset}", "--speed",
+                                 str(body.speed), "--plant-id", INJECT_PLANT, "--run-id", run_id, "--kafka", KAFKA],
+                                stdin=subprocess.DEVNULL)
+        injected[run_id] = {"body": body.model_dump(), "proc": proc,
+                            "started_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds")}
+    return injection_view(run_id, injected[run_id])
 
 
 @app.get("/procedures/{record_id}")

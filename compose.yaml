@@ -17,6 +17,9 @@ services:
       KINGSWALK_TOOLS_URL: http://tools:8022/mcp
       # The Ask agent button works while the gpu profile's vLLM is up.
       KINGSWALK_AGENT_LLM: http://vllm:8000/v1
+      # Fault injection (POST /plants): off unless KINGSWALK_INJECT=1 on the host when starting the stack.
+      KINGSWALK_INJECT: ${KINGSWALK_INJECT:-0}
+      KINGSWALK_KAFKA: kafka:9092
     depends_on:
       db:
         condition: service_healthy

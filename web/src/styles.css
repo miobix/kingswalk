@@ -200,3 +200,8 @@ tbody td { padding: 11px 0; }
 .compare .band { opacity: .6; }
 .agent-ask { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 12px !important; }
 .btn:disabled { cursor: not-allowed; opacity: 0.55; }
+.chip.plain { background: transparent; border-color: var(--btn-line); width: fit-content; }
+.inject { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 20px; margin: 12px 0; }
+.inject label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 15px; }
+.inject select, .inject input { font: inherit; font-weight: 400; min-height: 44px; padding: 0 10px; border: 2px solid var(--btn-line); background: #FFFFFF; color: var(--ink); }
+.inject input { width: 9em; }
