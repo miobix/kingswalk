@@ -27,6 +27,7 @@ from kingswalk.graph import GRAPH
 from kingswalk.metrics import Counts
 
 TOOLS_URL = os.environ.get("KINGSWALK_TOOLS_URL", "http://127.0.0.1:8022/mcp")
+EVAL_PLANT = "eval"  # agent_eval.PLANT, not imported: that module pulls in the LLM stack
 WEB = Path(os.environ.get("KINGSWALK_WEB", "web/dist"))
 POLL_S = 1.0
 LAG_S = 5.0  # rows commit after their stored_at; re-read this far back, drop what was already sent
@@ -97,16 +98,19 @@ def health():
 
 @app.get("/alarms")
 def list_alarms(plant: str | None = None, since: dt.datetime | None = None,
-                limit: Annotated[int, Query(ge=1, le=1000)] = 200):
-    """Newest first, each with its latest triage (largest window) if any."""
+                limit: Annotated[int, Query(ge=1, le=1000)] = 200, eval_cases: bool = False):
+    """Newest first, each with its latest triage (largest window) if any. Agent-eval cases (plant `eval`) only
+    with eval_cases=true: they are replays, not plants."""
     with connect() as conn:
         rows = conn.execute(
             f"SELECT {', '.join('a.' + c.strip() for c in ALARM_COLS.split(','))}, t.path AS triage_path, "
             "t.fault_class, t.confidence, t.window_samples FROM alarm a LEFT JOIN triage_current t USING (alarm_id) "
             "WHERE (%(plant)s::text IS NULL OR a.plant_id = %(plant)s) "
             "AND (%(since)s::timestamptz IS NULL OR a.stored_at > %(since)s) "
+            "AND (%(eval)s OR a.plant_id <> %(eval_plant)s) "
             "ORDER BY a.stored_at DESC, a.alarm_id LIMIT %(limit)s",
-            {"plant": plant, "since": since, "limit": limit}).fetchall()
+            {"plant": plant, "since": since, "limit": limit, "eval": eval_cases or plant == EVAL_PLANT,
+             "eval_plant": EVAL_PLANT}).fetchall()
     return [coded(r) for r in rows]
 
 

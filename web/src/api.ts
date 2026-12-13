@@ -87,6 +87,7 @@ export function useLiveAlarms() {
     const es = new EventSource("/stream/alarms");
     es.addEventListener("alarm", (e) => {
       const a = JSON.parse((e as MessageEvent).data) as Alarm;
+      if (a.plant_id === "eval") return; // agent-eval replays, left out of /alarms too
       setAlarms((xs) => (xs.some((x) => x.alarm_id === a.alarm_id) ? xs : [a, ...xs].slice(0, LIST_LIMIT)));
     });
     es.addEventListener("triage", (e) => {

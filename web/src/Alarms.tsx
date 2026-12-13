@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { alarmPath, byUrgency, get, useFetch } from "./api";
 import type { Alarm, Citation, Detail, GraphNode, Plant, Procedure, Trend, Triage } from "./api";
 import { PlantDiagram, type Mark, type Shade, type Variant } from "./Diagram";
@@ -13,9 +13,6 @@ export function PriorityIcon({ p, size = 18 }: { p: "high" | "medium" | null; si
   return <svg width={size} height={size} viewBox="0 0 18 18" aria-hidden="true" className={`prio ${p ?? "none"}`}><path d={d} /></svg>;
 }
 
-function AboutButton({ navigate }: { navigate: Nav }) {
-  return <a href="/about" className="btn bar-btn" onClick={(e) => { e.preventDefault(); navigate("/about"); }}>What is this plant?</a>;
-}
 
 export function AlarmsPage({ alarms, plant, selected, navigate, triageSeen }: {
   alarms: Alarm[]; plant: Plant; selected: string | null; navigate: Nav; triageSeen: Record<string, number>;
@@ -45,6 +42,7 @@ export function AlarmsPage({ alarms, plant, selected, navigate, triageSeen }: {
         {unit ? `${UNIT_NAME[unit]}: ${shown.length} of ${sorted.length}` : `All ${sorted.length}`} open alarms, highest priority first.
         {selected ? " Select the open one again to close it." : " Select one to open it."}
       </div>
+      <div className="rows">
       {shown.map((a) => (
         <button key={a.alarm_id} className={a.alarm_id === selected ? "row sel" : "row"} aria-current={a.alarm_id === selected}
           onClick={() => navigate(a.alarm_id === selected ? "/" : `/alarm/${alarmPath(a.alarm_id)}`)}>
@@ -53,25 +51,24 @@ export function AlarmsPage({ alarms, plant, selected, navigate, triageSeen }: {
         </button>
       ))}
       {!shown.length && <p className="muted pad">No open alarms.</p>}
+      </div>
     </nav>
   );
-  if (!selected) return <Page top={<OverviewPlant perUnit={perUnit} navigate={navigate} />} list={list}><Status perUnit={perUnit} navigate={navigate} /></Page>;
-  if (!d) return <Page top={<Loading error={detail.error} navigate={navigate} />} list={list} />;
-  return <AlarmView key={d.alarm_id} d={d} plant={plant} navigate={navigate} list={list} />;
-}
-
-function Page({ top, list, children }: { top: ReactNode; list: ReactNode; children?: ReactNode }) {
   return (
-    <main className="page">
-      {top}
-      <div className="columns">{list}<div className="right">{children}</div></div>
+    <main className="page split">
+      {list}
+      <div className="content">
+        {!selected ? <><OverviewPlant perUnit={perUnit} /><Status perUnit={perUnit} navigate={navigate} /></>
+          : !d ? <Loading error={detail.error} navigate={navigate} />
+          : <AlarmView key={d.alarm_id} d={d} plant={plant} navigate={navigate} />}
+      </div>
     </main>
   );
 }
 
-function AlarmView({ d, plant, navigate, list }: { d: Detail; plant: Plant; navigate: Nav; list: ReactNode }) {
+function AlarmView({ d, plant, navigate }: { d: Detail; plant: Plant; navigate: Nav }) {
   const data = useAlarmData(d);
-  return <Page top={<SectionA d={d} plant={plant} navigate={navigate} data={data} />} list={list}><DetailBody d={d} plant={plant} data={data} /></Page>;
+  return <><SectionA d={d} plant={plant} navigate={navigate} data={data} /><DetailBody d={d} plant={plant} data={data} /></>;
 }
 
 function Loading({ error, navigate }: { error: string | null; navigate: Nav }) {
@@ -91,7 +88,7 @@ function CloseButton({ navigate }: { navigate: Nav }) {
   );
 }
 
-function OverviewPlant({ perUnit, navigate }: { perUnit: Record<string, { n: number; high: boolean }>; navigate: Nav }) {
+function OverviewPlant({ perUnit }: { perUnit: Record<string, { n: number; high: boolean }> }) {
   const [variant, setVariant] = useState<Variant>("thumbnail");
   const on = UNITS.filter((u) => perUnit[u].n);
   const shades: Shade[] = on.map((u) => ({
@@ -103,7 +100,6 @@ function OverviewPlant({ perUnit, navigate }: { perUnit: Record<string, { n: num
     <section aria-labelledby="o1" className="panel">
       <h2 id="o1" className="bar">Plant overview
         <span className="bar-actions">
-          <AboutButton navigate={navigate} />
           <button className="btn bar-btn stack" aria-pressed={variant === "reference"} onClick={() => setVariant(variant === "thumbnail" ? "reference" : "thumbnail")}>
             <span className={variant === "thumbnail" ? "" : "hidden"}>See full plant</span>
             <span className={variant === "thumbnail" ? "hidden" : ""} aria-hidden={variant === "thumbnail"}>See simplified plant</span>
@@ -203,7 +199,7 @@ function SectionA({ d, plant, navigate, data }: { d: Detail; plant: Plant; navig
   return (
     <section aria-labelledby="s1" className="panel">
       <h2 id="s1" className="bar"><span className="step">A</span>Anomalies detected
-        <span className="bar-actions"><AboutButton navigate={navigate} /><CloseButton navigate={navigate} /></span>
+        <span className="bar-actions"><CloseButton navigate={navigate} /></span>
       </h2>
       <div className="pad">
         <div className="inline strong"><PriorityIcon p={d.priority} size={20} /><span className={d.priority}>{d.priority === "high" ? "High priority" : "Medium priority"}</span><span className="muted regular">Plant {d.plant_code}</span></div>

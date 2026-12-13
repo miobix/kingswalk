@@ -50,6 +50,15 @@ def test_alarm_list_carries_the_latest_triage(client):
     assert client.get("/alarms", params={"plant": "nope"}).json() == []
 
 
+def test_alarm_list_leaves_out_eval_cases_unless_asked(client, conn):  # noqa: F811
+    from kingswalk import agent_eval
+    assert api.EVAL_PLANT == agent_eval.PLANT
+    conn.execute("UPDATE alarm SET plant_id = %s WHERE alarm_id = 'det-1'", (api.EVAL_PLANT,))
+    assert "det-1" not in {a["alarm_id"] for a in client.get("/alarms").json()}
+    assert "det-1" in {a["alarm_id"] for a in client.get("/alarms", params={"eval_cases": True}).json()}
+    assert [a["alarm_id"] for a in client.get("/alarms", params={"plant": api.EVAL_PLANT}).json()] == ["det-1"]
+
+
 def test_plant_codes_are_short_stable_and_differ_per_run(client):
     a = client.get("/alarms/det-1").json()
     assert a["plant_code"] == api.plant_code(a["plant_id"], a["run_id"]) and len(a["plant_code"]) == 4
