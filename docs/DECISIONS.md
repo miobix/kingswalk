@@ -1938,3 +1938,20 @@ their own).
   FEATURES screenshots) rides the cycle 4 end PR. An exception to "docs ride the current unit's PR", taken so the
   going-public record and README fixes reach main now.
 
+## 2026-12-14 Cycle 4 end: demo tour, two console fixes found by it
+- **Tour:** README and README.ko get "Tour of the demo" after "What happens to an alarm" (linked from the demo
+  paragraph): 6 screenshots of the built demo (start, an open alarm, classifier and agent, procedures, the deliberate
+  miss, the flood at 60x), English and Korean shots (`docs/img/demo-*.png`, 1.48 MB). Captions checked against the
+  recordings: the miss is plant AF2E, fault 1 (pick rule slot 10); 186 of the 198 flood alarms carry an explanation,
+  the 8 picks none. FEATURES (and .ko) show the diagram, procedures and answers in their sections.
+- **Fix: raw node id in the diagram legend.** For a sensor the console traced "its vessel" as the first node one hop
+  downstream; for level sensors with a controller that was the controller (`Lines feeding the cTRL8, which XMEAS(15)
+  measures`, nothing drawn). Now the hop-1 node that is a unit. The recorder records every hop-1 node, so a
+  re-recording covers either choice; current recordings already held the units (browser test: every alarm opens).
+  Guarded by the browser test (no `CTRL` in a legend); mutation: the old line fails it at the first alarm.
+- **Fix: trend axis labels overlapped** ("change began 27 min ago" over "latest data") when the alarm sits near the
+  end of the trend; "change began" now has its own line, in both trend views.
+- **The name** (README, both languages): Kingsport, Tennessee, from Downs and Vogel's affiliation (Eastman Chemical
+  Company, Kingsport, TN; Computers and Chemical Engineering 17(3), 1993, checked); EulerWalk named as the project this
+  continues, linked once public.
+

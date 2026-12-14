@@ -10,7 +10,8 @@ on one machine, the language model included; no paid model API is used.
 
 **Demo: [miobix.github.io/kingswalk](https://miobix.github.io/kingswalk/)**, in English or Korean. It is recorded
 from real runs and nothing in it is live: 8 hand-picked alarms from the benchmark data (one of them a case the system
-gets wrong) and a replay of 100 plants that alarm at once (198 alarms).
+gets wrong) and a replay of 100 plants that alarm at once (198 alarms). The [tour](#tour-of-the-demo) below shows
+what each part of it is.
 
 Work in progress, built in units; `docs/STATUS.md` says where it stands.
 
@@ -35,6 +36,46 @@ the explanation, the agent and the procedures.
 Postgres and calls the models would give the same answers (inside the cluster, live triage equals the batch run on
 every tune case). The streaming, serving, Kubernetes, release and monitoring parts were added on purpose, one per
 cycle, to practise building and running them, and each is measured as if it mattered.
+
+## Tour of the demo
+The demo opens on **Highlights**: the 8 hand-picked alarms, plus the flood's alarms as they arrive on a replay clock
+(Pause, Restart, speed). Open alarms are listed on the left, most urgent first; the plant overview shows which units
+have them. **View** switches to the hand-picked cases alone or to the whole flood, **Show every alarm** lists all of
+them instead of the first few, and the buttons on the right switch the language.
+
+![The demo on first load: the demo bar, the alarm list and the plant overview](docs/img/demo-start.png)
+
+Select an alarm to open it. **A** places it on the plant diagram: the signals the detector flagged are ringed, and
+the lines feeding the unit its main signal measures are drawn in blue. **B** shows those signals' trends; the shaded
+band runs from when the change began to the alarm. Here, plant F0EB: three signals moved together in a way normal
+operation does not explain, though none left its normal range on its own.
+
+![An open alarm: the plant diagram with the flagged signals, and their trends](docs/img/demo-alarm.png)
+
+**C** gives the fault classifier's answer, here fault 5 (a step in the condenser cooling water inlet temperature), and
+the agent's own answer: the same fault, where it thinks the fault starts and the procedures it picked. The 8
+hand-picked alarms have no language model explanation (they were recorded without the GPU); 186 of the flood's 198
+alarms have one, with the signals it names numbered on the diagram.
+
+![The classifier's and the agent's answers for the same alarm](docs/img/demo-answer.png)
+
+**D** lists the alarm response procedures, first for the alarm's own signals, then for the signals upstream that moved
+most. Each was written in advance for one signal moving in one direction, like a page of an alarm response manual;
+**Open** shows the whole record.
+
+![Response procedures for the alarm's signals and the signals upstream](docs/img/demo-procedures.png)
+
+One pick is a deliberate miss: plant AF2E, fault 1. The classifier and the agent both name the fault, but none of
+the three procedures the agent picked is the one that applies. It is in the demo because this happens: the right
+procedure is among the agent's first three for about 3 alarms in 4 ([Alarm procedures](docs/FEATURES.md#alarm-procedures)).
+
+![The deliberate miss: the right fault, the wrong procedures](docs/img/demo-miss.png)
+
+**Flood replay** plays 100 simulated plants that alarm within the same 13 minutes, 198 alarms in all. By default the
+list keeps the first 4 HIGH and 6 MEDIUM alarms to arrive; here, at 60 times speed and 10 minutes in, the reactor has
+four plants close to their pressure trip.
+
+![The flood replay at 60 times speed: four HIGH alarms on the reactor](docs/img/demo-flood.png)
 
 ## Run it
 **Needs:** Docker with Compose. For explanations and the agent, an NVIDIA GPU with 8 GB. For the tests and the
@@ -126,6 +167,12 @@ and scored once at the end.
 ## Data
 Uses the Tennessee Eastman Process (Downs and Vogel, 1993), the Braatz group's closed-loop simulator code, and the
 Rieth et al. (2017) simulation runs (public domain dedication). Full citations in `docs/DATA.md`.
+
+## The name
+Named after Kingsport, Tennessee: Downs and Vogel of Eastman Chemical Company, Kingsport, published the Tennessee
+Eastman process in 1993 (its chemicals left unnamed, A to H). *Walk* for the walk along the plant graph each alarm
+gets, and after EulerWalk, the project KingsWalk continues: EulerWalk stopped for lack of usable data, so KingsWalk
+started from public data, the Tennessee Eastman benchmark, and built the idea around it.
 
 ## Licence
 MIT.

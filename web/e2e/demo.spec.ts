@@ -25,6 +25,7 @@ test("every alarm opens with all its recorded keys", async ({ page }) => {
       await expect(page.getByText(/Loading the (alarm|trends)\./)).toHaveCount(0);
       await page.waitForLoadState("networkidle");
       expect(errors, `${id} ${query}`).toEqual([]);
+      await expect(page.locator(".legend").first(), `${id}: raw graph id in the legend`).not.toContainText(/CTRL/i);
     }
   }
 });

@@ -270,7 +270,7 @@ function SectionA({ d, plant, navigate, data }: { d: Detail; plant: Plant; navig
   const inside = d.signals.filter((t) => !out.includes(t));
   const traced = trend ? key : null;
   const g1 = useFetch<GraphNode>(traced ? `/graph/${encodeURIComponent(traced)}` : null).data;
-  const sensed = g1 && !g1.up.nodes.length ? g1.down.nodes.find((n) => n.hops === 1)?.id ?? null : null; // a sensor: trace its vessel
+  const sensed = g1 && !g1.up.nodes.length ? g1.down.nodes.find((n) => n.hops === 1 && n.id in UNIT_NAME)?.id ?? null : null; // a sensor: trace its vessel
   const g2 = useFetch<GraphNode>(sensed ? `/graph/${encodeURIComponent(sensed)}` : null).data;
   const anchor = sensed ?? traced, graph = sensed ? g2 : g1;
   const named = (ts: string[]) => listText(ts.map((t) => `${lower(name(t))} ${t}`), tr);

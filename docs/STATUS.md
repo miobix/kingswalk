@@ -9,16 +9,9 @@ build:demo`), checked in a browser in CI (`demo-browser`) and against the live s
 publishes the tested demo from main. README and `docs/FEATURES.md`, each with a Korean version.
 Fresh-clone walk of the README done (2026-12-14): every step worked; timings added.
 
-**To do (in the cycle 4 end PR):** a "Tour of the demo" section in the README (and `README.ko.md`), just before
-the demo link is followed: about 5 captioned screenshots for a first-time visitor (where to start, an open alarm with
-diagram and trends, classifier against explanation, procedures, the flood replay and its clock, which pick is the
-deliberate miss). Screenshots also where `docs/FEATURES.md` describes those parts.
-README additions (README.ko the same), in this PR:
-- Name: after Kingsport, Tennessee, where Downs and Vogel (Eastman Chemical Company) published the process (1993;
-  the chemicals are unnamed, A to H); *walk* for the walk along the plant graph each alarm gets, and after EulerWalk.
-- EulerWalk: KingsWalk continues it; EulerWalk stopped for lack of usable data, so this project started from public
-  data (the TEP benchmark) and built the idea around it. Link only once EulerWalk is public (check before writing).
-- The Scope paragraph stays as it is.
+Demo tour in README and README.ko (6 captioned screenshots, `docs/img/demo-*`), 3 of them in FEATURES; the name and
+EulerWalk paragraph added. **To do:** link EulerWalk in both READMEs once that repo is public (it is private now).
+Cycle 4 end, still to do in this PR: held-out read, the one-time sealed read, hardening pass, doc roll-up.
 
 Built: unit 20 (the alarm console at 127.0.0.1:8020/: alarms by priority, the plant P&ID with the alarm's signals,
 trends, classifier, explanation and an on-demand agent, response procedures, an about page; plant diagrams drawn from

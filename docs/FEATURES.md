@@ -265,6 +265,8 @@ all 1,690 cases, and the first answer to a HIGH alarm took 2.6 s (95th percentil
 percentile 73 s against 23 s), which is still open.
 
 ## Plant graph
+![The console's plant diagram for one alarm: the flagged signals ringed, the lines feeding the stripper traced from the graph](img/demo-alarm.png)
+
 The plant is stored as a graph in Postgres (`data/plant_graph.json`): the five units, every valve and sensor under
 the names alarms use (`XMEAS(9)`, `XMV(10)`), and the 20 control loops. It was drawn from the published flowsheet and
 is tested against the simulator's own model and controller code. Load it and walk it upstream or downstream from any
@@ -280,6 +282,8 @@ move the reactor cooling water valve. A published DEXPI model of the plant is us
 committed (`docs/DATA.md`): `.venv\Scripts\python -m kingswalk.dexpi fetch` downloads it into `data/raw/dexpi/`.
 
 ## Alarm procedures
+![Procedures for one alarm in the console: the alarm's own signals first, then the signals upstream that moved most](img/demo-procedures.png)
+
 `procedures/` holds 104 alarm response records, one per signal and direction (`ARR-XMEAS(9)-HI`: likely causes, what
 happens if it persists, what the operator checks and does), and 104 other plant procedures (startup, shutdown,
 maintenance, normal changes). They were written by an agent with no file or web access, from a short plant brief and
@@ -316,6 +320,8 @@ Ranking by movement is the gain (0.40 to 0.72). The graph adds 3 cases of 240 on
 (95% interval -0.013 to +0.042), so the plant graph's contribution here is not shown.
 
 ## Triage agent
+![The classifier's and the agent's answers for one alarm in the console](img/demo-answer.png)
+
 An agent triages one alarm with five tools served over MCP: walk the plant graph, look up the alarm, find its
 procedures, ask the fault specialist, summarise signal trends. It runs on the local LLM with
 at most 6 tool calls and ends with the fault, the procedure records and the unit where the fault starts, naming the
