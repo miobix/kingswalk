@@ -100,7 +100,7 @@ first every session, if present.
   `web/public-demo/demo/` (`dev:demo` serves it). Recording: a scratch database (never compose's: eval alarms must keep
   0 triage rows), `agent_eval load --split tune` and `scripts/load_picks.py` there, then a tools server and API on
   8022/8023 against it and `python -m kingswalk.record scenario|plant|index`; the flood itself runs in compose under a
-  fresh tag (`flood-read` skill) and its rows are copied to the scratch database first. Recordings go through
+  fresh tag (`flood-read` skill) and `scripts/copy_flood.py TAG` copies its rows to the scratch database first. Recordings go through
   `write_once`: delete a file to re-record it. `KINGSWALK_WRITE_FIXTURE=1 pytest tests/test_record.py` rewrites
   `web/test/fixture/`. `python -m kingswalk.demo_picks --tag t3` is the pick rule applied.
 - Deps: edit `requirements*.in`, then `pip-compile --allow-unsafe --generate-hashes --strip-extras` to the matching
