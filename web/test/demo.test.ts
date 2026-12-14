@@ -7,7 +7,7 @@ import { explanationBlock } from "../src/names";
 const read = async (path: string) => JSON.parse(readFileSync(`test/fixture/${path.replace("demo/", "")}`, "utf-8"));
 let demo: Demo;
 const ids = (xs: { public_id: string }[]) => xs.map((a) => a.public_id).sort();
-const D1 = "89A0-103-D", D2 = "89A0-106-P", D3 = "89A0-111-D", P1 = "30B2-103-D", P2 = "30B2-107-P";
+const D1 = "89A0F3FA-103-D", D2 = "89A0F3FA-106-P", D3 = "89A0F3FA-111-D", P1 = "30B2F21B-103-D", P2 = "30B2F21B-107-P";
 
 describe("the recording as the API", () => {
   it("loads every scenario the index lists", async () => {

@@ -79,17 +79,17 @@ def tools_target():
     return TOOLS_URL
 
 
-def plant_code(plant_id: str, run_id: str) -> str:
-    """What the console shows for a plant: raw ids can spell the fault (rieth-f04-r416)."""
-    return hashlib.sha256(f"{plant_id}/{run_id}".encode()).hexdigest()[:4].upper()
+def plant_code(plant_id: str, run_id: str, n: int = 4) -> str:
+    """What the console shows for a plant (n=4; 8 in alarm URLs): raw ids can spell the fault (rieth-f04-r416)."""
+    return hashlib.sha256(f"{plant_id}/{run_id}".encode()).hexdigest()[:n].upper()
 
 
 def coded(row: dict) -> dict:
-    code = plant_code(row["plant_id"], row["run_id"])
-    return {**row, "plant_code": code, "public_id": f"{code}-{row['raised_sample']}-{row['source'][0].upper()}"}
+    url = plant_code(row["plant_id"], row["run_id"], 8)
+    return {**row, "plant_code": url[:4], "public_id": f"{url}-{row['raised_sample']}-{row['source'][0].upper()}"}
 
 
-SHORT_ID = re.compile(r"([0-9A-F]{4})-(\d+)-([A-Z])")
+SHORT_ID = re.compile(r"([0-9A-F]{8})-(\d+)-([A-Z])")
 
 
 def alarm_key(conn, ref: str) -> str:
@@ -100,7 +100,7 @@ def alarm_key(conn, ref: str) -> str:
         return ref
     rows = conn.execute("SELECT alarm_id, plant_id, run_id FROM alarm WHERE raised_sample = %s "
                         "AND upper(left(source, 1)) = %s", (int(m[2]), m[3])).fetchall()
-    hits = [r["alarm_id"] for r in rows if plant_code(r["plant_id"], r["run_id"]) == m[1]]
+    hits = [r["alarm_id"] for r in rows if plant_code(r["plant_id"], r["run_id"], 8) == m[1]]
     if len(hits) > 1:
         raise HTTPException(409, f"{ref} names {len(hits)} alarms")
     return hits[0] if hits else ref

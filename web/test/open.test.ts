@@ -9,7 +9,7 @@ let demo: Demo;
 beforeAll(async () => {
   demo = await loadDemo(read);
 });
-const D1 = "89A0-103-D", D3 = "89A0-111-D", P2 = "30B2-107-P";
+const D1 = "89A0F3FA-103-D", D3 = "89A0F3FA-111-D", P2 = "30B2F21B-107-P";
 const idsAt = (t: number) => new Set(alarmsAt(demo, "flood", t, true).map((a) => a.public_id));
 const triage = (id: string) => (answer(demo, `/alarms/${id}`) as { triage: Triage[] }).triage;
 

@@ -5,8 +5,7 @@
 In progress, unit 21 (recorded demo): alarm URLs are plant code + raised sample + source letter; the 8 hand-picked
 cases and the 100-plant flood are recorded to static JSON (`kingswalk.record`, `web/public-demo/demo/`), and the console
 builds as a static page that reads them (`npm run build:demo`: view picker, flood replay clock, read-only, Korean labels
-and about page). Browser test in CI done (`demo-browser`). Not yet: Pages hosting, README and features page with Korean counterparts;
-what the pick rule says the page shows (the rule, qualified count per slot, headline tune scores, link to results).
+and about page). Browser test in CI done (`demo-browser`). Not yet: Pages hosting, README and features page with Korean counterparts.
 
 Built: unit 20 (the alarm console at 127.0.0.1:8020/: alarms by priority, the plant P&ID with the alarm's signals,
 trends, classifier, explanation and an on-demand agent, response procedures, an about page; plant diagrams drawn from

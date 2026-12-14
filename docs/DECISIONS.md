@@ -1816,3 +1816,19 @@ their own).
 - **Checked by mutation:** one graph node removed from the built `flood.json`: the full-list pass failed on alarm
   `7D32-165-D` with `not in the recording: /graph/COMPRESSOR`; restored, 3 of 3 pass. The default list does not touch
   that node. The flood recording holds 198 alarms (10 default), the picks 8.
+
+## 2026-12-14 Unit 21: review fixes (user)
+- **Alarm URLs use an 8-hex plant code; the page still shows 4.** The 4-hex code was not unique enough to be part of a
+  key: on compose's database (11,154 alarms, 8,249 plant runs) 468 runs share a 4-hex code and 32 URLs named two
+  alarms (65 alarms), which the API refused with 409, so the live console listed alarms it could not open. With 8 hex:
+  0 shared codes, 0 ambiguous URLs on the same rows. The 409 stays for what remains. Test: two runs found to share the
+  shown code keep separate URLs that each open their own alarm.
+- **Recordings redone** for the new ids (scratch database rebuilt with `copy_flood.py demo-flood-1`, `agent_eval load
+  --split tune`, `load_picks.py`; same record commands). Checked against the previous files with each new id mapped
+  back to the old one through the stored alarm id: plant, flood and index identical; picks differ only in `stored_at`
+  (the 8 triage and alarm rows are reloaded each time; order unchanged). flood.json 2,761,587 bytes, picks.json 131,192.
+- **The page does not show the pick rule** (rule, qualified count per slot, headline tune scores, link to results),
+  replacing that line of the 2026-12-14 rule entry: the console carries enough already. The rule and its result stay in
+  this log and `results/demo-picks-tune-t3.json`.
+- **The recorder stops if `/alarms` returns its 1,000-row cap** (newest first, so the oldest would be dropped silently).
+

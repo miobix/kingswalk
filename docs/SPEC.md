@@ -828,8 +828,8 @@
   every alarm; HIGH retrieval cases.
 
 ## 24. Unit 21: recorded demo (built so far)
-- **Alarm URLs:** `/alarm/<plant code>-<raised sample>-<source letter>` (for example `77EE-906-P`; D detector, P
-  pretrip). Every alarm row carries `public_id`; `GET /alarms/{ref}` and `POST /alarms/{ref}/agent` resolve it (409 if
+- **Alarm URLs:** `/alarm/<8-hex plant code>-<raised sample>-<source letter>` (for example `AF2EC3D0-164-D`; D
+  detector, P pretrip). The page shows the code's first 4 characters as the plant. Every alarm row carries `public_id`; `GET /alarms/{ref}` and `POST /alarms/{ref}/agent` resolve it (409 if
   it names two alarms, 404 if none) and still accept the stored id. Plant and run ids no longer appear in a page URL.
 - **The 10 demo scenarios:** the picking rule is in DECISIONS (2026-12-14), written before any pick.
   `python -m kingswalk.demo_picks --tag t3` applies it to the tune answers and writes
@@ -844,9 +844,9 @@
   plus the tags their explanations name) rounded to 4 decimals. A flood scenario also holds `events`
   (`{t, public_id}` per alarm) and the default list (first 4 HIGH and 6 MEDIUM by raise time). Every plant and run id is
   replaced by a hash-derived stand-in, in text, keys and hrefs. Files go through `write_once`.
-- **Recordings:** `picks.json` 131,064 bytes (25,146 gzipped): the 8 picks, each with the specialist's label and the t3
+- **Recordings:** `picks.json` 131,192 bytes (25,200 gzipped): the 8 picks, each with the specialist's label and the t3
   tune agent answer stored as triage rows on a scratch database (`scripts/load_picks.py`; never compose's, because the
-  agent's alarm tool reads triage rows). `flood.json` 2,758,379 bytes (613,569 gzipped): the fixed 100-plant flood
+  agent's alarm tool reads triage rows). `flood.json` 2,761,587 bytes (614,337 gzipped): the fixed 100-plant flood
   (tag `demo-flood-1`, seeds 101 to 200, 480 samples, 922 s at 100x, vLLM RedHatAI/Qwen3.5-4B-quantized.w4a16): 198
   alarms (95 high, 103 medium), 186 explanations, 12 shed ("queue full"; none on deadline, eviction or breaker). The
   trends around the picks come from the Rieth dataset (public domain dedication, DATA.md).
