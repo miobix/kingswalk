@@ -827,7 +827,7 @@
   faults switched on or off mid-run and setpoint changes (the simulator reads its fault table once); the agent on
   every alarm; HIGH retrieval cases.
 
-## 24. Unit 21: recorded demo (built so far)
+## 24. Unit 21: recorded demo
 - **Alarm URLs:** `/alarm/<8-hex plant code>-<raised sample>-<source letter>` (for example `AF2EC3D0-164-D`; D
   detector, P pretrip). The page shows the code's first 4 characters as the plant. Every alarm row carries `public_id`; `GET /alarms/{ref}` and `POST /alarms/{ref}/agent` resolve it (409 if
   it names two alarms, 404 if none) and still accept the stored id. Plant and run ids no longer appear in a page URL.

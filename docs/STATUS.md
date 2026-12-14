@@ -1,13 +1,13 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 21 in progress on branch `unit-21-demo`, draft PR #26. Unit 20 merged (PR #25, 2026-12-13).
+**Phase:** unit 21 on branch `unit-21-demo`, PR #26 open (ready for review). Unit 20 merged (PR #25, 2026-12-13).
 
-In progress, unit 21 (recorded demo): the 8 hand-picked cases and the 100-plant flood recorded to static JSON
+Unit 21 (recorded demo): the 8 hand-picked cases and the 100-plant flood recorded to static JSON
 (`kingswalk.record`, `web/public-demo/demo/`); the console builds as a static page that reads them (`npm run
 build:demo`: view picker, flood replay clock, read-only, Korean labels and about page), checked in a browser in CI
 (`demo-browser`). README (what it does, demo link, run steps, short results table) and `docs/FEATURES.md` (detailed
 results), each with a Korean version. CI's `pages` job publishes the tested demo from main.
-Left, in order: PR out of draft and merged; pre-flip check (new commits, PR texts #1-26, CI logs); repo public and
+Left after the merge, in order: pre-flip check (new commits, PR texts #1-26, CI logs); repo public and
 Pages source set (user); branch protection ruleset on main; first Pages deploy (rerun the failed `pages` job), browser
 test against the live URL, Korean anchor links clicked on github.com; fresh-clone check of the README.
 
@@ -51,4 +51,4 @@ benchmark, fault specialist, gate G1).
   would exceed the 20 Gi PVC); a TTL on the Rollout's gate/share Jobs; prune old `kingswalk-triage:<tag>` images; raise
   Postgres `max_wal_size`; compose services that crash on a cold start wait for their dependencies.
 
-**Next:** finish unit 21 (the steps above), then the cycle 4 end.
+**Next:** after the steps above and the screenshots, the cycle 4 end (unit 21 closes cycle 4).
