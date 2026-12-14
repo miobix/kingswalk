@@ -10,9 +10,10 @@ build:demo`), checked in a browser in CI (`demo-browser`) and against the live s
 publishes the tested demo from main. README and `docs/FEATURES.md`, each with a Korean version.
 Left: the fresh-clone walk of the README (the unit's done-check).
 
-**To do (next, after the unit's PR):** screenshots of the demo in the README and in `docs/FEATURES.md` (and the Korean
-pages): an open alarm (diagram, trends, classifier, explanation, procedures), the flood replay, the agent's answer. The
-text alone is hard to follow; each picture goes where the text describes that part.
+**To do (next, after the unit's PR):** a "Tour of the demo" section in the README (and `README.ko.md`), just before
+the demo link is followed: about 5 captioned screenshots for a first-time visitor (where to start, an open alarm with
+diagram and trends, classifier against explanation, procedures, the flood replay and its clock, which pick is the
+deliberate miss). Screenshots also where `docs/FEATURES.md` describes those parts.
 
 Built: unit 20 (the alarm console at 127.0.0.1:8020/: alarms by priority, the plant P&ID with the alarm's signals,
 trends, classifier, explanation and an on-demand agent, response procedures, an about page; plant diagrams drawn from

@@ -1910,3 +1910,13 @@ their own).
   required status checks are expected.`), main unchanged at 55a121d. Renaming or adding a CI job means updating the
   ruleset in the same PR.
 
+## 2026-12-14 Unit 21: no how-to-use doc; a demo tour in the README (user)
+- **Problem:** a visitor with no context reads the README, opens the demo, cannot tell what it shows, and leaves.
+- **Decided:** no separate how-to-use document. The README gets a "Tour of the demo" section with about 5 captioned
+  screenshots (where to start, an open alarm, classifier against explanation, procedures, the flood replay and its
+  clock, the deliberate miss), read before the visitor follows the demo link; `README.ko.md` the same.
+- **Against a separate doc:** it sits in the repo, away from both the README the visitor reads first and the page
+  they open; it would repeat the README and FEATURES, and in two languages it is two more docs to keep in step.
+- **Not decided:** a short "what you're looking at" box inside the demo itself, for visitors who open the demo
+  without reading the README.
+
