@@ -1,5 +1,7 @@
 # KingsWalk
 
+[한국어](README.ko.md)
+
 KingsWalk watches a chemical plant and handles its alarms the way an operator's alarm console would. It notices
 when the plant's signals leave normal operation and raises an alarm, names the fault most likely behind it, explains
 in plain words why the signals point there, and opens the response procedures to follow. The plant is the Tennessee

@@ -1,5 +1,7 @@
 # KingsWalk: how it works and how well
 
+[한국어](FEATURES.ko.md)
+
 What each part of KingsWalk does, what was measured and how to rerun it. The README says what KingsWalk is and how
 to start it; `docs/SPEC.md` is the full contract and `docs/DECISIONS.md` says why each choice was made. Commands are
 for Windows, as in the README.

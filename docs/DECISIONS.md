@@ -1865,3 +1865,16 @@ their own).
 - **Quickstart** is the sequence CI's compose job proves (fault 6, seed 3, 200 samples); run once by hand against the
   stack: 2 s for the run, all 6 classifier answers stored by 4 s, HIGH alarm on XMEAS(7). Rows deleted after.
 
+## 2026-12-14 Unit 21: Korean README and features page
+- **`README.ko.md` and `docs/FEATURES.ko.md`**, translated from the final English, each opening with the AI-assisted
+  line (no Korean reviewer; English is authoritative) and a link back; the English pages link to them. Terms follow
+  the console's `ko.ts` (경보, 결함, 분류기, 대응 절차, 에이전트). Code, commands, ids, split names (tune, confirm) and
+  alarm levels (HIGH, MEDIUM) stay as in English; only `#` comments in code blocks are translated.
+- **Checked by script against the English:** every code line identical apart from comments (17 and 32 lines), every
+  number in the English present in the Korean, no em dashes, every anchor link resolves to a heading. The anchors use
+  GitHub's slug rule as reimplemented here; GitHub's markdown API does not emit heading ids, so the links are clicked
+  once on github.com after the repo is public. One mistranslation found by reading and fixed (the agent beats the
+  single LLM call, not the reverse).
+- **The live console stays English only** (only the static demo sets a language); `README.ko.md` says so, and quotes
+  the console's English button label.
+
