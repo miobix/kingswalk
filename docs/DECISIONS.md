@@ -1844,3 +1844,14 @@ their own).
 - **Read and left as is:** the static page's loading and error lines are English only (shown for a moment, or only
   when the recording fails to load); `DemoBar` gets a `shown` prop it does not use.
 
+## 2026-12-14 Unit 21: history audit before going public (side-agent note)
+- **Going public shows every past commit, not only the tree,** so the whole history was searched (175 commits, all
+  refs), not only the files at HEAD. Found nothing to remove; history stays as it is.
+- **Checked:** added and removed lines in every commit for the owner's email and surname, local user paths
+  (`C:\Users`, `C:/Users`, `/c/Users`), `personal_notes/` content, tokens (GitHub, Hugging Face, OpenAI-style keys,
+  private keys), and personal-life words. Every hit was technical: `/health` endpoints and probes, a Kafka
+  `resume()`, the Korean labels; one `AppData` line is draw.io's default install path under `Path.home()`, with no
+  user name in it. Files ever committed but gone from HEAD: two k8s autoscale manifests (technical).
+- **Author fields:** 149 commits by the noreply address under the account name; 26 (merges and one web edit made on
+  GitHub) carry the account's display name with the same noreply address. Nothing else identifies the owner.
+
