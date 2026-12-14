@@ -1,7 +1,7 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 21 merged (PR #26, 2026-12-14); repo public; demo live at https://miobix.github.io/kingswalk/;
-`main` protected (ruleset `main`). PR for `unit-21-public` open: live-test support, the going-public record, README fixes from the fresh-clone walk.
+**Phase:** cycle 4 end on branch `cycle-4-end` (unit 21, the last unit of cycle 4, merged in PRs #26 and #27);
+repo public, demo live at https://miobix.github.io/kingswalk/, `main` protected (ruleset `main`).
 
 Unit 21 (recorded demo): the 8 hand-picked cases and the 100-plant flood recorded to static JSON
 (`kingswalk.record`, `web/public-demo/demo/`); the console builds as a static page that reads them (`npm run
@@ -13,6 +13,12 @@ Fresh-clone walk of the README done (2026-12-14): every step worked; timings add
 the demo link is followed: about 5 captioned screenshots for a first-time visitor (where to start, an open alarm with
 diagram and trends, classifier against explanation, procedures, the flood replay and its clock, which pick is the
 deliberate miss). Screenshots also where `docs/FEATURES.md` describes those parts.
+README additions (README.ko the same), in this PR:
+- Name: after Kingsport, Tennessee, where Downs and Vogel (Eastman Chemical Company) published the process (1993;
+  the chemicals are unnamed, A to H); *walk* for the walk along the plant graph each alarm gets, and after EulerWalk.
+- EulerWalk: KingsWalk continues it; EulerWalk stopped for lack of usable data, so this project started from public
+  data (the TEP benchmark) and built the idea around it. Link only once EulerWalk is public (check before writing).
+- The Scope paragraph stays as it is.
 
 Built: unit 20 (the alarm console at 127.0.0.1:8020/: alarms by priority, the plant P&ID with the alarm's signals,
 trends, classifier, explanation and an on-demand agent, response procedures, an about page; plant diagrams drawn from
