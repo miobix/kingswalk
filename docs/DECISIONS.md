@@ -1878,3 +1878,14 @@ their own).
 - **The live console stays English only** (only the static demo sets a language); `README.ko.md` says so, and quotes
   the console's English button label.
 
+## 2026-12-14 Unit 21: Pages deploy inside CI, screenshots as a to-do (user)
+- **The demo deploys from CI's own tested build:** `demo-browser` uploads `web/dist-demo` on pushes to main, and a
+  `pages` job deploys it after all six jobs pass. Rejected: a separate Pages workflow, which would build the demo a
+  second time and could publish a build the browser test never saw. `configure-pages` left out (the build already
+  uses relative paths). Actions pinned by SHA: upload-pages-artifact v5.0.0, deploy-pages v5.0.1. actionlint 1.7.7:
+  no finding on the new lines (three older SC2034 warnings on unused loop counters in `compose`).
+- **First deploy:** Pages cannot be turned on while the repo is private on this plan, so the `pages` job of the merge
+  run fails; after the flip and Settings > Pages > Source: GitHub Actions, that job is rerun.
+- **README and features page get screenshots of the demo** (user: text alone is hard to follow), as the first step
+  after this unit's PR; listed in STATUS.
+

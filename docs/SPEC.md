@@ -872,3 +872,7 @@
   and the about link stays inside the page, (4) checks the Korean toggle sets `lang`, the address and the labels.
   Locally, `npx playwright install chromium` once. Checked by deleting a graph node from the built file: the test fails
   on `not in the recording: /graph/COMPRESSOR`.
+- **Hosting:** GitHub Pages at https://miobix.github.io/kingswalk/, from CI: on a push to main, `demo-browser` uploads
+  the `dist-demo` it has just tested (`actions/upload-pages-artifact`), and the `pages` job (`needs` all six other
+  jobs; `pages: write`, `id-token: write`; environment `github-pages`) deploys it with `actions/deploy-pages`. No
+  separate build; relative paths and hash routes, so no Pages configuration step and no 404 page.

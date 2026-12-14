@@ -1,12 +1,19 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 21 in progress on branch `unit-21-demo` (no PR yet). Unit 20 merged (PR #25, 2026-12-13).
+**Phase:** unit 21 in progress on branch `unit-21-demo`, draft PR #26. Unit 20 merged (PR #25, 2026-12-13).
 
-In progress, unit 21 (recorded demo): alarm URLs are plant code + raised sample + source letter; the 8 hand-picked
-cases and the 100-plant flood are recorded to static JSON (`kingswalk.record`, `web/public-demo/demo/`), and the console
-builds as a static page that reads them (`npm run build:demo`: view picker, flood replay clock, read-only, Korean labels
-and about page). Browser test in CI done (`demo-browser`). README (what it does, demo link, run steps, short results table) and `docs/FEATURES.md` (the detailed results,
-moved from the README) written in English, with Korean versions (`README.ko.md`, `docs/FEATURES.ko.md`). Not yet: the Pages workflow and hosting.
+In progress, unit 21 (recorded demo): the 8 hand-picked cases and the 100-plant flood recorded to static JSON
+(`kingswalk.record`, `web/public-demo/demo/`); the console builds as a static page that reads them (`npm run
+build:demo`: view picker, flood replay clock, read-only, Korean labels and about page), checked in a browser in CI
+(`demo-browser`). README (what it does, demo link, run steps, short results table) and `docs/FEATURES.md` (detailed
+results), each with a Korean version. CI's `pages` job publishes the tested demo from main.
+Left, in order: PR out of draft and merged; pre-flip check (new commits, PR texts #1-26, CI logs); repo public and
+Pages source set (user); branch protection ruleset on main; first Pages deploy (rerun the failed `pages` job), browser
+test against the live URL, Korean anchor links clicked on github.com; fresh-clone check of the README.
+
+**To do (next, after the unit's PR):** screenshots of the demo in the README and in `docs/FEATURES.md` (and the Korean
+pages): an open alarm (diagram, trends, classifier, explanation, procedures), the flood replay, the agent's answer. The
+text alone is hard to follow; each picture goes where the text describes that part.
 
 Built: unit 20 (the alarm console at 127.0.0.1:8020/: alarms by priority, the plant P&ID with the alarm's signals,
 trends, classifier, explanation and an on-demand agent, response procedures, an about page; plant diagrams drawn from
