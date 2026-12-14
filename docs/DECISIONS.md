@@ -1771,3 +1771,23 @@ their own).
   The flood is our own simulator's output.
 - **Ids:** the recorder replaces every plant and run id with a hash-derived stand-in (whole-token, in text, keys and
   hrefs), because raw run ids can spell the fault (rieth-f04-r416); the plant code and the page URL are unchanged.
+
+## 2026-12-14 Unit 21: the flood recording for the demo (settings before the run)
+- **Not a logged read:** nothing from it is scored or claimed. It records the fixed 100-plant flood (seeds 101 to 200,
+  480 samples, three faults per plant) so the demo can replay it. Tag `demo-flood-1`, fresh. Stack in flood mode:
+  `KINGSWALK_SPEED=100`, LLM on in triage (compose's vLLM, the pinned model), published at 100x. The compose database
+  keeps the run under that tag (deletable by run id); the recorder reads a scratch copy, so the recording never
+  touches compose's alarm or triage rows. Any number the page shows from it is read from the page's own data.
+
+## 2026-12-14 Unit 21: the demo recordings, as recorded
+- **First flood recording 9.7 MB (2.9 MB gzipped), 78% of it trends (all 52 signals per run).** Trimmed with the user's
+  OK: a run's trend holds only the signals the console can draw (the alarms' own signals plus the tags their explanations
+  name; the page cannot ask for others), and events are `{t, public_id}` for alarms only (the page never reads triage
+  events). Result: flood.json 2,758,379 bytes (613,569 gzipped), picks.json 131,064 (25,146 gzipped). Recheck over
+  every alarm: its trend tags, graph nodes, own and cited procedures are all in the file (no gaps); the Playwright test
+  is the check that opens them in the page. Old files deleted before re-recording (`write_once` refuses a different file).
+- **Flood `demo-flood-1`** (100 plants, 48,000 samples, 922 s at 100x, vLLM RedHatAI/Qwen3.5-4B-quantized.w4a16): 198
+  alarms (95 high, 103 medium), 594 specialist rows, 186 explanations, 12 shed ("queue full"; none on deadline, eviction
+  or breaker). Not scored. The 12 alarms show "skipped because the explanation queue was full", not "model was off".
+- **Picks:** the specialist row and the t3 tune agent answer stored on a scratch database (compose's eval alarms keep 0
+  triage rows: the agent's alarm tool reads them). The picks show the agent's answer and no explanation block.
