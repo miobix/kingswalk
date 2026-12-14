@@ -1791,3 +1791,17 @@ their own).
   or breaker). Not scored. The 12 alarms show "skipped because the explanation queue was full", not "model was off".
 - **Picks:** the specialist row and the t3 tune agent answer stored on a scratch database (compose's eval alarms keep 0
   triage rows: the agent's alarm tool reads them). The picks show the agent's answer and no explanation block.
+
+## 2026-12-14 Unit 21: scope (recorded demo, public polish)
+- **What:** a static recorded demo (GitHub Pages) of the console: the 8 hand-picked cases and a 100-plant flood replay,
+  read from JSON recorded from real runs; nothing in it is live. README, a features page and Korean counterparts
+  (`README.ko.md`, a Korean features page, the console's labels and about page; English is the default and
+  authoritative, each Korean doc starts with a line saying the translation is AI-assisted, no reviewer). The recorded
+  explanations, procedures and agent answers stay English; the app has no wider Korean support.
+- **Repo public:** the repo goes public. A check of the tracked tree found no personal strings, tokens or local
+  paths; history is not rewritten (all commits use the noreply address).
+- **Browser test:** one Playwright test on the built static page (it opens every alarm of the default and full lists
+  and fails on a missing recording key; plays the replay; switches language), in its own CI job. Reason: the static
+  page has no API behind it, so an API test cannot notice a broken page; unit 20 had left the browser test out for a
+  page that needs a live API.
+- **Done when:** a stranger can follow the README, checked by following it in a fresh clone.

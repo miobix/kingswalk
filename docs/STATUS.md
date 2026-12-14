@@ -1,6 +1,11 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 20 on branch `unit-20-console`, PR open. Unit 19 merged (PR #24, 2026-12-11).
+**Phase:** unit 21 in progress on branch `unit-21-demo` (no PR yet). Unit 20 merged (PR #25, 2026-12-13).
+
+In progress, unit 21 (recorded demo): alarm URLs are plant code + raised sample + source letter; the 8 hand-picked
+cases and the 100-plant flood are recorded to static JSON (`kingswalk.record`, `web/public-demo/demo/`), and the console
+builds as a static page that reads them (`npm run build:demo`: view picker, flood replay clock, read-only, Korean labels
+and about page). Not yet: Pages hosting, the browser test, README and features page with Korean counterparts.
 
 Built: unit 20 (the alarm console at 127.0.0.1:8020/: alarms by priority, the plant P&ID with the alarm's signals,
 trends, classifier, explanation and an on-demand agent, response procedures, an about page; plant diagrams drawn from
@@ -24,7 +29,10 @@ benchmark, fault specialist, gate G1).
 - Agent: HIGH (pre-trip) alarms not measured (no HIGH retrieval cases); answers only at W = 10. `confirm` and
   `confirm_b` are spent for the agent and procedure rules; agent answer files (about 40 MB) are untracked, shas in
   DECISIONS.
-- Console: a live alarm's URL still holds the raw plant id; faults can be set only at a run's launch.
+- Console: faults can be set only at a run's launch.
+- Demo: the flood replay shows an alarm's final triage at once (detail is not time-sliced); the 8 picks have no
+  language-model explanation (that path needs the GPU); slots 8 (HIGH) and 9 (agent beats pipeline) of the pick rule
+  are empty by the rule. `demo-flood-1` rows stay in compose's database (deletable by run id).
 - Procedures: faults 1 and 8 stay at or below 0.35 recall@3 in every arm.
 - Explanation latency regressed in the cluster (HIGH LLM p95 31.7 s on tune, 73 s on held-out, 23.4 s in cycle 2):
   needs its own look on tune.
@@ -35,4 +43,4 @@ benchmark, fault specialist, gate G1).
   would exceed the 20 Gi PVC); a TTL on the Rollout's gate/share Jobs; prune old `kingswalk-triage:<tag>` images; raise
   Postgres `max_wal_size`; compose services that crash on a cold start wait for their dependencies.
 
-**Next unit:** unit 21.
+**Next:** finish unit 21 (the steps above), then the cycle 4 end.

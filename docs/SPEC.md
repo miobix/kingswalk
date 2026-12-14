@@ -826,3 +826,41 @@
 - **Not in this unit:** login or roles (127.0.0.1 only); a browser test in CI (the browser check was local, Chrome);
   faults switched on or off mid-run and setpoint changes (the simulator reads its fault table once); the agent on
   every alarm; HIGH retrieval cases.
+
+## 24. Unit 21: recorded demo (built so far)
+- **Alarm URLs:** `/alarm/<plant code>-<raised sample>-<source letter>` (for example `77EE-906-P`; D detector, P
+  pretrip). Every alarm row carries `public_id`; `GET /alarms/{ref}` and `POST /alarms/{ref}/agent` resolve it (409 if
+  it names two alarms, 404 if none) and still accept the stored id. Plant and run ids no longer appear in a page URL.
+- **The 10 demo scenarios:** the picking rule is in DECISIONS (2026-12-14), written before any pick.
+  `python -m kingswalk.demo_picks --tag t3` applies it to the tune answers and writes
+  `results/demo-picks-tune-t3.json` (write-once). Result: 8 picks (faults 4, 5, 10, 11, 14, 16, 17 as wins and fault 1
+  as the visible miss; three win slots moved to the next fault of their kind because faults 2 and 13 have no case
+  with a root-unit match); slot 8 (a HIGH alarm: every tune case is MEDIUM) and slot 9 (the agent hits procedure@3
+  where the pipeline misses: 0 of 340 cases, 5 the other way) stay empty.
+- **Recorder** (`python -m kingswalk.record scenario|plant|index`, default output `web/public-demo/demo/`): reads a
+  running API and writes `plant.json`, one JSON file per scenario and `index.json`. A scenario holds its alarms as
+  `/alarms` lists them, each alarm's detail (triage and citations), the procedure records and graph nodes the console
+  asks for around them, and one trend per plant run, with only the signals the console can draw (the alarms' own signals
+  plus the tags their explanations name) rounded to 4 decimals. A flood scenario also holds `events`
+  (`{t, public_id}` per alarm) and the default list (first 4 HIGH and 6 MEDIUM by raise time). Every plant and run id is
+  replaced by a hash-derived stand-in, in text, keys and hrefs. Files go through `write_once`.
+- **Recordings:** `picks.json` 131,064 bytes (25,146 gzipped): the 8 picks, each with the specialist's label and the t3
+  tune agent answer stored as triage rows on a scratch database (`scripts/load_picks.py`; never compose's, because the
+  agent's alarm tool reads triage rows). `flood.json` 2,758,379 bytes (613,569 gzipped): the fixed 100-plant flood
+  (tag `demo-flood-1`, seeds 101 to 200, 480 samples, 922 s at 100x, vLLM RedHatAI/Qwen3.5-4B-quantized.w4a16): 198
+  alarms (95 high, 103 medium), 186 explanations, 12 shed ("queue full"; none on deadline, eviction or breaker). The
+  trends around the picks come from the Rieth dataset (public domain dedication, DATA.md).
+- **Static console** (`npm run build:demo`, `vite --mode demo`, `VITE_STATIC=1`): the same console reading the
+  recordings through `get()`, which throws on anything not recorded. Hash routes (`#/alarm/ID?v=&all=&l=`) because
+  Pages has no server. A bar offers three views (Highlights: the 8 picks and the flood's default alarms as they arrive;
+  Hand-picked cases; Flood replay), "Show every alarm", the replay clock (play, pause, restart, 1x, 10x, 60x; the
+  recording spans 775 s of flood time) and English or Korean. Read-only: no inject panel, no Ask agent button; the
+  Agent block shows only where the recording holds an agent answer; section C hides the language-model block when only
+  the agent answered, and says when an explanation was shed. The open alarm closes when a restart takes it out of the
+  list. An alarm's detail is its final triage, not time-sliced.
+- **Korean:** the console's labels and the about page (`web/src/ko.ts`, English text as the key, AI-assisted, not
+  reviewed by a Korean speaker). Recorded text (signal and fault names, procedures, explanations) stays English.
+- **Tests:** `npm test` in `web/` (vitest: the recording as the API, what the list shows, the open-alarm and Agent
+  rules, and that every text passed to `t()` has a Korean entry with the same `{values}`; the image build runs it);
+  `tests/test_record.py` (the recorder against the API, ids scrubbed, trends, events, and the fixture in
+  `web/test/fixture/` having the recorder's shape; `KINGSWALK_WRITE_FIXTURE=1` rewrites it).
