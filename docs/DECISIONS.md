@@ -1955,3 +1955,19 @@ their own).
   Company, Kingsport, TN; Computers and Chemical Engineering 17(3), 1993, checked); EulerWalk named as the project this
   continues, linked once public.
 
+## 2026-12-14 Cycle 4 end: held-out read, scope and settings fixed before reading (user)
+- **Which read:** cycle 4 changed no code that decides a fault label (detector, specialist and G1 unchanged in their
+  label paths since the cycle 3 close), so those held-out reads are not repeated. Read: what cycle 4 added, on
+  `held_out` (Rieth testing runs 401-500), once, from a committed tree, tag `h1`.
+- **Procedures, all held-out cases** (about 1,700; one per run of each observable fault with a post-onset alarm):
+  `retrieval cases`, `live-check` (every case equal, or stop), `score --lookup-only` and `score --trace`; compared with
+  `retrieval-lookup-confirm.json` and `retrieval-trace-confirm.json`.
+- **Agent eval, 340 cases:** the first 20 cases of each fault in run order (`agent_eval.AGENT_RUNS`), fixed now;
+  pipeline and agent arms (agent about 55 min on the GPU); the one-shot arm is skipped (baseline, about 4.5 h; "agent
+  beats one-shot" stands on `confirm_b`). `score` now accepts a tag without one-shot answers and leaves the one-shot
+  comparisons out. Same model, prompt, thinking budget, step cap and vLLM settings as the `confirm_b` read (`c1`);
+  compared with `agent-score-confirm_b-c1.json`, plus the repeated-answer-line check.
+- **Sealed is not read** (user): held-out is not burned, so sealed stays unread; recorded as unspent.
+- **Lock:** nothing changes because of it; a problem it shows becomes a fix measured on tune or confirm, logged as
+  seen on held-out.
+

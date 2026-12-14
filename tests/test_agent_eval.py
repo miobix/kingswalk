@@ -161,3 +161,21 @@ def test_a_missing_or_unparsed_answer_is_wrong():
                                                    "text": "no closing lines", "status": "step cap"}], IDS)
     assert [(r["top1"], r["no_answer"], r["proc3"], r["unit"]) for r in rows] == [(False, True, False, False)] * 2
     assert [r["status"] for r in rows] == ["step cap", "missing"]
+
+
+def test_held_out_keeps_the_first_20_cases_of_each_fault(tmp_path):
+    cases = [{"fault": f, "run": r, "apart": False} for f in (1, 2) for r in range(500, 400, -1)]
+    cases += [{"fault": 3, "run": r, "apart": False} for r in (450, 401)]
+    (tmp_path / "retrieval-cases-held_out.json").write_text(json.dumps({"split": "held_out", "cases": cases}))
+    got = agent_eval.read_cases("held_out", tmp_path)["cases"]
+    assert sorted((c["fault"], c["run"]) for c in got) == [(f, r) for f in (1, 2) for r in range(401, 421)] + [
+        (3, 401), (3, 450)]
+    (tmp_path / "retrieval-cases-tune.json").write_text(json.dumps({"split": "tune", "cases": cases}))
+    assert len(agent_eval.read_cases("tune", tmp_path)["cases"]) == len(cases)
+
+
+def test_the_rule_without_the_oneshot_arm():
+    rows = lambda hits: [{"fault": 1, "apart": False, "top1": True, "proc3": h, "unit": h, "cites": True}  # noqa: E731
+                         for h in hits]
+    r = agent_eval.decide({"agent": rows([True] * 60), "pipeline": rows([False] * 60)})
+    assert r["procedure@3_vs_pipeline"]["agent_better"] and not any("oneshot" in k for k in r)
