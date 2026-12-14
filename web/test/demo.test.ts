@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import type { Triage } from "../src/api";
 import { alarmsAt, answer, duration, hasFlood, loadDemo, type Demo } from "../src/demo";
+import { explanationBlock } from "../src/names";
 
 const read = async (path: string) => JSON.parse(readFileSync(`test/fixture/${path.replace("demo/", "")}`, "utf-8"));
 let demo: Demo;
@@ -60,5 +62,20 @@ describe("what the list shows", () => {
     expect(ids(alarmsAt(demo, "flood", 1000, true))).toEqual([D1, D2, D3].sort());
     expect(hasFlood(demo, "picks")).toBe(false);
     expect(hasFlood(demo, "highlights")).toBe(true);
+  });
+});
+
+describe("section C's language model block", () => {
+  const triage = (id: string) => (answer(demo, `/alarms/${id}`) as { triage: Triage[] }).triage;
+  it("shows the text when the model explained, the note when it was off, nothing when the agent carries the section", () => {
+    expect(explanationBlock(triage(P1))).toBe("text");
+    expect(explanationBlock(triage(D1))).toBe("off");
+    expect(explanationBlock(triage(P2))).toBe("none");
+  });
+
+  it("takes the explanation of the largest window, and an agent row never hides one", () => {
+    const row = (path: string, w: number, explanation: string) => ({ path, window_samples: w, explanation }) as Triage;
+    expect(explanationBlock([row("llm", 10, "early"), row("agent", 10, "x")])).toBe("text");
+    expect(explanationBlock([row("llm", 10, "early"), row("llm", 40, "")])).toBe("off");
   });
 });

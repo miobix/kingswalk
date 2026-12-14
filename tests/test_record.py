@@ -110,6 +110,9 @@ def seed_fixture(conn, first):
         conn.execute(TRIAGE, (a, 10))
     conn.execute("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, anchor_sample, window_end_sample) "
                  "VALUES ('pick-1', 'llm', 10, 6, 0.9, 'Feed A flow XMEAS(1) fell while the A feed valve (XMV(3)) opened.', 100, 120)")
+    conn.execute("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, anchor_sample, window_end_sample, "
+                 "config, citations) VALUES ('pick-2', 'agent', 10, 6, 0, 'The A feed flow fell while its valve opened: loss of A supply.', 100, 109, 'agent', "
+                 "'[{\"kind\": \"procedure\", \"ref\": \"ARR-XMEAS(1)-LO\"}, {\"kind\": \"graph\", \"ref\": \"REACTOR\"}]')")
     at = {"det-1": 0, "det-2": 30, "det-3": 90, "pick-1": 10, "pick-2": 20}
     for a, sec in at.items():
         conn.execute("UPDATE alarm SET stored_at = %s WHERE alarm_id = %s", (T0 + dt.timedelta(seconds=sec), a))

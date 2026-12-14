@@ -5,7 +5,7 @@ import { PlantDiagram, type Mark, type Shade, type Variant } from "./Diagram";
 import { useLang, useT, type T } from "./i18n";
 import { STATIC } from "./mode";
 import { Trends, type TrendRow } from "./Trends";
-import { UNITS, UNIT_NAME, UNIT_TAG, alarmLine, citedTags, faultName, listText, lower, splitByTags, unitsOf } from "./names";
+import { UNITS, UNIT_NAME, UNIT_TAG, alarmLine, citedTags, explanationBlock, faultName, latest, listText, lower, splitByTags, unitsOf } from "./names";
 
 type Nav = (to: string) => void;
 const TREND_BEFORE = 30, TREND_AFTER = 60, MAX_TREND_SIGNALS = 8, TRACE_HOPS = 2;
@@ -236,7 +236,6 @@ function InjectPanel({ plant }: { plant: Plant }) {
 
 // ---------------------------------------------------------------- one alarm
 
-const latest = (t: Triage[], path: string) => t.filter((r) => r.path === path).sort((a, b) => b.window_samples - a.window_samples)[0];
 const explanationOf = (d: Detail) => latest(d.triage, "llm")?.explanation ?? "";
 
 function useAlarmData(d: Detail, plant: Plant) {
@@ -327,7 +326,7 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
             <h3>{tr("Fault classifier")}</h3>
             <p className="answer">{final?.fault_class != null ? `${faultName(plant, final.fault_class)[0].toUpperCase()}${faultName(plant, final.fault_class).slice(1)}` : tr("No answer yet")}</p>
           </div>
-          <div className="output">
+          {explanationBlock(d.triage) !== "none" && <div className="output">
             <h3>{tr("Language model explanation")}</h3>
             {llm?.explanation ? (
               <>
@@ -340,7 +339,7 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
                 </p>
               </>
             ) : <p className="muted">{tr("No explanation for this alarm: the language model was off when it was analysed.")}</p>}
-          </div>
+          </div>}
           <AgentOutput d={d} plant={plant} />
         </div>
       </section>

@@ -1,4 +1,4 @@
-import type { Alarm, Plant } from "./api";
+import type { Alarm, Plant, Triage } from "./api";
 import type { T } from "./i18n";
 
 export const UNITS = ["REACTOR", "STRIPPER", "SEPARATOR", "CONDENSER", "COMPRESSOR"] as const;
@@ -23,6 +23,15 @@ export function alarmLine(a: Alarm, plant: Plant, t: T): string {
   const first = plant.byTag[a.signals[0]]?.name ?? a.signals[0];
   if (a.priority === "high") return t("{first} near its trip limit", { first });
   return a.signals.length > 1 ? t("{first} and {n} more", { first, n: a.signals.length - 1 }) : first;
+}
+
+/** The row of one path at the largest window. */
+export const latest = (t: Triage[], path: string) => t.filter((r) => r.path === path).sort((a, b) => b.window_samples - a.window_samples)[0];
+
+/** What section C shows for the language model: its text, a note that it was off, or nothing when the agent's answer carries the section. */
+export function explanationBlock(t: Triage[]): "text" | "off" | "none" {
+  if (latest(t, "llm")?.explanation) return "text";
+  return latest(t, "agent") ? "none" : "off";
 }
 
 const TAG = /XM(?:EAS|V)\(\d+\)/g;
