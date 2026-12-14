@@ -39,7 +39,9 @@ def record(get: Get, name: str, title: str, kind: str, plant: str | None = None,
     listed = ok(get, q)
     if listed is None:
         raise RuntimeError(f"{q} failed")
-    rows = [r for r in listed if (not prefix or r["plant_id"].startswith(prefix))
+    if len(listed) >= LIST_LIMIT:
+        raise RuntimeError(f"{q} hit the list limit: the oldest alarms would be missing")
+    rows =[r for r in listed if (not prefix or r["plant_id"].startswith(prefix))
             and (not alarm_ids or r["alarm_id"] in alarm_ids or r["public_id"] in alarm_ids)]
     if not rows:
         raise RuntimeError(f"no alarms for {name}")

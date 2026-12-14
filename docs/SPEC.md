@@ -854,7 +854,7 @@
   recordings through `get()`, which throws on anything not recorded. Hash routes (`#/alarm/ID?v=&all=&l=`) because
   Pages has no server. A bar offers three views (Highlights: the 8 picks and the flood's default alarms as they arrive;
   Hand-picked cases; Flood replay), "Show every alarm", the replay clock (play, pause, restart, 1x, 10x, 60x; the
-  recording spans 775 s of flood time) and English or Korean. Read-only: no inject panel, no Ask agent button; the
+  recording spans 770 s of flood time, 12:49 on the clock) and English or Korean. Read-only: no inject panel, no Ask agent button; the
   Agent block shows only where the recording holds an agent answer; section C hides the language-model block when only
   the agent answered, and says when an explanation was shed. The open alarm closes when a restart takes it out of the
   list. An alarm's detail is its final triage, not time-sliced.
