@@ -8,6 +8,8 @@ first every session, if present.
 - `docs/STATUS.md`: living state. Rewrite in place.
 - `docs/SPEC.md`: what has been built, as a contract. Change it in the same commit as any deviation.
 - `docs/DECISIONS.md`: append-only log of what was decided and why.
+- `docs/FEATURES.md`: how each part works, its measured results and reruns (public). README keeps a short results
+  table linking into it; a changed headline updates both.
 
 ## Run
 - Stack: `docker compose up --build --wait` (API 127.0.0.1:8020, Postgres 127.0.0.1:5436).

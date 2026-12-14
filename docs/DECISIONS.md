@@ -1855,3 +1855,13 @@ their own).
 - **Author fields:** 149 commits by the noreply address under the account name; 26 (merges and one web edit made on
   GitHub) carry the account's display name with the same noreply address. Nothing else identifies the owner.
 
+## 2026-12-14 Unit 21: README and features page (user)
+- **The features page is `docs/FEATURES.md`** (markdown, read on GitHub; the scope entry named no place). The README's
+  detailed sections (streaming through the triage agent, and the benchmark-data reruns) moved there unchanged, in the
+  same order, checked line by line against the old README: only a heading (`Detection so far` to `Detection`), the
+  image path, and one wrong "above" (the fused detector is described after the Alarms section) changed.
+- **The README keeps a short results table** (8 rows, held-out numbers where they exist), each row linking to its
+  section. The agent row shows the no-LLM pipeline's numbers beside it, since the agent is behind on both.
+- **Quickstart** is the sequence CI's compose job proves (fault 6, seed 3, 200 samples); run once by hand against the
+  stack: 2 s for the run, all 6 classifier answers stored by 4 s, HIGH alarm on XMEAS(7). Rows deleted after.
+
