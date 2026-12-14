@@ -1889,3 +1889,24 @@ their own).
 - **README and features page get screenshots of the demo** (user: text alone is hard to follow), as the first step
   after this unit's PR; listed in STATUS.
 
+## 2026-12-14 Unit 21: going public (after PR #26)
+- **Pre-flip check passed** before the repo went public: all remote refs fetched (21 old unit and cycle branches plus
+  main, no tags; 183 commits), every added and removed line searched as in the history audit: nothing beyond that
+  entry's own pattern names; every author the noreply address. PR titles, bodies, comments and reviews #1-26 (50 KB):
+  technical only. CI logs of all 69 runs (62 MB, the one cancelled run's `buf` job fetched separately): 0 matches.
+  No issues, releases, wiki, secrets or variables; the one artifact was the demo build.
+- **Pages:** the merge run's `pages` job failed as planned (`Failed to create deployment (status: 404)`). After the
+  flip the Pages API still answered 404 (the source setting had not saved), so the site was created by API
+  (`build_type=workflow`, HTTPS enforced); the job rerun deployed the merge run's tested build. Live files 200, the
+  live `flood.json` byte-identical to the committed one.
+- **Live browser test:** the tests now open `./#/...` (relative), since `/#/` resolves to the domain root and the
+  site lives under `/kingswalk/`; `DEMO_URL` points the same tests at a deployed copy (no local server then). Local
+  and live: 5 of 5. The Korean anchor links checked against github.com's own anchors: 9 of 9 resolve.
+- **Branch protection: ruleset `main` (id 29467640),** on the default branch: changes through a pull request (0
+  approvals; merge, squash or rebase), the six CI checks required from GitHub Actions only (`test`, `alerts`, `buf`,
+  `compose`, `demo-browser`, `k3d`; `pages` is not, it runs only on main), not strict, no force push, no deletion, no
+  bypass. Reason: the owner merges every change through a green PR already; the ruleset makes that a setting. Proof:
+  an empty commit pushed straight to main was refused (`GH013 ... Changes must be made through a pull request. 6 of 6
+  required status checks are expected.`), main unchanged at 55a121d. Renaming or adding a CI job means updating the
+  ruleset in the same PR.
+

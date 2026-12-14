@@ -1,15 +1,14 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 21 on branch `unit-21-demo`, PR #26 open (ready for review). Unit 20 merged (PR #25, 2026-12-13).
+**Phase:** unit 21 merged (PR #26, 2026-12-14); repo public; demo live at https://miobix.github.io/kingswalk/;
+`main` protected (ruleset `main`). Branch `unit-21-public` (local, PR deferred): live-test support and the going-public
+record.
 
 Unit 21 (recorded demo): the 8 hand-picked cases and the 100-plant flood recorded to static JSON
 (`kingswalk.record`, `web/public-demo/demo/`); the console builds as a static page that reads them (`npm run
-build:demo`: view picker, flood replay clock, read-only, Korean labels and about page), checked in a browser in CI
-(`demo-browser`). README (what it does, demo link, run steps, short results table) and `docs/FEATURES.md` (detailed
-results), each with a Korean version. CI's `pages` job publishes the tested demo from main.
-Left after the merge, in order: pre-flip check (new commits, PR texts #1-26, CI logs); repo public and
-Pages source set (user); branch protection ruleset on main; first Pages deploy (rerun the failed `pages` job), browser
-test against the live URL, Korean anchor links clicked on github.com; fresh-clone check of the README.
+build:demo`), checked in a browser in CI (`demo-browser`) and against the live site (`DEMO_URL`). CI's `pages` job
+publishes the tested demo from main. README and `docs/FEATURES.md`, each with a Korean version.
+Left: the fresh-clone walk of the README (the unit's done-check).
 
 **To do (next, after the unit's PR):** screenshots of the demo in the README and in `docs/FEATURES.md` (and the Korean
 pages): an open alarm (diagram, trends, classifier, explanation, procedures), the flood replay, the agent's answer. The
