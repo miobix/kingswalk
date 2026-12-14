@@ -1,0 +1,113 @@
+{
+ "rule": "docs/DECISIONS.md 2026-12-14 Unit 21",
+ "tag": "t3",
+ "cases": 340,
+ "priority_of_pool": "MEDIUM",
+ "inputs_sha256": {
+  "cases": "5e506f11c83ed86792716266a8267c370ae5cc684397bc69dd560c9ad860faee",
+  "agent": "2b7c3280fd235f48e2d7bcae6bd4f346b87c0ad9971095844da3dfd37709ca3f",
+  "pipeline": "1d29092fb54ad2e00d22417d77be5683075862608cf276c94c87988cbc60816c"
+ },
+ "slots": [
+  {
+   "slot": 1,
+   "role": "win",
+   "planned_fault": 2,
+   "qualified": 12,
+   "moved": true,
+   "fault": 4,
+   "run": 1,
+   "alarm_id": "case-34bc904055e8"
+  },
+  {
+   "slot": 2,
+   "role": "win",
+   "planned_fault": 4,
+   "qualified": 14,
+   "moved": true,
+   "fault": 5,
+   "run": 1,
+   "alarm_id": "case-501566836357"
+  },
+  {
+   "slot": 3,
+   "role": "win",
+   "planned_fault": 10,
+   "qualified": 2,
+   "moved": false,
+   "fault": 10,
+   "run": 6,
+   "alarm_id": "case-c90921412d7f"
+  },
+  {
+   "slot": 4,
+   "role": "win",
+   "planned_fault": 11,
+   "qualified": 15,
+   "moved": false,
+   "fault": 11,
+   "run": 1,
+   "alarm_id": "case-2afc5d0e8498"
+  },
+  {
+   "slot": 5,
+   "role": "win",
+   "planned_fault": 13,
+   "qualified": 3,
+   "moved": true,
+   "fault": 14,
+   "run": 2,
+   "alarm_id": "case-beffd9a1d384"
+  },
+  {
+   "slot": 6,
+   "role": "win",
+   "planned_fault": 16,
+   "qualified": 5,
+   "moved": false,
+   "fault": 16,
+   "run": 5,
+   "alarm_id": "case-ea6a1964b5f4"
+  },
+  {
+   "slot": 7,
+   "role": "win",
+   "planned_fault": 17,
+   "qualified": 5,
+   "moved": false,
+   "fault": 17,
+   "run": 6,
+   "alarm_id": "case-2c3e3868f8ed"
+  },
+  {
+   "slot": 8,
+   "role": "win, HIGH alarm",
+   "planned_fault": null,
+   "qualified": 0,
+   "moved": false,
+   "fault": null,
+   "run": null,
+   "alarm_id": null
+  },
+  {
+   "slot": 9,
+   "role": "agent hits procedure@3, pipeline does not",
+   "planned_fault": null,
+   "qualified": 0,
+   "moved": false,
+   "fault": null,
+   "run": null,
+   "alarm_id": null
+  },
+  {
+   "slot": 10,
+   "role": "visible miss",
+   "planned_fault": 1,
+   "qualified": 17,
+   "moved": false,
+   "fault": 1,
+   "run": 1,
+   "alarm_id": "case-ce7bc1cdc58a"
+  }
+ ]
+}
