@@ -2,7 +2,9 @@
 
 import argparse
 import datetime as dt
+import hashlib
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -78,7 +80,26 @@ def record(get: Get, name: str, title: str, kind: str, plant: str | None = None,
         out["default"] = default_view(rows, high, medium)
     else:
         out["default"] = [r["public_id"] for r in rows]
-    return out
+    return scrub(out, pseudonyms(rows))
+
+
+def pseudonyms(rows: list[dict]) -> dict[str, str]:
+    """A stable stand-in for each plant and run id: raw run ids can spell the fault (rieth-f04-r416)."""
+    return {r[k]: f"{p}-{hashlib.sha256(r[k].encode()).hexdigest()[:8]}" for r in rows for k, p in (("plant_id", "p"), ("run_id", "r"))}
+
+
+def scrub(x, names: dict[str, str]):
+    """x with every id in `names` replaced as a whole token, in text, keys and hrefs alike."""
+    pattern = re.compile(r"(?<![\w-])(?:" + "|".join(map(re.escape, sorted(names, key=len, reverse=True))) + r")(?![\w-])")
+    def walk(v):
+        if isinstance(v, str):
+            return pattern.sub(lambda m: names[m.group(0)], v)
+        if isinstance(v, list):
+            return [walk(i) for i in v]
+        if isinstance(v, dict):
+            return {walk(k): walk(i) for k, i in v.items()}
+        return v
+    return walk(x)
 
 
 def _seconds(ts: str) -> float:
@@ -100,7 +121,7 @@ def dump(obj: object) -> bytes:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="python -m kingswalk.record")
     ap.add_argument("--api", default="http://127.0.0.1:8020")
-    ap.add_argument("--out", type=Path, default=Path("web/public/demo"))
+    ap.add_argument("--out", type=Path, default=Path("web/public-demo/demo"))
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("scenario")
     r.add_argument("name")

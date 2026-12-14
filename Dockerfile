@@ -9,7 +9,7 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY docs/img/plant-reference.svg docs/img/plant-thumbnail.svg /build/docs/img/
 COPY web/ ./
-RUN npm run build
+RUN npm test && npm run build
 
 FROM python:3.14.10-slim-trixie@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f
 

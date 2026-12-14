@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { answer, type Demo } from "./demo";
+import { STATIC } from "./mode";
 
 export type Priority = "high" | "medium";
 
@@ -49,7 +51,13 @@ export type Procedure = { id: string; title: string; consequence: string; operat
 
 export const LIST_LIMIT = 200;
 
+let recording: Demo | null = null;
+export const setRecording = (d: Demo) => {
+  recording = d;
+};
+
 export async function get<T>(url: string): Promise<T> {
+  if (STATIC) return answer(recording!, url) as T;
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
   return r.json();

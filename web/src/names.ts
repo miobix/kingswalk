@@ -1,4 +1,5 @@
 import type { Alarm, Plant } from "./api";
+import type { T } from "./i18n";
 
 export const UNITS = ["REACTOR", "STRIPPER", "SEPARATOR", "CONDENSER", "COMPRESSOR"] as const;
 export const UNIT_NAME: Record<string, string> = {
@@ -13,15 +14,15 @@ export const unitsOf = (a: Alarm, plant: Plant) =>
 
 export const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-export function listText(xs: string[]): string {
-  return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+export function listText(xs: string[], t: T): string {
+  return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${t("and")} ${xs[xs.length - 1]}`;
 }
 
 /** One line for an alarm in the list. */
-export function alarmLine(a: Alarm, plant: Plant): string {
+export function alarmLine(a: Alarm, plant: Plant, t: T): string {
   const first = plant.byTag[a.signals[0]]?.name ?? a.signals[0];
-  if (a.priority === "high") return `${first} near its trip limit`;
-  return a.signals.length > 1 ? `${first} and ${a.signals.length - 1} more` : first;
+  if (a.priority === "high") return t("{first} near its trip limit", { first });
+  return a.signals.length > 1 ? t("{first} and {n} more", { first, n: a.signals.length - 1 }) : first;
 }
 
 const TAG = /XM(?:EAS|V)\(\d+\)/g;

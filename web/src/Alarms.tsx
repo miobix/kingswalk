@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { alarmPath, byUrgency, get, useFetch } from "./api";
 import type { Alarm, Citation, Detail, GraphNode, Plant, Procedure, Trend, Triage } from "./api";
 import { PlantDiagram, type Mark, type Shade, type Variant } from "./Diagram";
+import { useLang, useT, type T } from "./i18n";
+import { STATIC } from "./mode";
 import { Trends, type TrendRow } from "./Trends";
 import { UNITS, UNIT_NAME, UNIT_TAG, alarmLine, citedTags, faultName, listText, lower, splitByTags, unitsOf } from "./names";
 
@@ -17,6 +19,7 @@ export function PriorityIcon({ p, size = 18 }: { p: "high" | "medium" | null; si
 export function AlarmsPage({ alarms, plant, selected, navigate, triageSeen }: {
   alarms: Alarm[]; plant: Plant; selected: string | null; navigate: Nav; triageSeen: Record<string, number>;
 }) {
+  const t = useT();
   const [unit, setUnit] = useState<string | null>(null);
   const sorted = useMemo(() => [...alarms].sort(byUrgency), [alarms]);
   const perUnit = useMemo(() => Object.fromEntries(UNITS.map((u) => {
@@ -34,29 +37,30 @@ export function AlarmsPage({ alarms, plant, selected, navigate, triageSeen }: {
 
   const list = (
     <nav id="list" aria-labelledby="lh" className="panel list">
-      <h2 id="lh" className="bar">Open alarms by unit</h2>
+      <h2 id="lh" className="bar">{t("Open alarms by unit")}</h2>
       <div className="unit-filter">
         {UNITS.filter((u) => perUnit[u].n).map((u) => (
           <button key={u} className={unit === u ? "btn on" : "btn"} aria-pressed={unit === u} onClick={() => setUnit(u)}>
-            {UNIT_NAME[u]} <span className="n dim">{perUnit[u].n}</span>
+            {t(UNIT_NAME[u])} <span className="n dim">{perUnit[u].n}</span>
           </button>
         ))}
-        <button className={unit ? "btn" : "btn on"} aria-pressed={!unit} onClick={() => setUnit(null)}>All <span className="n dim">{sorted.length}</span></button>
+        <button className={unit ? "btn" : "btn on"} aria-pressed={!unit} onClick={() => setUnit(null)}>{t("All")} <span className="n dim">{sorted.length}</span></button>
       </div>
       <div className="muted small list-hint">
-        {unit ? `${UNIT_NAME[unit]}: ${shown.length} of ${sorted.length}` : `All ${sorted.length}`} open alarms, highest priority first.
-        {selected ? " Select the open one again to close it." : " Select one to open it."}
+        {unit ? t("{unit}: {n} of {total} open alarms, highest priority first.", { unit: t(UNIT_NAME[unit]), n: shown.length, total: sorted.length })
+          : t("All {total} open alarms, highest priority first.", { total: sorted.length })}
+        {" "}{selected ? t("Select the open one again to close it.") : t("Select one to open it.")}
       </div>
       <div className="rows">
       {shown.map((a) => (
         <button key={a.alarm_id} className={a.public_id === selected ? "row sel" : "row"} aria-current={a.public_id === selected}
           onClick={() => navigate(a.public_id === selected ? "/" : `/alarm/${a.public_id}`)}>
           <PriorityIcon p={a.priority} />
-          <span><b className="block">{alarmLine(a, plant)}</b><span className="muted small n">Plant {a.plant_code}, sample {a.raised_sample}</span>
+          <span><b className="block">{alarmLine(a, plant, t)}</b><span className="muted small n">{t("Plant {code}, sample {sample}", { code: a.plant_code, sample: a.raised_sample })}</span>
             {a.plant_id === INJECTED && <span className="chip plain">Injected</span>}</span>
         </button>
       ))}
-      {!shown.length && <p className="muted pad">No open alarms.</p>}
+      {!shown.length && <p className="muted pad">{t("No open alarms.")}</p>}
       </div>
     </nav>
   );
@@ -64,7 +68,7 @@ export function AlarmsPage({ alarms, plant, selected, navigate, triageSeen }: {
     <main className="page split">
       {list}
       <div className="content">
-        {!selected ? <><OverviewPlant perUnit={perUnit} /><Status perUnit={perUnit} navigate={navigate} /><InjectPanel plant={plant} /></>
+        {!selected ? <><OverviewPlant perUnit={perUnit} /><Status perUnit={perUnit} navigate={navigate} />{!STATIC && <InjectPanel plant={plant} />}</>
           : !d ? <Loading error={detail.error} navigate={navigate} />
           : <AlarmView key={d.alarm_id} d={d} plant={plant} navigate={navigate} />}
       </div>
@@ -78,51 +82,54 @@ function AlarmView({ d, plant, navigate }: { d: Detail; plant: Plant; navigate: 
 }
 
 function Loading({ error, navigate }: { error: string | null; navigate: Nav }) {
+  const t = useT();
   return (
     <section className="panel">
-      <h2 className="bar"><span className="step">A</span>Anomalies detected<CloseButton navigate={navigate} /></h2>
-      <p className="pad">{error ? `This alarm could not be loaded: ${error}` : "Loading the alarm."}</p>
+      <h2 className="bar"><span className="step">A</span>{t("Anomalies detected")}<CloseButton navigate={navigate} /></h2>
+      <p className="pad">{error ? t("This alarm could not be loaded: {error}", { error }) : t("Loading the alarm.")}</p>
     </section>
   );
 }
 
 function CloseButton({ navigate }: { navigate: Nav }) {
+  const t = useT();
   return (
     <button className="btn bar-btn" onClick={() => navigate("/")}>
-      <svg width="14" height="14" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" stroke="currentColor" strokeWidth="2.5" /></svg>Close alarm
+      <svg width="14" height="14" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" stroke="currentColor" strokeWidth="2.5" /></svg>{t("Close alarm")}
     </button>
   );
 }
 
 function OverviewPlant({ perUnit }: { perUnit: Record<string, { n: number; high: boolean }> }) {
+  const t = useT();
   const [variant, setVariant] = useState<Variant>("thumbnail");
   const on = UNITS.filter((u) => perUnit[u].n);
   const shades: Shade[] = on.map((u) => ({
     unit: u, priority: perUnit[u].high ? "high" : "medium",
-    label: `${perUnit[u].n} ${perUnit[u].n === 1 ? "alarm" : "alarms"}`,
+    label: t(perUnit[u].n === 1 ? "{n} alarm" : "{n} alarms", { n: perUnit[u].n }),
   }));
   const urgent = on.filter((u) => perUnit[u].high);
   return (
     <section aria-labelledby="o1" className="panel">
-      <h2 id="o1" className="bar">Plant overview
+      <h2 id="o1" className="bar">{t("Plant overview")}
         <span className="bar-actions">
           <button className="btn bar-btn stack" aria-pressed={variant === "reference"} onClick={() => setVariant(variant === "thumbnail" ? "reference" : "thumbnail")}>
-            <span className={variant === "thumbnail" ? "" : "hidden"}>See full plant</span>
-            <span className={variant === "thumbnail" ? "hidden" : ""} aria-hidden={variant === "thumbnail"}>See simplified plant</span>
+            <span className={variant === "thumbnail" ? "" : "hidden"}>{t("See full plant")}</span>
+            <span className={variant === "thumbnail" ? "hidden" : ""} aria-hidden={variant === "thumbnail"}>{t("See simplified plant")}</span>
           </button>
         </span>
       </h2>
       <div className="pad">
         <p className="lead big">
-          {on.length ? `${on.length} ${on.length === 1 ? "unit has" : "units have"} open alarms.` : "No open alarms."}
-          {urgent.length > 0 && ` The most urgent are on the ${listText(urgent.map((u) => lower(UNIT_NAME[u])))}.`}
+          {on.length ? t(on.length === 1 ? "{n} unit has open alarms." : "{n} units have open alarms.", { n: on.length }) : t("No open alarms.")}
+          {urgent.length > 0 && " " + t("The most urgent are on the {units}.", { units: listText(urgent.map((u) => lower(t(UNIT_NAME[u]))), t) })}
         </p>
         <PlantDiagram variant={variant} shades={shades}
-          alt={`Plant ${variant === "thumbnail" ? "overview" : "diagram"}. ${shades.map((s) => `${UNIT_NAME[s.unit]}: ${s.label}, ${s.priority === "high" ? "at least one high" : "medium only"}`).join(". ") || "No unit has open alarms"}.`} />
+          alt={`${t(variant === "thumbnail" ? "Plant overview" : "Plant diagram")}. ${shades.map((s) => t(s.priority === "high" ? "{unit}: {label}, at least one high" : "{unit}: {label}, medium only", { unit: t(UNIT_NAME[s.unit]), label: s.label })).join(". ") || t("No unit has open alarms")}.`} />
         <div className="legend muted small">
-          <span><svg width="26" height="16" aria-hidden="true"><rect x="2" y="2" width="22" height="12" rx="3" className="shade high" /></svg>At least one high priority alarm</span>
-          <span><svg width="26" height="16" aria-hidden="true"><rect x="2" y="2" width="22" height="12" rx="3" className="shade medium" /></svg>Medium priority alarms only</span>
-          <span><svg width="26" height="16" aria-hidden="true"><rect x="2" y="2" width="22" height="12" rx="3" className="shade none" /></svg>No open alarms</span>
+          <span><svg width="26" height="16" aria-hidden="true"><rect x="2" y="2" width="22" height="12" rx="3" className="shade high" /></svg>{t("At least one high priority alarm")}</span>
+          <span><svg width="26" height="16" aria-hidden="true"><rect x="2" y="2" width="22" height="12" rx="3" className="shade medium" /></svg>{t("Medium priority alarms only")}</span>
+          <span><svg width="26" height="16" aria-hidden="true"><rect x="2" y="2" width="22" height="12" rx="3" className="shade none" /></svg>{t("No open alarms")}</span>
         </div>
       </div>
     </section>
@@ -130,28 +137,29 @@ function OverviewPlant({ perUnit }: { perUnit: Record<string, { n: number; high:
 }
 
 function Status({ perUnit, navigate }: { perUnit: Record<string, { n: number; high: boolean }>; navigate: Nav }) {
+  const t = useT();
   return (
     <section aria-labelledby="o2" className="panel">
-      <h2 id="o2" className="bar">No alarm selected</h2>
+      <h2 id="o2" className="bar">{t("No alarm selected")}</h2>
       <div className="pad">
-        <p className="lead">Select an alarm on the left to open it. Select it again, or close it, to come back here.</p>
+        <p className="lead">{t("Select an alarm on the left to open it. Select it again, or close it, to come back here.")}</p>
         <table className="status">
-          <caption>Plant status by unit</caption>
-          <thead><tr><th scope="col">Unit</th><th scope="col">Open alarms</th><th scope="col">Highest priority</th></tr></thead>
+          <caption>{t("Plant status by unit")}</caption>
+          <thead><tr><th scope="col">{t("Unit")}</th><th scope="col">{t("Open alarms")}</th><th scope="col">{t("Highest priority")}</th></tr></thead>
           <tbody>
             {UNITS.map((u) => {
               const p = perUnit[u].n ? (perUnit[u].high ? "high" : "medium") : null;
               return (
                 <tr key={u}>
-                  <th scope="row">{UNIT_NAME[u]} <span className="muted small">{UNIT_TAG[u]}</span></th>
+                  <th scope="row">{t(UNIT_NAME[u])} <span className="muted small">{UNIT_TAG[u]}</span></th>
                   <td className="n">{perUnit[u].n}</td>
-                  <td><span className="inline"><PriorityIcon p={p} size={16} />{p === "high" ? "High" : p === "medium" ? "Medium" : "None"}</span></td>
+                  <td><span className="inline"><PriorityIcon p={p} size={16} />{t(p === "high" ? "High" : p === "medium" ? "Medium" : "None")}</span></td>
                 </tr>
               );
             })}
           </tbody>
         </table>
-        <p>New to this plant? <a href="/about" onClick={(e) => { e.preventDefault(); navigate("/about"); }}>Read about the plant</a>: what each unit does, what is measured and where the data comes from.</p>
+        <p>{t("New to this plant?")} <a href="/about" onClick={(e) => { e.preventDefault(); navigate("/about"); }}>{t("Read about the plant")}</a>{t(": what each unit does, what is measured and where the data comes from.")}</p>
       </div>
     </section>
   );
@@ -244,6 +252,7 @@ function useAlarmData(d: Detail, plant: Plant) {
 type AlarmData = ReturnType<typeof useAlarmData>;
 
 function SectionA({ d, plant, navigate, data }: { d: Detail; plant: Plant; navigate: Nav; data: AlarmData }) {
+  const tr = useT();
   const { rows, trend } = data;
   const name = (t: string) => plant.byTag[t]?.name ?? t;
   const peak = (t: string) => {
@@ -259,14 +268,14 @@ function SectionA({ d, plant, navigate, data }: { d: Detail; plant: Plant; navig
   const sensed = g1 && !g1.up.nodes.length ? g1.down.nodes.find((n) => n.hops === 1)?.id ?? null : null; // a sensor: trace its vessel
   const g2 = useFetch<GraphNode>(sensed ? `/graph/${encodeURIComponent(sensed)}` : null).data;
   const anchor = sensed ?? traced, graph = sensed ? g2 : g1;
-  const named = (ts: string[]) => listText(ts.map((t) => `${lower(name(t))} ${t}`));
+  const named = (ts: string[]) => listText(ts.map((t) => `${lower(name(t))} ${t}`), tr);
 
   let story: string;
-  if (d.priority === "high") story = `${name(d.signals[0])} is close to its trip limit; the plant shuts down if it gets there.`;
-  else if (!trend) story = "Reading the signals.";
-  else if (!out.length) story = `No single signal left its normal range: ${named(d.signals)} moved together in a way normal operation does not explain.`;
-  else story = `The ${named(out)} moved well outside ${out.length > 1 ? "their" : "its"} normal range.` +
-    (inside.length ? ` The detector also counts the ${named(inside)}, though ${inside.length > 1 ? "each stays" : "it stays"} inside its normal range on its own.` : "");
+  if (d.priority === "high") story = tr("{name} is close to its trip limit; the plant shuts down if it gets there.", { name: name(d.signals[0]) });
+  else if (!trend) story = tr("Reading the signals.");
+  else if (!out.length) story = tr("No single signal left its normal range: {signals} moved together in a way normal operation does not explain.", { signals: named(d.signals) });
+  else story = tr(out.length > 1 ? "The {signals} moved well outside their normal range." : "The {signals} moved well outside its normal range.", { signals: named(out) }) +
+    (inside.length ? " " + tr(inside.length > 1 ? "The detector also counts the {signals}, though each stays inside its normal range on its own." : "The detector also counts the {signals}, though it stays inside its normal range on its own.", { signals: named(inside) }) : "");
 
   const marks: Mark[] = rows.map((r) => ({ tag: r.tag, alarm: r.alarm, n: r.n, name: lower(name(r.tag)) }));
   const near = new Set([anchor, ...(graph?.up.nodes.filter((n) => n.hops <= TRACE_HOPS).map((n) => n.id) ?? [])].filter(Boolean) as string[]);
@@ -274,19 +283,19 @@ function SectionA({ d, plant, navigate, data }: { d: Detail; plant: Plant; navig
 
   return (
     <section aria-labelledby="s1" className="panel">
-      <h2 id="s1" className="bar"><span className="step">A</span>Anomalies detected
+      <h2 id="s1" className="bar"><span className="step">A</span>{tr("Anomalies detected")}
         <span className="bar-actions"><CloseButton navigate={navigate} /></span>
       </h2>
       <div className="pad">
-        <div className="inline strong"><PriorityIcon p={d.priority} size={20} /><span className={d.priority}>{d.priority === "high" ? "High priority" : "Medium priority"}</span><span className="muted regular">Plant {d.plant_code}</span></div>
-        <h1>Alarm detected at the {lower(name(key))}, {key}</h1>
+        <div className="inline strong"><PriorityIcon p={d.priority} size={20} /><span className={d.priority}>{tr(d.priority === "high" ? "High priority" : "Medium priority")}</span><span className="muted regular">{tr("Plant {code}", { code: d.plant_code })}</span></div>
+        <h1>{tr("Alarm detected at the {name}, {key}", { name: lower(name(key)), key })}</h1>
         <p className="lead big">{story}</p>
         <PlantDiagram variant="reference" marks={marks} trace={trace}
-          alt={`Plant diagram. Alarm signals ringed: ${d.signals.join(", ")}.${rows.some((r) => r.n) ? ` Signals named in the explanation numbered: ${rows.filter((r) => r.n).map((r) => `${r.n} ${r.tag}`).join(", ")}.` : ""}`} />
+          alt={`${tr("Plant diagram. Alarm signals ringed: {signals}.", { signals: d.signals.join(", ") })}${rows.some((r) => r.n) ? " " + tr("Signals named in the explanation numbered: {list}.", { list: rows.filter((r) => r.n).map((r) => `${r.n} ${r.tag}`).join(", ") }) : ""}`} />
         <div className="legend muted small">
-          <span><svg width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="8" className="ring alarm" strokeWidth={2.5} /></svg>Signals the detector flagged</span>
-          {rows.some((r) => r.n) && <span><span className="m">1</span>Signals named in the explanation (section C)</span>}
-          {traced && graph && <span><svg width="26" height="10" aria-hidden="true"><path d="M0 5H26" className="trace-key" /></svg>Lines feeding {sensed ? `the ${lower(UNIT_NAME[sensed] ?? sensed)}, which ${traced} measures` : traced}</span>}
+          <span><svg width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="8" className="ring alarm" strokeWidth={2.5} /></svg>{tr("Signals the detector flagged")}</span>
+          {rows.some((r) => r.n) && <span><span className="m">1</span>{tr("Signals named in the explanation (section C)")}</span>}
+          {traced && graph && <span><svg width="26" height="10" aria-hidden="true"><path d="M0 5H26" className="trace-key" /></svg>{sensed ? tr("Lines feeding the {unit}, which {tag} measures", { unit: lower(tr(UNIT_NAME[sensed] ?? sensed)), tag: traced }) : tr("Lines feeding {tag}", { tag: traced })}</span>}
         </div>
       </div>
     </section>
@@ -294,6 +303,7 @@ function SectionA({ d, plant, navigate, data }: { d: Detail; plant: Plant; navig
 }
 
 function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmData }) {
+  const tr = useT();
   const { rows, trend, trendError } = data;
   const spec = d.triage.filter((t) => t.path === "specialist" && t.fault_class != null).sort((a, b) => a.window_samples - b.window_samples);
   const llm = latest(d.triage, "llm");
@@ -303,42 +313,42 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
   return (
     <>
       <section aria-labelledby="s2" className="panel">
-        <h2 id="s2" className="bar"><span className="step">B</span>Sensor trends</h2>
+        <h2 id="s2" className="bar"><span className="step">B</span>{tr("Sensor trends")}</h2>
         <div className="pad">
           {trend ? <Trends trend={trend} rows={rows} plant={plant} onset={d.onset_sample} raised={d.raised_sample} />
-            : <p>{trendError ? `The trends could not be loaded: ${trendError}` : "Loading the trends."}</p>}
+            : <p>{trendError ? tr("The trends could not be loaded: {error}", { error: trendError }) : tr("Loading the trends.")}</p>}
         </div>
       </section>
 
       <section aria-labelledby="s3" className="panel">
-        <h2 id="s3" className="bar"><span className="step">C</span>Classifier and language model</h2>
+        <h2 id="s3" className="bar"><span className="step">C</span>{tr("Classifier and language model")}</h2>
         <div className="pad outputs">
           <div className="output">
-            <h3>Fault classifier</h3>
-            <p className="answer">{final?.fault_class != null ? `${faultName(plant, final.fault_class)[0].toUpperCase()}${faultName(plant, final.fault_class).slice(1)}` : "No answer yet"}</p>
+            <h3>{tr("Fault classifier")}</h3>
+            <p className="answer">{final?.fault_class != null ? `${faultName(plant, final.fault_class)[0].toUpperCase()}${faultName(plant, final.fault_class).slice(1)}` : tr("No answer yet")}</p>
           </div>
           <div className="output">
-            <h3>Language model explanation</h3>
+            <h3>{tr("Language model explanation")}</h3>
             {llm?.explanation ? (
               <>
                 <p className="explanation">
                   {splitByTags(llm.explanation).map((p, i) => (
                     <span key={i}>{p.text}{p.tag && (
-                      <span className="nowrap">{p.tag.lead}{p.tag.tag}<a className="m" href="#s2" aria-label={`Signal ${cited.indexOf(p.tag.tag) + 1}, ${p.tag.tag}`}>{cited.indexOf(p.tag.tag) + 1}</a>{p.tag.tail}</span>
+                      <span className="nowrap">{p.tag.lead}{p.tag.tag}<a className="m" href="#s2" aria-label={tr("Signal {n}, {tag}", { n: cited.indexOf(p.tag.tag) + 1, tag: p.tag.tag })}>{cited.indexOf(p.tag.tag) + 1}</a>{p.tag.tail}</span>
                     )}</span>
                   ))}
                 </p>
               </>
-            ) : <p className="muted">No explanation for this alarm: the language model was off when it was analysed.</p>}
+            ) : <p className="muted">{tr("No explanation for this alarm: the language model was off when it was analysed.")}</p>}
           </div>
           <AgentOutput d={d} plant={plant} />
         </div>
       </section>
 
       <section aria-labelledby="s4" className="panel">
-        <h2 id="s4" className="bar"><span className="step">D</span>Response procedures</h2>
+        <h2 id="s4" className="bar"><span className="step">D</span>{tr("Response procedures")}</h2>
         <div className="pad">
-          <p className="lead">Alarm response procedures: first for the alarm signals themselves, then for the signals upstream that moved most. Each one was written in advance for one signal moving in one direction, like a page of an alarm response manual. They are not records of past incidents.</p>
+          <p className="lead">{tr("Alarm response procedures: first for the alarm signals themselves, then for the signals upstream that moved most. Each one was written in advance for one signal moving in one direction, like a page of an alarm response manual. They are not records of past incidents.")}</p>
           <Procedures d={d} plant={plant} trend={trend} trendFailed={!!trendError} />
         </div>
       </section>
@@ -347,9 +357,10 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
 }
 
 const CLOSING = /^\W*(Fault|Records|Unit)\W*:.*$/gim;
-const recordText = (ref: string) => ref.replace(/^ARR-(.*)-(HI|LO)$/, (_, t, dir) => `${t} ${dir === "HI" ? "high" : "low"}`);
+const recordText = (ref: string, tr: T) => ref.replace(/^ARR-(.*)-(HI|LO)$/, (_, tag, dir) => `${tag} ${tr(dir === "HI" ? "high" : "low")}`);
 
 function AgentOutput({ d, plant }: { d: Detail; plant: Plant }) {
+  const tr = useT();
   const stored = latest(d.triage, "agent") ?? null;
   const [row, setRow] = useState<Triage | null>(stored);
   const [asking, setAsking] = useState(false);
@@ -376,42 +387,43 @@ function AgentOutput({ d, plant }: { d: Detail; plant: Plant }) {
   }
 
   const available = status.data?.available ?? false;
-  const records = (row?.citations ?? []).filter((c) => c.kind === "procedure").map((c) => recordText(c.ref));
+  const records = (row?.citations ?? []).filter((c) => c.kind === "procedure").map((c) => recordText(c.ref, tr));
   const unit = row?.citations?.find((c) => c.kind === "graph")?.ref;
   const text = (row?.explanation ?? "").replace(CLOSING, "").trim();
-  const fault = row ? (row.fault_class ? faultName(plant, row.fault_class) : "it could not tell the fault") : "";
+  const fault = row ? (row.fault_class ? faultName(plant, row.fault_class) : tr("it could not tell the fault")) : "";
   return (
     <div className="output">
-      <h3>Agent</h3>
-      <p className="muted">A language model that looks things up itself (plant graph, procedures, classifier, trends) and gives its own answer.</p>
+      <h3>{tr("Agent")}</h3>
+      <p className="muted">{tr("A language model that looks things up itself (plant graph, procedures, classifier, trends) and gives its own answer.")}</p>
       {row && (
         <>
           <p className="answer">{fault.charAt(0).toUpperCase() + fault.slice(1)}</p>
-          {unit && <p><b>Where it starts:</b> {UNIT_NAME[unit] ?? (plant.byTag[unit] ? `${plant.byTag[unit].name}, ${unit}` : unit)}</p>}
-          {records.length > 0 && <p><b>Procedures it picked:</b> {listText(records)}</p>}
+          {unit && <p><b>{tr("Where it starts:")}</b> {UNIT_NAME[unit] ? tr(UNIT_NAME[unit]) : plant.byTag[unit] ? `${plant.byTag[unit].name}, ${unit}` : unit}</p>}
+          {records.length > 0 && <p><b>{tr("Procedures it picked:")}</b> {listText(records, tr)}</p>}
           {text && <p className="explanation">{text}</p>}
         </>
       )}
-      <p className="agent-ask">
+      {!STATIC && <p className="agent-ask">
         <button className="btn" disabled={!available || asking || status.data?.busy} onClick={ask}>{row ? "Ask the agent again" : "Ask the agent"}</button>
         <span className="muted">{asking ? "The agent is working through its tools; this takes up to a minute."
           : !status.data ? "" : !available ? "The agent needs the language model, which is not running."
           : status.data.busy ? "The agent is busy with another alarm." : ""}</span>
-      </p>
+      </p>}
       {error && <p>The agent could not answer: {error}</p>}
     </div>
   );
 }
 
-function why(c: Citation): string {
-  const z = c.mean_z != null ? `${c.mean_z > 0 ? "Rose" : "Fell"} ${Math.abs(Math.round(c.mean_z))} standard deviations from normal` : "Moved from normal";
-  return c.pipe_hops ? `${z}, ${c.pipe_hops} ${c.pipe_hops === 1 ? "line" : "lines"} upstream of the alarm signals.` : `${z}; it is one of the alarm signals.`;
+function why(c: Citation, tr: T): string {
+  const z = c.mean_z != null ? tr(c.mean_z > 0 ? "Rose {n} standard deviations from normal" : "Fell {n} standard deviations from normal", { n: Math.abs(Math.round(c.mean_z)) }) : tr("Moved from normal");
+  return c.pipe_hops ? `${z}${tr(c.pipe_hops === 1 ? ", {n} line upstream of the alarm signals." : ", {n} lines upstream of the alarm signals.", { n: c.pipe_hops })}` : `${z}${tr("; it is one of the alarm signals.")}`;
 }
 
 type Row = Procedure & { tag: string; direction: "HI" | "LO"; trip_limit: string | null; why: string; own: boolean };
 
 /** Each alarm signal's own procedure first (its direction from where it stands at the alarm), then the matched ones. */
 function useProcedures(d: Detail, plant: Plant, trend: Trend | null, trendFailed: boolean): Row[] | null {
+  const tr = useT(), lang = useLang();
   const [rows, setRows] = useState<Row[] | null>(null);
   const at = trend ? trend.samples.indexOf(d.raised_sample) : -1;
   const own = at < 0 ? [] : d.signals.flatMap((t) => {
@@ -423,52 +435,53 @@ function useProcedures(d: Detail, plant: Plant, trend: Trend | null, trendFailed
   useEffect(() => {
     if (!trend && !trendFailed) return;
     let live = true;
-    const ids: [string, string, boolean][] = [...own.map((id) => [id, "", true] as [string, string, boolean]), ...cites.map((c) => [c.ref, why(c), false] as [string, string, boolean])];
+    const ids: [string, string, boolean][] = [...own.map((id) => [id, "", true] as [string, string, boolean]), ...cites.map((c) => [c.ref, why(c, tr), false] as [string, string, boolean])];
     Promise.allSettled(ids.map(([id]) => get<Row>(`/procedures/${encodeURIComponent(id)}`))).then((rs) => live && setRows(
-      rs.flatMap((r, i) => (r.status === "fulfilled" ? [{ ...r.value, why: ids[i][2] ? "It is an alarm signal." : ids[i][1], own: ids[i][2] }] : []))));
+      rs.flatMap((r, i) => (r.status === "fulfilled" ? [{ ...r.value, why: ids[i][2] ? tr("It is an alarm signal.") : ids[i][1], own: ids[i][2] }] : []))));
     return () => {
       live = false;
     };
-  }, [key, !!trend, trendFailed]);
+  }, [key, !!trend, trendFailed, lang]);
   return rows;
 }
 
 const Tagged = ({ text }: { text: string }) => <>{text.split(/(XM(?:EAS|V)\(\d+\))/).map((p, i) => (i % 2 ? <b key={i}>{p}</b> : p))}</>;
 
 function Procedures({ d, plant, trend, trendFailed }: { d: Detail; plant: Plant; trend: Trend | null; trendFailed: boolean }) {
+  const tr = useT();
   const rows = useProcedures(d, plant, trend, trendFailed);
   const [open, setOpen] = useState<string | null>(null);
-  if (d.citations_error && !rows?.length) return <p className="warn">Procedures are unavailable: the tools server did not answer ({d.citations_error}).</p>;
-  if (!rows) return <p>Loading the procedures.</p>;
-  const dir = (r: Row) => (r.direction === "HI" ? "high" : "low");
+  if (d.citations_error && !rows?.length) return <p className="warn">{tr("Procedures are unavailable: the tools server did not answer ({error}).", { error: d.citations_error })}</p>;
+  if (!rows) return <p>{tr("Loading the procedures.")}</p>;
+  const dir = (r: Row) => tr(r.direction === "HI" ? "high" : "low");
   return (
     <table className="procs">
-      <thead><tr><th scope="col">Signal</th><th scope="col">First check</th><th scope="col">Likely cause</th><th scope="col"><span className="sr">Procedure</span></th></tr></thead>
+      <thead><tr><th scope="col">{tr("Signal")}</th><th scope="col">{tr("First check")}</th><th scope="col">{tr("Likely cause")}</th><th scope="col"><span className="sr">{tr("Procedure")}</span></th></tr></thead>
       {rows.map((r) => (
         <tbody key={r.id} className={open === r.id ? "open" : undefined}>
           <tr>
             <th scope="row">
               <span className="block"><b>{r.tag}</b> {dir(r)}</span>
               <span className="muted small block">{plant.byTag[r.tag]?.name}</span>
-              {r.own && <span className="chip">Alarm signal</span>}
+              {r.own && <span className="chip">{tr("Alarm signal")}</span>}
             </th>
             <td><Tagged text={r.operator_action[0]} /></td>
             <td><Tagged text={r.cause_candidates[0]} /></td>
             <td><button className={open === r.id ? "btn on" : "btn"} aria-expanded={open === r.id} aria-controls={`proc-${r.id}`}
-              onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "Close" : "Open"}</button></td>
+              onClick={() => setOpen(open === r.id ? null : r.id)}>{tr(open === r.id ? "Close" : "Open")}</button></td>
           </tr>
           {open === r.id && (
             <tr><td colSpan={4} className="sheet-cell">
               <article className="sheet" id={`proc-${r.id}`} aria-label={r.title}>
                 <header><h3>{r.title}</h3><span className="muted n">{r.id}</span></header>
                 <dl className="facts">
-                  <dt>Signal</dt><dd><b>{r.tag}</b> {plant.byTag[r.tag]?.name.toLowerCase()}, {r.direction === "HI" ? "rising" : "falling"}</dd>
-                  <dt>Why it is here</dt><dd>{r.why}</dd>
-                  {r.trip_limit && <><dt>Limit</dt><dd>{r.trip_limit}</dd></>}
+                  <dt>{tr("Signal")}</dt><dd><b>{r.tag}</b> {plant.byTag[r.tag]?.name.toLowerCase()}, {tr(r.direction === "HI" ? "rising" : "falling")}</dd>
+                  <dt>{tr("Why it is here")}</dt><dd>{r.why}</dd>
+                  {r.trip_limit && <><dt>{tr("Limit")}</dt><dd>{r.trip_limit}</dd></>}
                 </dl>
                 <div className="sheet-cols">
-                  <div><h4>Operator actions</h4><ol className="steps">{r.operator_action.map((a) => <li key={a}><span><Tagged text={a} /></span></li>)}</ol></div>
-                  <div><h4>Possible causes</h4><ol className="causes">{r.cause_candidates.map((a) => <li key={a}><Tagged text={a} /></li>)}</ol></div>
+                  <div><h4>{tr("Operator actions")}</h4><ol className="steps">{r.operator_action.map((a) => <li key={a}><span><Tagged text={a} /></span></li>)}</ol></div>
+                  <div><h4>{tr("Possible causes")}</h4><ol className="causes">{r.cause_candidates.map((a) => <li key={a}><Tagged text={a} /></li>)}</ol></div>
                 </div>
               </article>
             </td></tr>

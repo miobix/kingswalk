@@ -14,3 +14,5 @@ web/node_modules/
 web/dist/
 **/__pycache__/
 **/*.pyc
+web/public-demo/
+web/dist-demo/

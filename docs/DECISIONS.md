@@ -1763,3 +1763,11 @@ their own).
 - **URLs:** `/alarm/<plant code>-<raised sample>-<source letter>` (e.g. 77EE-906-P; D detector, P pretrip). The API
   resolves it (409 if it ever names two alarms) and still accepts the stored id; an old link holding the stored id
   moves to the short one. Plant ids and run ids no longer appear in the page URL.
+
+## 2026-12-14 Unit 21: the demo recordings and third-party data
+- **Rieth licence checked (side-agent note, rule 2):** DATA.md records a public domain dedication, so slices may be
+  committed; the dataset stays out of the repo because of its size (1.4 GB), not its terms. The demo commits only the
+  trends around the 8 hand-picked alarms (about 90 samples of the 52 signals each) and cites the dataset on the page.
+  The flood is our own simulator's output.
+- **Ids:** the recorder replaces every plant and run id with a hash-derived stand-in (whole-token, in text, keys and
+  hrefs), because raw run ids can spell the fault (rieth-f04-r416); the plant code and the page URL are unchanged.
