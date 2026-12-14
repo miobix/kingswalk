@@ -1920,3 +1920,16 @@ their own).
 - **Not decided:** a short "what you're looking at" box inside the demo itself, for visitors who open the demo
   without reading the README.
 
+## 2026-12-14 Unit 21: fresh-clone walk of the README
+- Public repo cloned into a scratch folder (main at 55a121d), run under its own compose project with the developer's
+  stack stopped. Every README step worked as written: `up --build --wait` all ten services healthy (build with no
+  layer cache 48 s, start 27 s; base images already on the machine, about 2.8 GB on disk); the quickstart sim 6 s, both
+  alarms in the API by 7 s and in the console as described (HIGH on `XMEAS(7)`, classifier IDV 6, "language model was
+  off", procedures, no console errors); new venv + hashed install 123 s; pytest 260 passed, 6 skipped, 6 min; `npm ci`,
+  `npm test` 22 passed, `build:demo`, browser test 5 of 5.
+- Missing for a stranger, added to README and README.ko: what the first start downloads and how long it took, that the
+  suite takes about 6 minutes and why 6 tests skip locally (no `gfortran`; CI's `test` job ran 266 with none skipped),
+  and the venv command on Linux or macOS (`py` is Windows only).
+- Not measured: a download of the base images on an empty machine (they were cached here), and the Playwright
+  browser download (cached too).
+

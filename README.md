@@ -48,7 +48,8 @@ cd kingswalk
 docker compose up --build --wait
 docker compose run --rm -T app python -m kingswalk.sim --seed 3 --samples 200 --fault 6:100 --plant-id first --kafka kafka:9092
 ```
-The last line runs one simulated plant, as fast as it can, that loses its A feed (fault 6) at sample 100. Within a
+The first `up` downloads the base images (about 2.8 GB on disk) and builds the app image; with the images already
+there, the build took 48 s and the start 27 s on the test machine. The last line runs one simulated plant, as fast as it can, that loses its A feed (fault 6) at sample 100. Within a
 few seconds the console at http://127.0.0.1:8020/ shows a MEDIUM alarm, then a HIGH alarm as the reactor pressure
 heads for its shutdown limit, each with the classifier's answer and its procedures. Without the language model the
 console says the explanation is off. `/about` describes the plant.
@@ -73,6 +74,8 @@ py -3.14 -m venv .venv
 .venv\Scripts\pip install --require-hashes -r requirements-dev.txt
 .venv\Scripts\python -m pytest tests -q
 ```
+On Linux or macOS make the venv with `python3.14 -m venv .venv`. The suite takes about 6 minutes; 6 simulator tests
+skip unless `gfortran` is installed (CI runs them).
 The console's own tests: `npm test` in `web/`, and the browser test on the built demo with `npm run build:demo`, then
 `npx playwright install chromium` once and `npm run test:e2e`.
 

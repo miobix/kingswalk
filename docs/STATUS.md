@@ -8,7 +8,7 @@ Unit 21 (recorded demo): the 8 hand-picked cases and the 100-plant flood recorde
 (`kingswalk.record`, `web/public-demo/demo/`); the console builds as a static page that reads them (`npm run
 build:demo`), checked in a browser in CI (`demo-browser`) and against the live site (`DEMO_URL`). CI's `pages` job
 publishes the tested demo from main. README and `docs/FEATURES.md`, each with a Korean version.
-Left: the fresh-clone walk of the README (the unit's done-check).
+Fresh-clone walk of the README done (2026-12-14): every step worked; timings added.
 
 **To do (next, after the unit's PR):** a "Tour of the demo" section in the README (and `README.ko.md`), just before
 the demo link is followed: about 5 captioned screenshots for a first-time visitor (where to start, an open alarm with
