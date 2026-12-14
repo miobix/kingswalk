@@ -323,6 +323,8 @@ def main(argv: list[str] | None = None) -> None:
         res = live_check(a.rieth, built)
         write_once(a.out / f"retrieval-live-check-{a.split}.json", json.dumps(res, indent=1).encode() + b"\n")
         print(f"{res['equal']} of {res['cases']} cases equal live, {len(res['differ'])} differ")
+        if res["differ"]:
+            raise SystemExit(1)
         return
     res = build(a.rieth, a.split)
     digest = write_once(a.out / f"retrieval-cases-{a.split}.json", json.dumps(res, indent=1).encode() + b"\n")

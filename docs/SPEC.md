@@ -886,3 +886,5 @@
 - **Result:** procedures, faults 1-14, recall@3 trace 0.736 (confirm 0.733), lookup 0.442 (0.400); agent top-1 0.894,
   procedure@3 0.717, root unit 0.417 against the pipeline's 0.906, 0.725, 0.446; citing all valid 0.976; p50 10.0 s.
   Live-check 1,690 of 1,700 equal (runs 424 and 426: an alarm open at the fault onset).
+- **Hardening:** `retrieval live-check` writes its file, then exits 1 when any case differs (the pre-registered stop,
+  now enforced by the command).

@@ -94,6 +94,15 @@ def test_live_check_counts_cases_equal_to_the_streaming_alarm_and_flags_others(m
     assert res["equal"] == 0 and res["differ"][0]["live"] == (g["onset"], g["signals"])
 
 
+def test_live_check_exits_1_when_a_case_differs(tmp_path, monkeypatch):
+    (tmp_path / "retrieval-cases-tune.json").write_text(json.dumps({"n": 1}), encoding="utf-8")
+    differ = {"split": "tune", "cases": 1, "equal": 0, "differ": [{"fault": 6, "run": 1, "batch": None, "live": None}]}
+    monkeypatch.setattr(retrieval, "live_check", lambda d, built: differ)
+    with pytest.raises(SystemExit) as e:
+        retrieval.main(["live-check", "--split", "tune", "--out", str(tmp_path)])
+    assert e.value.code == 1 and (tmp_path / "retrieval-live-check-tune.json").exists()
+
+
 def test_recall_and_the_most_common_floor():
     gold = [{"A", "B"}, {"B"}, {"C"}]
     assert retrieval.recall([["X", "A"], ["B"], ["X", "Y", "Z"]], gold, 1) == pytest.approx(1 / 3)

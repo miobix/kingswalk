@@ -13,7 +13,7 @@ from real runs and nothing in it is live: 8 hand-picked alarms from the benchmar
 gets wrong) and a replay of 100 plants that alarm at once (198 alarms). The [tour](#tour-of-the-demo) below shows
 what each part of it is.
 
-Work in progress, built in units; `docs/STATUS.md` says where it stands.
+Built in 21 units over four cycles, one PR each; `docs/STATUS.md` says where it stands and what is open.
 
 ## What happens to an alarm
 1. **Detection.** The plant reports 52 signals every 3 minutes of plant time. A detector compares each new sample

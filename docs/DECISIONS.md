@@ -2013,3 +2013,29 @@ their own).
   difference shown); cites validly. The confirm claim holds in direction; on held-out the procedure gap is not
   significant.
 - **Nothing changed because of it.** README headlines stay on confirm; FEATURES' held-out table carries the rows.
+
+## 2026-12-14 Cycle 4 end: hardening pass (compose and k3d)
+- **Log census, compose** (containers recreated at 11:12 today by the fresh-clone walk's restore; earlier logs are
+  gone, so "clean" covers only since then, plus vLLM's log back to 10 Dec): 0 tracebacks in every kingswalk service.
+  Repeats are counts lines (108-371 each), health checks, Redis saves and Kafka's test-topic churn. db's 1,422 ERROR
+  lines are `test_ingest.py`'s injected `bug` constraint. Kafka's 41 ERROR lines all fall in the minute of a broker
+  start (13 Dec 06:23, 14 Dec 11:12: duplicate registration, CDS archive). One idempotence-PID warning in
+  alarm-projection at start. vLLM: 3 `EngineDeadError` tracebacks (10, 10, 13 Dec), each right after "[shutdown]
+  MPClient: complete", the stop grace killing EngineCore as logged in the unit 19 pass; 6,989 chat calls, all 200.
+- **Log census, k3d** (after `up`): 0 tracebacks in running pods; errors are startup notes (gpu-exporter XID not
+  supported on WSL2, Grafana SQLite busy retries, Kafka start). Restarts (1-4 per pod) are all exit 255 "Unknown",
+  the node stopping with `down`. `retention-29952180`'s first pod failed to resolve `db` at cluster start and its
+  retry completed (the open cold-start item). `deploy/k3d.sh smoke`: ok.
+- **Growth:** compose db 2.87 GB, no stray databases; `eval` plant 187,085 rows (each `agent_eval load` adds its
+  split; listed in STATUS). `backups/k3d` 13 GB: 14 nightly dumps (newest-14 rotation holding; the newest is smaller,
+  the 7-day retention working) and 5 kept dumps, pruned by hand only. Old `kingswalk-triage:<tag>` images about 3 GB
+  (open item).
+- **Code** (cycle 4 end changes: `record.py`, `agent_eval.py`, `retrieval.py`, `Alarms.tsx`): results go through
+  `write_once`; the held-out cut is a fixed constant with a test. Found: the held-out read's pre-registered "every
+  case equal, or stop" was prose only. **Fixed:** `live-check` exits 1 after writing its file when any case differs
+  (test; mutation: dropping the exit fails it). It changes no number.
+- **Pins:** no image, action, lock or weight changed in cycle 4 end.
+- **Backup restore proved:** `backups/kingswalk-2026-12-14-cycle4.dump` (520 MB, sha256 69e68574bbc2, git-ignored),
+  restored into a scratch db: event_log 4,396,892 (eval 187,085), alarm 11,494, triage 34,626, node 92, edge 114, all
+  equal; scratch db dropped. Dumps stay on this machine.
+- **First run:** the fresh-clone walk earlier today ran every first-run path in the README.
