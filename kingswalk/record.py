@@ -13,6 +13,7 @@ import httpx
 from kingswalk.rieth import write_once
 
 Get = Callable[[str], tuple[int, object]]
+CITED = re.compile(r"XM(?:EAS|V)\(\d+\)")  # the console's own pattern for tags named in text (web/src/names.ts)
 DECIMALS = 4  # trend values are rounded to this: about a third of the bytes, same chart
 TREND_BEFORE, TREND_AFTER = 30, 60  # the console's span around an alarm (web/src/Alarms.tsx)
 LIST_LIMIT = 1000
@@ -48,8 +49,9 @@ def record(get: Get, name: str, title: str, kind: str, plant: str | None = None,
         d = details[r["public_id"]] = ok(get, f"/alarms/{r['public_id']}")
         if d is None:
             raise RuntimeError(f"no detail for {r['public_id']}")
-        run = trends.setdefault(f"{r['plant_id']}/{r['run_id']}", {"plant_id": r["plant_id"], "run_id": r["run_id"], "span": [10**9, 0]})
-        run["span"] = [min(run["span"][0], max(1, r["onset_sample"] - TREND_BEFORE)), max(run["span"][1], r["raised_sample"] + TREND_AFTER)]
+        run = trends.setdefault(f"{r['plant_id']}/{r['run_id']}", {"plant_id": r["plant_id"], "run_id": r["run_id"], "span": [10**9, 0], "tags": set()})
+        run["tags"] |= set(r["signals"]) | set(CITED.findall(" ".join(t["explanation"] for t in d["triage"])))  # what the console draws
+        run["span"] =[min(run["span"][0], max(1, r["onset_sample"] - TREND_BEFORE)), max(run["span"][1], r["raised_sample"] + TREND_AFTER)]
         for c in d["citations"]:
             if c["kind"] == "procedure":
                 procedures[c["ref"]] = ok(get, c["href"])
@@ -67,16 +69,15 @@ def record(get: Get, name: str, title: str, kind: str, plant: str | None = None,
     tags = [s["tag"] for s in ok(get, "/plant")["signals"]]
     for t in trends.values():
         lo, hi = t["span"]
-        tr = ok(get, f"/plants/{t['plant_id']}/trend?run={t['run_id']}&start={lo}&end={hi}&signals={','.join(tags)}")
+        keep = [g for g in tags if g in t["tags"]]
+        tr = ok(get, f"/plants/{t['plant_id']}/trend?run={t['run_id']}&start={lo}&end={hi}&signals={','.join(keep)}")
         t.update(samples=tr["samples"] if tr else [], series={k: [round(x, DECIMALS) for x in v] for k, v in tr["series"].items()} if tr else {})
-        del t["span"]
+        del t["span"], t["tags"]
     out = {"name": name, "title": title, "kind": kind, "alarms": rows, "details": details, "trends": trends,
            "graph": {k: v for k, v in graph.items() if v}, "procedures": {k: v for k, v in procedures.items() if v}}
     if kind == "flood":
-        ev = [(r["stored_at"], "alarm", r) for r in rows] + [(t["stored_at"], "triage", t) for d in details.values() for t in d["triage"]]
-        ev.sort(key=lambda e: e[0])
-        t0 = _seconds(ev[0][0])
-        out["events"] = [{"t": round(_seconds(at) - t0, 3), "event": e, "data": data} for at, e, data in ev]
+        t0 = _seconds(rows[0]["stored_at"])  # rows are in stored order; the page reads only when each alarm arrives
+        out["events"] = [{"t": round(_seconds(r["stored_at"]) - t0, 3), "public_id": r["public_id"]} for r in rows]
         out["default"] = default_view(rows, high, medium)
     else:
         out["default"] = [r["public_id"] for r in rows]

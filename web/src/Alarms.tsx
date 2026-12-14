@@ -338,7 +338,9 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
                   ))}
                 </p>
               </>
-            ) : <p className="muted">{tr("No explanation for this alarm: the language model was off when it was analysed.")}</p>}
+            ) : <p className="muted">{explanationBlock(d.triage) === "shed"
+              ? tr("No explanation for this alarm: it was skipped because the explanation queue was full.")
+              : tr("No explanation for this alarm: the language model was off when it was analysed.")}</p>}
           </div>}
           <AgentOutput d={d} plant={plant} />
         </div>

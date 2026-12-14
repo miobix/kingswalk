@@ -45,8 +45,8 @@ def test_a_recorded_scenario_holds_everything_the_console_reads(client, conn, fi
             body = rec["procedures"].get(c["ref"]) if c["kind"] == "procedure" else rec["graph"].get(c["ref"]) if c["kind"] == "graph" else True
             assert body, c
     (run,) = rec["trends"].values()
-    tags = [s["tag"] for s in get("/plant")[1]["signals"]]
-    assert set(run["series"]) == set(tags) and len(tags) == len(api.SIGNAL_TAGS)
+    tags = list(first["signals"])  # only what the console can draw: the alarms' own signals, no explanation names others
+    assert set(run["series"]) == set(tags) and len(get("/plant")[1]["signals"]) == len(api.SIGNAL_TAGS)
     assert run["samples"][0] == max(1, first["onset"] - record.TREND_BEFORE)
     assert all(len(v) == len(run["samples"]) for v in run["series"].values())
     live = get(f"/plants/p1/trend?run=r1&start={run['samples'][0]}&end={run['samples'][-1]}&signals={tags[0]}")[1]
@@ -55,7 +55,15 @@ def test_a_recorded_scenario_holds_everything_the_console_reads(client, conn, fi
         assert f"ARR-{t}-HI" in rec["procedures"] or f"ARR-{t}-LO" in rec["procedures"]
         assert t in rec["graph"]
     ts = [e["t"] for e in rec["events"]]
-    assert ts == sorted(ts) and ts[0] == 0 and {e["event"] for e in rec["events"]} == {"alarm", "triage"}
+    assert ts == sorted(ts) and ts[0] == 0 and [e["public_id"] for e in rec["events"]] == pids
+    assert all(set(e) == {"t", "public_id"} for e in rec["events"])
+
+
+def test_trends_also_hold_the_signals_an_explanation_names(client, conn, first):  # noqa: F811
+    conn.execute("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, anchor_sample, window_end_sample) "
+                 "VALUES ('det-1', 'llm', 10, 6, 0.9, 'Reactor pressure XMEAS(7) rose; XMV(3) opened and XMEAS(99) is no signal.', 100, 120)")
+    (run,) = record.record(getter(client), "t", "T", "pick", plant="p1")["trends"].values()
+    assert set(run["series"]) == set(first["signals"]) | {"XMEAS(7)"}
 
 
 def test_a_pick_scenario_has_no_events_and_keeps_only_the_named_alarms(client, conn, first):  # noqa: F811
@@ -109,7 +117,9 @@ def seed_fixture(conn, first):
     for a in ("det-2", "det-3", "pick-1"):
         conn.execute(TRIAGE, (a, 10))
     conn.execute("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, anchor_sample, window_end_sample) "
-                 "VALUES ('pick-1', 'llm', 10, 6, 0.9, 'Feed A flow XMEAS(1) fell while the A feed valve (XMV(3)) opened.', 100, 120)")
+                 "VALUES ('pick-1', 'llm', 10, 6, 0.9, 'Feed A flow XMEAS(1) fell while the A feed valve (XMV(3)) opened and reactor pressure XMEAS(7) rose.', 100, 120)")
+    conn.execute("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, anchor_sample, window_end_sample) "
+                 "VALUES ('det-3', 'shed', 10, 6, 0.9, 'shed: queue full; specialist: IDV(6) with p 0.90 on 10 samples from sample 100', 100, 109)")
     conn.execute("INSERT INTO triage (alarm_id, path, window_samples, fault_class, confidence, explanation, anchor_sample, window_end_sample, "
                  "config, citations) VALUES ('pick-2', 'agent', 10, 6, 0, 'The A feed flow fell while its valve opened: loss of A supply.', 100, 109, 'agent', "
                  "'[{\"kind\": \"procedure\", \"ref\": \"ARR-XMEAS(1)-LO\"}, {\"kind\": \"graph\", \"ref\": \"REACTOR\"}]')")
@@ -145,5 +155,5 @@ def test_the_web_fixture_has_the_recorders_shape(client, conn, first):  # noqa: 
         assert set(kept["alarms"][0]) == set(made[name]["alarms"][0]) and set(next(iter(kept["details"].values()))) == set(
             next(iter(made[name]["details"].values())))
     flood = json.loads((FIXTURE / "flood.json").read_text(encoding="utf-8"))
-    assert [e["t"] for e in flood["events"]] == [0, 2, 30, 32, 90, 92]
+    assert [e["t"] for e in flood["events"]] == [0, 30, 90]
 

@@ -28,10 +28,12 @@ export function alarmLine(a: Alarm, plant: Plant, t: T): string {
 /** The row of one path at the largest window. */
 export const latest = (t: Triage[], path: string) => t.filter((r) => r.path === path).sort((a, b) => b.window_samples - a.window_samples)[0];
 
-/** What section C shows for the language model: its text, a note that it was off, or nothing when the agent's answer carries the section. */
-export function explanationBlock(t: Triage[]): "text" | "off" | "none" {
+/** What section C shows for the language model: its text, nothing when the agent's answer carries the section, a note
+ * that the explanation was shed (the queue was full), or a note that the model was off. */
+export function explanationBlock(t: Triage[]): "text" | "none" | "shed" | "off" {
   if (latest(t, "llm")?.explanation) return "text";
-  return latest(t, "agent") ? "none" : "off";
+  if (latest(t, "agent")) return "none";
+  return latest(t, "shed") ? "shed" : "off";
 }
 
 const TAG = /XM(?:EAS|V)\(\d+\)/g;

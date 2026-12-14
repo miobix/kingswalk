@@ -13,7 +13,7 @@ describe("the recording as the API", () => {
   it("loads every scenario the index lists", async () => {
     demo = await loadDemo(read);
     expect(demo.scenarios.map((s) => s.name)).toEqual(["flood", "picks"]);
-    expect(duration(demo)).toBe(92);
+    expect(duration(demo)).toBe(90);
   });
 
   it("answers what the console asks for, from the recording", () => {
@@ -31,6 +31,13 @@ describe("the recording as the API", () => {
     expect(t.samples).toEqual([80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90]);
     expect(Object.keys(t.series)).toEqual(["XMEAS(1)", "XMV(3)"]);
     expect(t.series["XMEAS(1)"]).toHaveLength(11);
+  });
+
+  it("holds the signals an explanation names beside the alarm's own, and no others", () => {
+    const a = answer(demo, `/alarms/${P1}`) as { plant_id: string; run_id: string };
+    const q = (sig: string) => `/plants/${a.plant_id}/trend?run=${a.run_id}&start=80&end=90&signals=${sig}`;
+    expect(Object.keys((answer(demo, q("XMEAS(1),XMV(3),XMEAS(7)")) as { series: object }).series)).toHaveLength(3);
+    expect(() => answer(demo, q("XMEAS(40)"))).toThrow(/XMEAS\(40\)/);
   });
 
   it("fails loudly on anything it does not hold", () => {
@@ -71,6 +78,10 @@ describe("section C's language model block", () => {
     expect(explanationBlock(triage(P1))).toBe("text");
     expect(explanationBlock(triage(D1))).toBe("off");
     expect(explanationBlock(triage(P2))).toBe("none");
+  });
+
+  it("says when the explanation was shed, not that the model was off", () => {
+    expect(explanationBlock(triage(D3))).toBe("shed");
   });
 
   it("takes the explanation of the largest window, and an agent row never hides one", () => {

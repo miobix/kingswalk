@@ -1,6 +1,6 @@
 import type { Alarm, Detail, GraphNode, Procedure } from "./api";
 
-type Event = { t: number; event: "alarm" | "triage"; data: Alarm };
+type Event = { t: number; public_id: string };
 type RunTrend = { plant_id: string; run_id: string; samples: number[]; series: Record<string, number[]> };
 export type Scenario = {
   name: string; title: string; kind: "flood" | "pick"; alarms: Alarm[]; details: Record<string, Detail>;
@@ -59,7 +59,7 @@ export function alarmsAt(demo: Demo, view: View, t: number, full: boolean): Alar
   for (const s of demo.scenarios) {
     if ((view === "picks" && s.kind !== "pick") || (view === "flood" && s.kind !== "flood")) continue;
     const keep = full ? null : new Set(s.default);
-    const arrived = s.kind === "flood" ? new Set((s.events ?? []).filter((e) => e.event === "alarm" && e.t <= t).map((e) => e.data.public_id)) : null;
+    const arrived = s.kind === "flood" ? new Set((s.events ?? []).filter((e) => e.t <= t).map((e) => e.public_id)) : null;
     out.push(...s.alarms.filter((a) => (!keep || keep.has(a.public_id)) && (!arrived || arrived.has(a.public_id))));
   }
   return out;
