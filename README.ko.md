@@ -79,7 +79,8 @@ py -3.14 -m venv .venv
 Linux나 macOS에서는 `python3.14 -m venv .venv`로 venv를 만듭니다. 전체 테스트는 약 6분 걸리며, 시뮬레이터 테스트
 6개는 `gfortran`이 없으면 건너뜁니다(CI에서는 실행됨).
 콘솔 자체 테스트: `web/`에서 `npm test`. 빌드된 데모에 대한 브라우저 테스트는 `npm run build:demo` 후, 처음 한 번
-`npx playwright install chromium`을 실행하고 `npm run test:e2e`.
+`npx playwright install chromium`을 실행하고 `npm run test:e2e`(`DEMO_URL=https://miobix.github.io/kingswalk/`를
+주면 배포된 데모를 테스트).
 
 **로컬 Kubernetes에서** (k3d, 노드 1개, compose와 나란히):
 ```

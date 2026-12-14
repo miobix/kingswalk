@@ -77,7 +77,8 @@ py -3.14 -m venv .venv
 On Linux or macOS make the venv with `python3.14 -m venv .venv`. The suite takes about 6 minutes; 6 simulator tests
 skip unless `gfortran` is installed (CI runs them).
 The console's own tests: `npm test` in `web/`, and the browser test on the built demo with `npm run build:demo`, then
-`npx playwright install chromium` once and `npm run test:e2e`.
+`npx playwright install chromium` once and `npm run test:e2e` (with `DEMO_URL=https://miobix.github.io/kingswalk/`
+it tests the live demo instead).
 
 **On local Kubernetes** (k3d, one node, beside compose):
 ```
