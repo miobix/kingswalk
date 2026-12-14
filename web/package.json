@@ -8,7 +8,8 @@
     "check": "tsc -b",
     "build:demo": "tsc -b && vite build --mode demo",
     "dev:demo": "vite --mode demo",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/public-sans": "5.3.1",
@@ -16,6 +17,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",

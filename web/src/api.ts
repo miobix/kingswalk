@@ -57,7 +57,14 @@ export const setRecording = (d: Demo) => {
 };
 
 export async function get<T>(url: string): Promise<T> {
-  if (STATIC) return answer(recording!, url) as T;
+  if (STATIC) {
+    try {
+      return answer(recording!, url) as T;
+    } catch (e) {
+      console.error(String(e));
+      throw e;
+    }
+  }
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
   return r.json();

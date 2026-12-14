@@ -1805,3 +1805,14 @@ their own).
   page has no API behind it, so an API test cannot notice a broken page; unit 20 had left the browser test out for a
   page that needs a live API.
 - **Done when:** a stranger can follow the README, checked by following it in a fresh clone.
+
+## 2026-12-14 Unit 21: browser test built
+- **Playwright 1.66.0 (exact pin) on `vite preview` of `dist-demo`, own CI job `demo-browser`** (Node 24.18.0 as in the
+  Dockerfile, `npm ci --ignore-scripts`, Chromium installed by `playwright install --with-deps`). It sits in `web/e2e/`,
+  outside vitest's `test/**` and `tsc`'s `src`, so the image build does not run it.
+- **The static `get()` logs a console error before rethrowing a missing key.** Reason: graph and procedure fetches
+  swallow their errors in the page (`.data` only; `allSettled`), so page text would not show a gap. The test fails on any
+  console or page error.
+- **Checked by mutation:** one graph node removed from the built `flood.json`: the full-list pass failed on alarm
+  `7D32-165-D` with `not in the recording: /graph/COMPRESSOR`; restored, 3 of 3 pass. The default list does not touch
+  that node. The flood recording holds 198 alarms (10 default), the picks 8.

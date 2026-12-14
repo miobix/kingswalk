@@ -100,6 +100,24 @@ jobs:
           git fetch -q --depth=1 origin "$BASE:base"
           if git cat-file -e base:proto 2>/dev/null; then buf breaking --against ".git#branch=base"; else echo "base has no schema yet"; fi
 
+  # The built static demo in a real browser: every alarm opens with all its recorded keys, the flood clock runs, Korean toggles.
+  demo-browser:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.18.0"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run build:demo
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
   # Builds the image and brings the whole stack up healthy.
   compose:
     runs-on: ubuntu-24.04

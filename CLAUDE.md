@@ -96,7 +96,7 @@ first every session, if present.
   change to vLLM's args or image, or when a start fails only sometimes; compare configs by counts at the same hold.
 - Held-out (cycle ends only, logged): `detect --split held_out`, `specialist --half held_out`, `g1 --half held_out
   --prompt p1` (about 4.5 h).
-- Demo (unit 21): `npm test` in `web/` (vitest); `npm run build:demo` builds the static page from
+- Demo (unit 21): `npm test` in `web/` (vitest); `npm run test:e2e` (Playwright on the built demo; build it first; CI `demo-browser`); `npm run build:demo` builds the static page from
   `web/public-demo/demo/` (`dev:demo` serves it). Recording: a scratch database (never compose's: eval alarms must keep
   0 triage rows), `agent_eval load --split tune` and `scripts/load_picks.py` there, then a tools server and API on
   8022/8023 against it and `python -m kingswalk.record scenario|plant|index`; the flood itself runs in compose under a
