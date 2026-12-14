@@ -8,6 +8,8 @@ first every session, if present.
 - `docs/STATUS.md`: living state. Rewrite in place.
 - `docs/SPEC.md`: what has been built, as a contract. Change it in the same commit as any deviation.
 - `docs/DECISIONS.md`: append-only log of what was decided and why.
+- `docs/FEATURES.md`: how each part works, its measured results and reruns (public). README keeps a short results
+  table linking into it; a changed headline updates both.
 
 ## Run
 - Stack: `docker compose up --build --wait` (API 127.0.0.1:8020, Postgres 127.0.0.1:5436).
@@ -96,6 +98,13 @@ first every session, if present.
   change to vLLM's args or image, or when a start fails only sometimes; compare configs by counts at the same hold.
 - Held-out (cycle ends only, logged): `detect --split held_out`, `specialist --half held_out`, `g1 --half held_out
   --prompt p1` (about 4.5 h).
+- Demo (unit 21): `npm test` in `web/` (vitest); `npm run test:e2e` (Playwright on the built demo; build it first; CI `demo-browser`, whose tested build CI's `pages` job publishes from main); `npm run build:demo` builds the static page from
+  `web/public-demo/demo/` (`dev:demo` serves it). Recording: a scratch database (never compose's: eval alarms must keep
+  0 triage rows), `agent_eval load --split tune` and `scripts/load_picks.py` there, then a tools server and API on
+  8022/8023 against it and `python -m kingswalk.record scenario|plant|index`; the flood itself runs in compose under a
+  fresh tag (`flood-read` skill) and `scripts/copy_flood.py TAG` copies its rows to the scratch database first. Recordings go through
+  `write_once`: delete a file to re-record it. `KINGSWALK_WRITE_FIXTURE=1 pytest tests/test_record.py` rewrites
+  `web/test/fixture/`. `python -m kingswalk.demo_picks --tag t3` is the pick rule applied.
 - Deps: edit `requirements*.in`, then `pip-compile --allow-unsafe --generate-hashes --strip-extras` to the matching
   `.txt` (prod first, then dev).
 

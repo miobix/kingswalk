@@ -1,6 +1,19 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 20 on branch `unit-20-console`, PR open. Unit 19 merged (PR #24, 2026-12-11).
+**Phase:** unit 21 on branch `unit-21-demo`, PR #26 open (ready for review). Unit 20 merged (PR #25, 2026-12-13).
+
+Unit 21 (recorded demo): the 8 hand-picked cases and the 100-plant flood recorded to static JSON
+(`kingswalk.record`, `web/public-demo/demo/`); the console builds as a static page that reads them (`npm run
+build:demo`: view picker, flood replay clock, read-only, Korean labels and about page), checked in a browser in CI
+(`demo-browser`). README (what it does, demo link, run steps, short results table) and `docs/FEATURES.md` (detailed
+results), each with a Korean version. CI's `pages` job publishes the tested demo from main.
+Left after the merge, in order: pre-flip check (new commits, PR texts #1-26, CI logs); repo public and
+Pages source set (user); branch protection ruleset on main; first Pages deploy (rerun the failed `pages` job), browser
+test against the live URL, Korean anchor links clicked on github.com; fresh-clone check of the README.
+
+**To do (next, after the unit's PR):** screenshots of the demo in the README and in `docs/FEATURES.md` (and the Korean
+pages): an open alarm (diagram, trends, classifier, explanation, procedures), the flood replay, the agent's answer. The
+text alone is hard to follow; each picture goes where the text describes that part.
 
 Built: unit 20 (the alarm console at 127.0.0.1:8020/: alarms by priority, the plant P&ID with the alarm's signals,
 trends, classifier, explanation and an on-demand agent, response procedures, an about page; plant diagrams drawn from
@@ -24,7 +37,10 @@ benchmark, fault specialist, gate G1).
 - Agent: HIGH (pre-trip) alarms not measured (no HIGH retrieval cases); answers only at W = 10. `confirm` and
   `confirm_b` are spent for the agent and procedure rules; agent answer files (about 40 MB) are untracked, shas in
   DECISIONS.
-- Console: a live alarm's URL still holds the raw plant id; faults can be set only at a run's launch.
+- Console: faults can be set only at a run's launch.
+- Demo: the flood replay shows an alarm's final triage at once (detail is not time-sliced); the 8 picks have no
+  language-model explanation (that path needs the GPU); slots 8 (HIGH) and 9 (agent beats pipeline) of the pick rule
+  are empty by the rule. `demo-flood-1` rows stay in compose's database (deletable by run id).
 - Procedures: faults 1 and 8 stay at or below 0.35 recall@3 in every arm.
 - Explanation latency regressed in the cluster (HIGH LLM p95 31.7 s on tune, 73 s on held-out, 23.4 s in cycle 2):
   needs its own look on tune.
@@ -35,4 +51,4 @@ benchmark, fault specialist, gate G1).
   would exceed the 20 Gi PVC); a TTL on the Rollout's gate/share Jobs; prune old `kingswalk-triage:<tag>` images; raise
   Postgres `max_wal_size`; compose services that crash on a cold start wait for their dependencies.
 
-**Next unit:** unit 21.
+**Next:** after the steps above and the screenshots, the cycle 4 end (unit 21 closes cycle 4).

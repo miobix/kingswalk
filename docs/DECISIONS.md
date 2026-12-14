@@ -1731,3 +1731,161 @@ their own).
 - **Fix:** `deploy/k3d.sh` imports through `import_images`, which checks that the node lists each image by its id
   (`crictl images`) and imports again, up to 5 times, then fails with the node's list. The cause (most likely the
   node's runtime not ready right after cluster create) is not proven; the check makes it visible and retried.
+
+## 2026-12-14 Unit 21: rule for the 10 demo scenarios (written before any pick, no result read for it)
+- **Pool:** the 340 tune cases (17 observable faults x runs 1-20, each run's first post-onset detector alarm).
+  Answers come from the last tune tag of the pipeline and agent arms (`agent-tune-*-t3`). Confirm, confirm_b and
+  held_out are not touched. The 10 are hand-picked to show what the project does; the page says so.
+- **A win** is a case with: agent fault class correct, agent procedure@3 hit, root unit correct, every citation valid.
+- **Slots, in order.** In each slot the fault is fixed here and the run is the lowest-numbered run that qualifies
+  (no choosing among runs):
+  1. to 7. Wins on faults **2, 4** (steps), **10, 11** (random variation), **13** (drift), **16, 17** (unknown kind).
+     Faults 1 and 8 are kept for slot 10.
+  8. A win whose alarm is HIGH (pre-trip), lowest unused fault that has one.
+  9. A case where the agent's procedure@3 hits and the pipeline's does not, lowest unused fault that has one.
+  10. **The visible miss:** fault **1**, lowest run where the agent's fault class is right and its procedure@3 misses.
+      If fault 1 has none, fault 8. Both are the faults the repo already lists as weak (STATUS), chosen before looking.
+- **If a slot has no qualifying case** (slots 1 to 7: no run of that fault wins), the next higher observable fault of
+  the same kind takes it, and the slot is reported as moved. If slots 8 to 10 find none, they stay empty and are
+  shown as empty; nothing is filled by searching.
+- **The page shows:** the rule, how many cases qualified per slot, the headline tune scores beside the picks, and a
+  link to the results. The flood is separate (the fixed 100-plant scenario, recorded whole).
+- **Changing this rule** needs a new entry here before any further pick. No tuning of it after looking.
+
+## 2026-12-14 Unit 21: the demo's default view (user)
+- Slots 8 (HIGH) and 9 (agent beats pipeline) stay empty as the rule says (tune, t3: all 340 cases MEDIUM; the agent
+  hits procedure@3 where the pipeline misses in 0 cases, the reverse in 5). The demo does not show empty slots.
+- **Default view:** the 8 picked scenarios (slots 1 to 7 and 10) plus a set of alarms from the recorded flood; a
+  control shows the full list (every scenario, the whole flood). The flood part is 40% HIGH and 60% MEDIUM so the
+  view is not all one priority. My reading: the 40/60 applies to the flood alarms, since the 8 picks are all MEDIUM.
+- **Flood set (proposal, 10 alarms: 4 HIGH, 6 MEDIUM):** the first 4 HIGH and the first 6 MEDIUM by raise time in the
+  recording, fixed here before the flood is recorded. Size or the 40/60 reading changes only by a new entry here.
+- **URLs:** `/alarm/<plant code>-<raised sample>-<source letter>` (e.g. 77EE-906-P; D detector, P pretrip). The API
+  resolves it (409 if it ever names two alarms) and still accepts the stored id; an old link holding the stored id
+  moves to the short one. Plant ids and run ids no longer appear in the page URL.
+
+## 2026-12-14 Unit 21: the demo recordings and third-party data
+- **Rieth licence checked (side-agent note, rule 2):** DATA.md records a public domain dedication, so slices may be
+  committed; the dataset stays out of the repo because of its size (1.4 GB), not its terms. The demo commits only the
+  trends around the 8 hand-picked alarms (about 90 samples of the 52 signals each) and cites the dataset on the page.
+  The flood is our own simulator's output.
+- **Ids:** the recorder replaces every plant and run id with a hash-derived stand-in (whole-token, in text, keys and
+  hrefs), because raw run ids can spell the fault (rieth-f04-r416); the plant code and the page URL are unchanged.
+
+## 2026-12-14 Unit 21: the flood recording for the demo (settings before the run)
+- **Not a logged read:** nothing from it is scored or claimed. It records the fixed 100-plant flood (seeds 101 to 200,
+  480 samples, three faults per plant) so the demo can replay it. Tag `demo-flood-1`, fresh. Stack in flood mode:
+  `KINGSWALK_SPEED=100`, LLM on in triage (compose's vLLM, the pinned model), published at 100x. The compose database
+  keeps the run under that tag (deletable by run id); the recorder reads a scratch copy, so the recording never
+  touches compose's alarm or triage rows. Any number the page shows from it is read from the page's own data.
+
+## 2026-12-14 Unit 21: the demo recordings, as recorded
+- **First flood recording 9.7 MB (2.9 MB gzipped), 78% of it trends (all 52 signals per run).** Trimmed with the user's
+  OK: a run's trend holds only the signals the console can draw (the alarms' own signals plus the tags their explanations
+  name; the page cannot ask for others), and events are `{t, public_id}` for alarms only (the page never reads triage
+  events). Result: flood.json 2,758,379 bytes (613,569 gzipped), picks.json 131,064 (25,146 gzipped). Recheck over
+  every alarm: its trend tags, graph nodes, own and cited procedures are all in the file (no gaps); the Playwright test
+  is the check that opens them in the page. Old files deleted before re-recording (`write_once` refuses a different file).
+- **Flood `demo-flood-1`** (100 plants, 48,000 samples, 922 s at 100x, vLLM RedHatAI/Qwen3.5-4B-quantized.w4a16): 198
+  alarms (95 high, 103 medium), 594 specialist rows, 186 explanations, 12 shed ("queue full"; none on deadline, eviction
+  or breaker). Not scored. The 12 alarms show "skipped because the explanation queue was full", not "model was off".
+- **Picks:** the specialist row and the t3 tune agent answer stored on a scratch database (compose's eval alarms keep 0
+  triage rows: the agent's alarm tool reads them). The picks show the agent's answer and no explanation block.
+
+## 2026-12-14 Unit 21: scope (recorded demo, public polish)
+- **What:** a static recorded demo (GitHub Pages) of the console: the 8 hand-picked cases and a 100-plant flood replay,
+  read from JSON recorded from real runs; nothing in it is live. README, a features page and Korean counterparts
+  (`README.ko.md`, a Korean features page, the console's labels and about page; English is the default and
+  authoritative, each Korean doc starts with a line saying the translation is AI-assisted, no reviewer). The recorded
+  explanations, procedures and agent answers stay English; the app has no wider Korean support.
+- **Repo public:** the repo goes public. A check of the tracked tree found no personal strings, tokens or local
+  paths; history is not rewritten (all commits use the noreply address).
+- **Browser test:** one Playwright test on the built static page (it opens every alarm of the default and full lists
+  and fails on a missing recording key; plays the replay; switches language), in its own CI job. Reason: the static
+  page has no API behind it, so an API test cannot notice a broken page; unit 20 had left the browser test out for a
+  page that needs a live API.
+- **Done when:** a stranger can follow the README, checked by following it in a fresh clone.
+
+## 2026-12-14 Unit 21: browser test built
+- **Playwright 1.66.0 (exact pin) on `vite preview` of `dist-demo`, own CI job `demo-browser`** (Node 24.18.0 as in the
+  Dockerfile, `npm ci --ignore-scripts`, Chromium installed by `playwright install --with-deps`). It sits in `web/e2e/`,
+  outside vitest's `test/**` and `tsc`'s `src`, so the image build does not run it.
+- **The static `get()` logs a console error before rethrowing a missing key.** Reason: graph and procedure fetches
+  swallow their errors in the page (`.data` only; `allSettled`), so page text would not show a gap. The test fails on any
+  console or page error.
+- **Checked by mutation:** one graph node removed from the built `flood.json`: the full-list pass failed on alarm
+  `7D32-165-D` with `not in the recording: /graph/COMPRESSOR`; restored, 3 of 3 pass. The default list does not touch
+  that node. The flood recording holds 198 alarms (10 default), the picks 8.
+
+## 2026-12-14 Unit 21: review fixes (user)
+- **Alarm URLs use an 8-hex plant code; the page still shows 4.** The 4-hex code was not unique enough to be part of a
+  key: on compose's database (11,154 alarms, 8,249 plant runs) 468 runs share a 4-hex code and 32 URLs named two
+  alarms (65 alarms), which the API refused with 409, so the live console listed alarms it could not open. With 8 hex:
+  0 shared codes, 0 ambiguous URLs on the same rows. The 409 stays for what remains. Test: two runs found to share the
+  shown code keep separate URLs that each open their own alarm.
+- **Recordings redone** for the new ids (scratch database rebuilt with `copy_flood.py demo-flood-1`, `agent_eval load
+  --split tune`, `load_picks.py`; same record commands). Checked against the previous files with each new id mapped
+  back to the old one through the stored alarm id: plant, flood and index identical; picks differ only in `stored_at`
+  (the 8 triage and alarm rows are reloaded each time; order unchanged). flood.json 2,761,587 bytes, picks.json 131,192.
+- **The page does not show the pick rule** (rule, qualified count per slot, headline tune scores, link to results),
+  replacing that line of the 2026-12-14 rule entry: the console carries enough already. The rule and its result stay in
+  this log and `results/demo-picks-tune-t3.json`.
+- **The recorder stops if `/alarms` returns its 1,000-row cap** (newest first, so the oldest would be dropped silently).
+
+## 2026-12-14 Unit 21: line-by-line read of the frontend diff (user)
+- **Four bugs, each reproduced in the built page first, fixed, and covered by the browser test** (the two new tests
+  fail with the fixes stashed, pass with them):
+  - A signal marker in an explanation (`href="#s2"`) replaced the hash route: the alarm closed and the language fell
+    back to English. In the static build the marker now scrolls to section B without touching the address.
+  - "Read about the plant" linked to `/about`, outside the page on Pages (a new tab would 404). Static: `#/about`.
+  - At the end of the replay, Play only toggled a flag and the clock stayed at the end. It now restarts the replay.
+  - The header said "Newest 200 alarms" whenever the list held exactly 200 (the live list's cap), which the full
+    highlights list passes through at about 12:16 of flood time. The cap text is live only.
+- **Read and left as is:** the static page's loading and error lines are English only (shown for a moment, or only
+  when the recording fails to load); `DemoBar` gets a `shown` prop it does not use.
+
+## 2026-12-14 Unit 21: history audit before going public (side-agent note)
+- **Going public shows every past commit, not only the tree,** so the whole history was searched (175 commits, all
+  refs), not only the files at HEAD. Found nothing to remove; history stays as it is.
+- **Checked:** added and removed lines in every commit for the owner's email and surname, local user paths
+  (`C:\Users`, `C:/Users`, `/c/Users`), `personal_notes/` content, tokens (GitHub, Hugging Face, OpenAI-style keys,
+  private keys), and personal-life words. Every hit was technical: `/health` endpoints and probes, a Kafka
+  `resume()`, the Korean labels; one `AppData` line is draw.io's default install path under `Path.home()`, with no
+  user name in it. Files ever committed but gone from HEAD: two k8s autoscale manifests (technical).
+- **Author fields:** 149 commits by the noreply address under the account name; 26 (merges and one web edit made on
+  GitHub) carry the account's display name with the same noreply address. Nothing else identifies the owner.
+
+## 2026-12-14 Unit 21: README and features page (user)
+- **The features page is `docs/FEATURES.md`** (markdown, read on GitHub; the scope entry named no place). The README's
+  detailed sections (streaming through the triage agent, and the benchmark-data reruns) moved there unchanged, in the
+  same order, checked line by line against the old README: only a heading (`Detection so far` to `Detection`), the
+  image path, and one wrong "above" (the fused detector is described after the Alarms section) changed.
+- **The README keeps a short results table** (8 rows, held-out numbers where they exist), each row linking to its
+  section. The agent row shows the no-LLM pipeline's numbers beside it, since the agent is behind on both.
+- **Quickstart** is the sequence CI's compose job proves (fault 6, seed 3, 200 samples); run once by hand against the
+  stack: 2 s for the run, all 6 classifier answers stored by 4 s, HIGH alarm on XMEAS(7). Rows deleted after.
+
+## 2026-12-14 Unit 21: Korean README and features page
+- **`README.ko.md` and `docs/FEATURES.ko.md`**, translated from the final English, each opening with the AI-assisted
+  line (no Korean reviewer; English is authoritative) and a link back; the English pages link to them. Terms follow
+  the console's `ko.ts` (경보, 결함, 분류기, 대응 절차, 에이전트). Code, commands, ids, split names (tune, confirm) and
+  alarm levels (HIGH, MEDIUM) stay as in English; only `#` comments in code blocks are translated.
+- **Checked by script against the English:** every code line identical apart from comments (17 and 32 lines), every
+  number in the English present in the Korean, no em dashes, every anchor link resolves to a heading. The anchors use
+  GitHub's slug rule as reimplemented here; GitHub's markdown API does not emit heading ids, so the links are clicked
+  once on github.com after the repo is public. One mistranslation found by reading and fixed (the agent beats the
+  single LLM call, not the reverse).
+- **The live console stays English only** (only the static demo sets a language); `README.ko.md` says so, and quotes
+  the console's English button label.
+
+## 2026-12-14 Unit 21: Pages deploy inside CI, screenshots as a to-do (user)
+- **The demo deploys from CI's own tested build:** `demo-browser` uploads `web/dist-demo` on pushes to main, and a
+  `pages` job deploys it after all six jobs pass. Rejected: a separate Pages workflow, which would build the demo a
+  second time and could publish a build the browser test never saw. `configure-pages` left out (the build already
+  uses relative paths). Actions pinned by SHA: upload-pages-artifact v5.0.0, deploy-pages v5.0.1. actionlint 1.7.7:
+  no finding on the new lines (three older SC2034 warnings on unused loop counters in `compose`).
+- **First deploy:** Pages cannot be turned on while the repo is private on this plan, so the `pages` job of the merge
+  run fails; after the flip and Settings > Pages > Source: GitHub Actions, that job is rerun.
+- **README and features page get screenshots of the demo** (user: text alone is hard to follow), as the first step
+  after this unit's PR; listed in STATUS.
+

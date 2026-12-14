@@ -19,8 +19,7 @@ def check(get: Get, plant: str, alarms: int) -> list[str]:
     listed = r.json()
     problems = [] if len(listed) == alarms else [f"{len(listed)} alarms for {plant}, expected {alarms}"]
     for a in listed:
-        path = "/".join(urllib.parse.quote(p, safe="") for p in a["alarm_id"].split("/"))
-        d = get(f"/alarms/{path}")
+        d = get(f"/alarms/{a['public_id']}")
         if d.status_code != 200:
             problems.append(f"{a['alarm_id']}: {d.status_code}")
             continue
@@ -33,7 +32,7 @@ def check(get: Get, plant: str, alarms: int) -> list[str]:
             s = get(c["href"])
             if s.status_code != 200 or not s.content:
                 problems.append(f"{a['alarm_id']}: {c['kind']} {c['href']} -> {s.status_code}")
-        page = get(f"/alarm/{path}")
+        page = get(f"/alarm/{a['public_id']}")
         if page.status_code != 200 or '<div id="root">' not in page.text:
             problems.append(f"{a['alarm_id']}: console page {page.status_code}")
     return problems

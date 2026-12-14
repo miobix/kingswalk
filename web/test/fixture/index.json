@@ -1,0 +1,1 @@
+{"scenarios":[{"alarms":3,"default":["89A0F3FA-103-D","89A0F3FA-106-P"],"kind":"flood","name":"flood","title":"Flood"},{"alarms":2,"default":["30B2F21B-103-D","30B2F21B-107-P"],"kind":"pick","name":"picks","title":"Hand-picked cases"}]}

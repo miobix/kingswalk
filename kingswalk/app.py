@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -78,13 +79,31 @@ def tools_target():
     return TOOLS_URL
 
 
-def plant_code(plant_id: str, run_id: str) -> str:
-    """What the console shows for a plant: raw ids can spell the fault (rieth-f04-r416)."""
-    return hashlib.sha256(f"{plant_id}/{run_id}".encode()).hexdigest()[:4].upper()
+def plant_code(plant_id: str, run_id: str, n: int = 4) -> str:
+    """What the console shows for a plant (n=4; 8 in alarm URLs): raw ids can spell the fault (rieth-f04-r416)."""
+    return hashlib.sha256(f"{plant_id}/{run_id}".encode()).hexdigest()[:n].upper()
 
 
 def coded(row: dict) -> dict:
-    return {**row, "plant_code": plant_code(row["plant_id"], row["run_id"])}
+    url = plant_code(row["plant_id"], row["run_id"], 8)
+    return {**row, "plant_code": url[:4], "public_id": f"{url}-{row['raised_sample']}-{row['source'][0].upper()}"}
+
+
+SHORT_ID = re.compile(r"([0-9A-F]{8})-(\d+)-([A-Z])")
+
+
+def alarm_key(conn, ref: str) -> str:
+    """The stored alarm_id for what the console puts in a URL (plant code, raised sample, source letter); any other
+    reference is returned as it came."""
+    m = SHORT_ID.fullmatch(ref)
+    if not m:
+        return ref
+    rows = conn.execute("SELECT alarm_id, plant_id, run_id FROM alarm WHERE raised_sample = %s "
+                        "AND upper(left(source, 1)) = %s", (int(m[2]), m[3])).fetchall()
+    hits = [r["alarm_id"] for r in rows if plant_code(r["plant_id"], r["run_id"], 8) == m[1]]
+    if len(hits) > 1:
+        raise HTTPException(409, f"{ref} names {len(hits)} alarms")
+    return hits[0] if hits else ref
 
 
 @cache
@@ -182,9 +201,10 @@ async def citations(alarm: dict) -> list[dict]:
 async def get_alarm(alarm_id: str):
     def read():
         with connect() as conn:
-            a = conn.execute(f"SELECT {ALARM_COLS} FROM alarm WHERE alarm_id = %s", (alarm_id,)).fetchone()
+            key = alarm_key(conn, alarm_id)
+            a = conn.execute(f"SELECT {ALARM_COLS} FROM alarm WHERE alarm_id = %s", (key,)).fetchone()
             t = conn.execute(f"SELECT {TRIAGE_COLS} FROM triage WHERE alarm_id = %s ORDER BY window_samples, path",
-                             (alarm_id,)).fetchall()
+                             (key,)).fetchall()
         return a, t
 
     a, t = await run_in_threadpool(read)
@@ -256,7 +276,8 @@ async def ask_agent(alarm_id: str):
     same window replaces it."""
     def read():
         with connect() as conn:
-            return conn.execute(f"SELECT {ALARM_COLS} FROM alarm WHERE alarm_id = %s", (alarm_id,)).fetchone()
+            return conn.execute(f"SELECT {ALARM_COLS} FROM alarm WHERE alarm_id = %s",
+                                (alarm_key(conn, alarm_id),)).fetchone()
 
     a = await run_in_threadpool(read)
     if a is None:
@@ -266,7 +287,7 @@ async def ask_agent(alarm_id: str):
     async with agent_lock:
         if not await run_in_threadpool(llm_up):
             raise HTTPException(503, "the language model is not running")
-        r = await run_agent(alarm_id)
+        r = await run_agent(a["alarm_id"])
 
         def store():
             with connect() as conn:
