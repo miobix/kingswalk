@@ -1731,3 +1731,23 @@ their own).
 - **Fix:** `deploy/k3d.sh` imports through `import_images`, which checks that the node lists each image by its id
   (`crictl images`) and imports again, up to 5 times, then fails with the node's list. The cause (most likely the
   node's runtime not ready right after cluster create) is not proven; the check makes it visible and retried.
+
+## 2026-12-14 Unit 21: rule for the 10 demo scenarios (written before any pick, no result read for it)
+- **Pool:** the 340 tune cases (17 observable faults x runs 1-20, each run's first post-onset detector alarm).
+  Answers come from the last tune tag of the pipeline and agent arms (`agent-tune-*-t3`). Confirm, confirm_b and
+  held_out are not touched. The 10 are hand-picked to show what the project does; the page says so.
+- **A win** is a case with: agent fault class correct, agent procedure@3 hit, root unit correct, every citation valid.
+- **Slots, in order.** In each slot the fault is fixed here and the run is the lowest-numbered run that qualifies
+  (no choosing among runs):
+  1. to 7. Wins on faults **2, 4** (steps), **10, 11** (random variation), **13** (drift), **16, 17** (unknown kind).
+     Faults 1 and 8 are kept for slot 10.
+  8. A win whose alarm is HIGH (pre-trip), lowest unused fault that has one.
+  9. A case where the agent's procedure@3 hits and the pipeline's does not, lowest unused fault that has one.
+  10. **The visible miss:** fault **1**, lowest run where the agent's fault class is right and its procedure@3 misses.
+      If fault 1 has none, fault 8. Both are the faults the repo already lists as weak (STATUS), chosen before looking.
+- **If a slot has no qualifying case** (slots 1 to 7: no run of that fault wins), the next higher observable fault of
+  the same kind takes it, and the slot is reported as moved. If slots 8 to 10 find none, they stay empty and are
+  shown as empty; nothing is filled by searching.
+- **The page shows:** the rule, how many cases qualified per slot, the headline tune scores beside the picks, and a
+  link to the results. The flood is separate (the fixed 100-plant scenario, recorded whole).
+- **Changing this rule** needs a new entry here before any further pick. No tuning of it after looking.
