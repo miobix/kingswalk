@@ -1751,3 +1751,15 @@ their own).
 - **The page shows:** the rule, how many cases qualified per slot, the headline tune scores beside the picks, and a
   link to the results. The flood is separate (the fixed 100-plant scenario, recorded whole).
 - **Changing this rule** needs a new entry here before any further pick. No tuning of it after looking.
+
+## 2026-12-14 Unit 21: the demo's default view (user)
+- Slots 8 (HIGH) and 9 (agent beats pipeline) stay empty as the rule says (tune, t3: all 340 cases MEDIUM; the agent
+  hits procedure@3 where the pipeline misses in 0 cases, the reverse in 5). The demo does not show empty slots.
+- **Default view:** the 8 picked scenarios (slots 1 to 7 and 10) plus a set of alarms from the recorded flood; a
+  control shows the full list (every scenario, the whole flood). The flood part is 40% HIGH and 60% MEDIUM so the
+  view is not all one priority. My reading: the 40/60 applies to the flood alarms, since the 8 picks are all MEDIUM.
+- **Flood set (proposal, 10 alarms: 4 HIGH, 6 MEDIUM):** the first 4 HIGH and the first 6 MEDIUM by raise time in the
+  recording, fixed here before the flood is recorded. Size or the 40/60 reading changes only by a new entry here.
+- **URLs:** `/alarm/<plant code>-<raised sample>-<source letter>` (e.g. 77EE-906-P; D detector, P pretrip). The API
+  resolves it (409 if it ever names two alarms) and still accepts the stored id; an old link holding the stored id
+  moves to the short one. Plant ids and run ids no longer appear in the page URL.
