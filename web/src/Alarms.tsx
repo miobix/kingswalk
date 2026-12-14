@@ -24,8 +24,13 @@ export function AlarmsPage({ alarms, plant, selected, navigate, triageSeen }: {
     return [u, { n: on.length, high: on.some((a) => a.priority === "high") }];
   })), [sorted, plant]);
   const shown = unit ? sorted.filter((a) => unitsOf(a, plant).includes(unit)) : sorted;
-  const detail = useFetch<Detail>(selected ? `/alarms/${alarmPath(selected)}` : null, selected ? triageSeen[selected] ?? 0 : 0);
-  const d = selected && detail.data?.alarm_id === selected ? detail.data : null;
+  const cur = alarms.find((a) => a.public_id === selected);
+  const detail = useFetch<Detail>(selected ? `/alarms/${alarmPath(selected)}` : null, cur ? triageSeen[cur.alarm_id] ?? 0 : 0);
+  const d = selected && detail.data?.public_id === selected ? detail.data : null;
+  useEffect(() => {  // an old link holding the stored id moves to the short one
+    const x = detail.data;
+    if (selected && x && x.alarm_id === selected && x.public_id !== selected) navigate(`/alarm/${x.public_id}`);
+  }, [detail.data, selected]);
 
   const list = (
     <nav id="list" aria-labelledby="lh" className="panel list">
@@ -44,8 +49,8 @@ export function AlarmsPage({ alarms, plant, selected, navigate, triageSeen }: {
       </div>
       <div className="rows">
       {shown.map((a) => (
-        <button key={a.alarm_id} className={a.alarm_id === selected ? "row sel" : "row"} aria-current={a.alarm_id === selected}
-          onClick={() => navigate(a.alarm_id === selected ? "/" : `/alarm/${alarmPath(a.alarm_id)}`)}>
+        <button key={a.alarm_id} className={a.public_id === selected ? "row sel" : "row"} aria-current={a.public_id === selected}
+          onClick={() => navigate(a.public_id === selected ? "/" : `/alarm/${a.public_id}`)}>
           <PriorityIcon p={a.priority} />
           <span><b className="block">{alarmLine(a, plant)}</b><span className="muted small n">Plant {a.plant_code}, sample {a.raised_sample}</span>
             {a.plant_id === INJECTED && <span className="chip plain">Injected</span>}</span>
@@ -359,7 +364,7 @@ function AgentOutput({ d, plant }: { d: Detail; plant: Plant }) {
     setAsking(true);
     setError(null);
     try {
-      const r = await fetch(`/alarms/${alarmPath(d.alarm_id)}/agent`, { method: "POST" });
+      const r = await fetch(`/alarms/${d.public_id}/agent`, { method: "POST" });
       const body = await r.json();
       if (!r.ok) throw new Error(body.detail ?? r.status);
       setRow(body);

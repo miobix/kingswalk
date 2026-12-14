@@ -4,6 +4,7 @@ export type Priority = "high" | "medium";
 
 export type Alarm = {
   alarm_id: string;
+  public_id: string;
   plant_id: string;
   run_id: string;
   plant_code: string;

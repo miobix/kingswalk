@@ -258,3 +258,31 @@ def test_console_check_walks_every_alarm_and_citation(client, monkeypatch):
     monkeypatch.setattr(api, "tools_target", lambda: "http://127.0.0.1:1/mcp")
     (problem,) = console_check.check(get, "p1", 1)
     assert problem.startswith("det-1: citations ConnectError")
+
+
+def test_urls_use_plant_code_sample_and_source_letter(client, conn, first, monkeypatch):  # noqa: F811
+    add_alarm(conn, "det-2", "pretrip", first["onset"], first["raised"], first["signals"])
+    a, b = client.get("/alarms/det-1").json(), client.get("/alarms/det-2").json()
+    assert a["public_id"] == f"{a['plant_code']}-{first['raised']}-D" and b["public_id"] == f"{a['plant_code']}-{first['raised']}-P"
+    assert "p1" not in a["public_id"].lower() and "r1" not in a["public_id"].lower() and "/" not in a["public_id"]
+    assert {x["public_id"] for x in client.get("/alarms", params={"plant": "p1"}).json()} == {a["public_id"], b["public_id"]}
+    for x in (a, b):
+        assert client.get(f"/alarms/{x['public_id']}").json()["alarm_id"] == x["alarm_id"]
+    seen = []
+
+    async def run(alarm_id):
+        seen.append(alarm_id)
+        return fake_agent()
+
+    monkeypatch.setattr(api, "llm_up", lambda: True)
+    monkeypatch.setattr(api, "run_agent", run)
+    assert client.post(f"/alarms/{b['public_id']}/agent").status_code == 200 and seen == ["det-2"]
+
+
+def test_a_short_id_that_names_nothing_or_two_alarms_is_refused(client, conn, first):  # noqa: F811
+    code = client.get("/alarms/det-1").json()["plant_code"]
+    assert client.get(f"/alarms/{code}-9999-D").status_code == 404
+    assert client.get(f"/alarms/0000-{first['raised']}-D").status_code == 404
+    add_alarm(conn, "det-3", "detector", first["onset"] + 1, first["raised"], first["signals"])
+    r = client.get(f"/alarms/{code}-{first['raised']}-D")
+    assert r.status_code == 409
