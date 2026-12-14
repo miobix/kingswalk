@@ -867,6 +867,8 @@
 - **Browser test** (`npm run build:demo`, then `npm run test:e2e` in `web/`; Playwright 1.66.0, Chromium, `web/e2e/`;
   CI job `demo-browser`): serves `dist-demo` with `vite preview` and (1) opens every alarm of the default and of the
   full list, failing on any console error or page error (the static `get()` logs each "not in the recording"), (2) checks
-  the flood clock runs, pauses and restarts, (3) checks the Korean toggle sets `lang`, the address and the labels.
+  the flood clock runs, pauses and restarts, and at the end Play starts it again, with the header never claiming the
+  live list's 200 cap, (3) checks a signal marker in an explanation scrolls without leaving the alarm or the language,
+  and the about link stays inside the page, (4) checks the Korean toggle sets `lang`, the address and the labels.
   Locally, `npx playwright install chromium` once. Checked by deleting a graph node from the built file: the test fails
   on `not in the recording: /graph/COMPRESSOR`.

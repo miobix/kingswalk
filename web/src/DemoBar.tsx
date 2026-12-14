@@ -41,7 +41,7 @@ export function DemoBar(p: Props) {
         {t("Show every alarm ({n})", { n: p.total })}</label>
       {p.flood && (
         <span className="replay">
-          <button className="btn" onClick={() => p.setPlaying(!p.playing)}>{t(p.playing && p.now < p.duration ? "Pause" : "Play")}</button>
+          <button className="btn" onClick={() => (p.now >= p.duration ? p.restart() : p.setPlaying(!p.playing))}>{t(p.playing && p.now < p.duration ? "Pause" : "Play")}</button>
           <button className="btn" onClick={p.restart}>{t("Restart")}</button>
           <label>{t("Speed")}
             <select value={p.speed} onChange={(e) => p.setSpeed(Number(e.target.value))}>

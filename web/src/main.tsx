@@ -72,7 +72,7 @@ function Shell({ alarms, triageSeen, route, bar }: { alarms: Alarm[]; triageSeen
           <a href={href("/about")} aria-current={about ? "page" : undefined} onClick={link("/about")}>{t("About the plant")}</a>
         </nav>
         <div className="counts">
-          <span>{alarms.length === LIST_LIMIT ? t("Newest {n} alarms", { n: LIST_LIMIT }) : t("{n} open alarms", { n: alarms.length })}</span>
+          <span>{!STATIC && alarms.length === LIST_LIMIT ? t("Newest {n} alarms", { n: LIST_LIMIT }) : t("{n} open alarms", { n: alarms.length })}</span>
           <span className="tag high n"><PriorityIcon p="high" size={16} />{t("{n} high", { n: high })}</span>
           <span className="tag medium n"><PriorityIcon p="medium" size={16} />{t("{n} medium", { n: alarms.length - high })}</span>
         </div>

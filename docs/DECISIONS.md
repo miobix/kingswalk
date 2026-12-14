@@ -1832,3 +1832,15 @@ their own).
   this log and `results/demo-picks-tune-t3.json`.
 - **The recorder stops if `/alarms` returns its 1,000-row cap** (newest first, so the oldest would be dropped silently).
 
+## 2026-12-14 Unit 21: line-by-line read of the frontend diff (user)
+- **Four bugs, each reproduced in the built page first, fixed, and covered by the browser test** (the two new tests
+  fail with the fixes stashed, pass with them):
+  - A signal marker in an explanation (`href="#s2"`) replaced the hash route: the alarm closed and the language fell
+    back to English. In the static build the marker now scrolls to section B without touching the address.
+  - "Read about the plant" linked to `/about`, outside the page on Pages (a new tab would 404). Static: `#/about`.
+  - At the end of the replay, Play only toggled a flag and the clock stayed at the end. It now restarts the replay.
+  - The header said "Newest 200 alarms" whenever the list held exactly 200 (the live list's cap), which the full
+    highlights list passes through at about 12:16 of flood time. The cap text is live only.
+- **Read and left as is:** the static page's loading and error lines are English only (shown for a moment, or only
+  when the recording fails to load); `DemoBar` gets a `shown` prop it does not use.
+

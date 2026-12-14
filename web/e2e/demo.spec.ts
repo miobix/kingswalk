@@ -9,6 +9,9 @@ const all = scenarios.flatMap((s) => s.alarms.map((a) => a.public_id));
 const dflt = scenarios.flatMap((s) => s.default);
 const end = Math.floor(Math.max(...scenarios.flatMap((s) => (s.events ?? []).map((e) => e.t))));
 const mmss = `${Math.floor(end / 60)}:${String(end % 60).padStart(2, "0")}`;
+type Detail = { triage: { path: string; explanation?: string }[] };
+const explained = scenarios.flatMap((s) => Object.entries((s as unknown as { details: Record<string, Detail> }).details))
+  .find(([, d]) => d.triage.some((t) => t.path === "llm" && /XM(EAS|V)\(\d+\)/.test(t.explanation ?? "")))![0];
 
 test("every alarm opens with all its recorded keys", async ({ page }) => {
   const errors: string[] = [];
@@ -38,6 +41,31 @@ test("the flood clock runs, pauses and restarts", async ({ page }) => {
   await expect(clock).toHaveText(frozen!);
   await page.getByRole("button", { name: "Restart" }).click();
   await expect(clock).toHaveText(/^Flood time 0:0[0-5] of/);
+});
+
+test("the replay reaches its end and Play starts it again; the counter never claims a cap", async ({ page }) => {
+  await page.goto("/#/?all=1");
+  await page.getByRole("combobox", { name: "Speed" }).selectOption("60");
+  const clock = page.getByText(/^Flood time /), counter = page.locator(".counts span").first();
+  const seen = new Set<string>();
+  while (!(await clock.textContent())!.startsWith(`Flood time ${mmss} `)) {
+    seen.add((await counter.textContent())!);
+    await page.waitForTimeout(100);
+  }
+  expect([...seen].filter((s) => s.startsWith("Newest"))).toEqual([]);
+  await expect(counter).toHaveText(`${all.length} open alarms`);
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(clock).toHaveText(/^Flood time 0:\d\d of/);
+});
+
+test("a signal marker in an explanation keeps the alarm open and the language", async ({ page }) => {
+  await page.goto(`/#/alarm/${explained}?all=1&l=ko`);
+  await page.locator("a.m").first().click();
+  await expect(page.locator("h1")).toBeVisible();
+  expect(new URL(page.url()).hash).toBe(`#/alarm/${explained}?all=1&l=ko`);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ko");
+  await page.goto("/#/");
+  await expect(page.getByRole("link", { name: "Read about the plant" })).toHaveAttribute("href", "#/about");
 });
 
 test("the Korean toggle translates the page and sticks in the address", async ({ page }) => {

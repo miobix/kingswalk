@@ -165,7 +165,7 @@ function Status({ perUnit, navigate }: { perUnit: Record<string, { n: number; hi
             })}
           </tbody>
         </table>
-        <p>{t("New to this plant?")} <a href="/about" onClick={(e) => { e.preventDefault(); navigate("/about"); }}>{t("Read about the plant")}</a>{t(": what each unit does, what is measured and where the data comes from.")}</p>
+        <p>{t("New to this plant?")} <a href={STATIC ? "#/about" : "/about"} onClick={(e) => { e.preventDefault(); navigate("/about"); }}>{t("Read about the plant")}</a>{t(": what each unit does, what is measured and where the data comes from.")}</p>
       </div>
     </section>
   );
@@ -339,7 +339,7 @@ function DetailBody({ d, plant, data }: { d: Detail; plant: Plant; data: AlarmDa
                 <p className="explanation">
                   {splitByTags(llm.explanation).map((p, i) => (
                     <span key={i}>{p.text}{p.tag && (
-                      <span className="nowrap">{p.tag.lead}{p.tag.tag}<a className="m" href="#s2" aria-label={tr("Signal {n}, {tag}", { n: cited.indexOf(p.tag.tag) + 1, tag: p.tag.tag })}>{cited.indexOf(p.tag.tag) + 1}</a>{p.tag.tail}</span>
+                      <span className="nowrap">{p.tag.lead}{p.tag.tag}<a className="m" href="#s2" onClick={STATIC ? (e) => { e.preventDefault(); document.getElementById("s2")?.scrollIntoView(); } : undefined} aria-label={tr("Signal {n}, {tag}", { n: cited.indexOf(p.tag.tag) + 1, tag: p.tag.tag })}>{cited.indexOf(p.tag.tag) + 1}</a>{p.tag.tail}</span>
                     )}</span>
                   ))}
                 </p>
