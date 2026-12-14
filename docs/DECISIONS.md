@@ -1933,3 +1933,8 @@ their own).
 - Not measured: a download of the base images on an empty machine (they were cached here), and the Playwright
   browser download (cached too).
 
+## 2026-12-14 Unit 21: the demo tour ships with the cycle 4 end PR (user)
+- The unit's last PR (`unit-21-public`) opens without the README demo tour; the tour (README and README.ko section,
+  FEATURES screenshots) rides the cycle 4 end PR. An exception to "docs ride the current unit's PR", taken so the
+  going-public record and README fixes reach main now.
+

@@ -1,8 +1,7 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
 **Phase:** unit 21 merged (PR #26, 2026-12-14); repo public; demo live at https://miobix.github.io/kingswalk/;
-`main` protected (ruleset `main`). Branch `unit-21-public` (local, PR deferred): live-test support and the going-public
-record.
+`main` protected (ruleset `main`). PR for `unit-21-public` open: live-test support, the going-public record, README fixes from the fresh-clone walk.
 
 Unit 21 (recorded demo): the 8 hand-picked cases and the 100-plant flood recorded to static JSON
 (`kingswalk.record`, `web/public-demo/demo/`); the console builds as a static page that reads them (`npm run
@@ -10,7 +9,7 @@ build:demo`), checked in a browser in CI (`demo-browser`) and against the live s
 publishes the tested demo from main. README and `docs/FEATURES.md`, each with a Korean version.
 Fresh-clone walk of the README done (2026-12-14): every step worked; timings added.
 
-**To do (next, after the unit's PR):** a "Tour of the demo" section in the README (and `README.ko.md`), just before
+**To do (in the cycle 4 end PR):** a "Tour of the demo" section in the README (and `README.ko.md`), just before
 the demo link is followed: about 5 captioned screenshots for a first-time visitor (where to start, an open alarm with
 diagram and trends, classifier against explanation, procedures, the flood replay and its clock, which pick is the
 deliberate miss). Screenshots also where `docs/FEATURES.md` describes those parts.
@@ -51,4 +50,4 @@ benchmark, fault specialist, gate G1).
   would exceed the 20 Gi PVC); a TTL on the Rollout's gate/share Jobs; prune old `kingswalk-triage:<tag>` images; raise
   Postgres `max_wal_size`; compose services that crash on a cold start wait for their dependencies.
 
-**Next:** after the demo tour, the cycle 4 end (unit 21 closes cycle 4).
+**Next:** the cycle 4 end (unit 21 closes cycle 4), with the demo tour in its PR.
