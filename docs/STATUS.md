@@ -1,18 +1,13 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 21 merged (PR #26, 2026-12-14); repo public; demo live at https://miobix.github.io/kingswalk/;
-`main` protected (ruleset `main`). PR for `unit-21-public` open: live-test support, the going-public record, README fixes from the fresh-clone walk.
+**Phase:** cycle 4 closed on branch `cycle-4-end` (PR open); all 21 units built. Repo public, demo live at
+https://miobix.github.io/kingswalk/, `main` protected (ruleset `main`).
 
-Unit 21 (recorded demo): the 8 hand-picked cases and the 100-plant flood recorded to static JSON
-(`kingswalk.record`, `web/public-demo/demo/`); the console builds as a static page that reads them (`npm run
-build:demo`), checked in a browser in CI (`demo-browser`) and against the live site (`DEMO_URL`). CI's `pages` job
-publishes the tested demo from main. README and `docs/FEATURES.md`, each with a Korean version.
-Fresh-clone walk of the README done (2026-12-14): every step worked; timings added.
-
-**To do (in the cycle 4 end PR):** a "Tour of the demo" section in the README (and `README.ko.md`), just before
-the demo link is followed: about 5 captioned screenshots for a first-time visitor (where to start, an open alarm with
-diagram and trends, classifier against explanation, procedures, the flood replay and its clock, which pick is the
-deliberate miss). Screenshots also where `docs/FEATURES.md` describes those parts.
+Cycle 4 end: demo tour in both READMEs (6 screenshots) with the legend and trend-axis fixes it found; the name and
+EulerWalk paragraph; held-out read of what cycle 4 added (procedures recall@3 0.736 on 1,700 cases, confirm 0.733;
+agent 89.4% fault right and 71.7% procedure@3 against the no-LLM pipeline's 90.6% and 72.5%, gap not significant);
+sealed left unread; hardening pass (`live-check` now exits 1 on any differing case). Unit 21: the recorded demo
+(8 picks and the 100-plant flood as static JSON, built and browser-tested in CI, published by CI's `pages` job).
 
 Built: unit 20 (the alarm console at 127.0.0.1:8020/: alarms by priority, the plant P&ID with the alarm's signals,
 trends, classifier, explanation and an on-demand agent, response procedures, an about page; plant diagrams drawn from
@@ -40,7 +35,9 @@ benchmark, fault specialist, gate G1).
 - Demo: the flood replay shows an alarm's final triage at once (detail is not time-sliced); the 8 picks have no
   language-model explanation (that path needs the GPU); slots 8 (HIGH) and 9 (agent beats pipeline) of the pick rule
   are empty by the rule. `demo-flood-1` rows stay in compose's database (deletable by run id).
-- Procedures: faults 1 and 8 stay at or below 0.35 recall@3 in every arm.
+- Procedures: faults 1 and 8 stay at or below 0.35 recall@3 in every arm. Seen on held-out: a fault that starts
+  while a detector alarm is already open gets no case of its own live (runs 424 and 426).
+- Compose's `eval` plant grows by each `agent_eval load` (187,085 rows after held-out; deletable by plant id).
 - Explanation latency regressed in the cluster (HIGH LLM p95 31.7 s on tune, 73 s on held-out, 23.4 s in cycle 2):
   needs its own look on tune.
 - Eval reads in the cluster must be kept with `deploy/k3d.sh backup <tag>`; `backups/k3d/keep/` is never pruned
@@ -50,4 +47,4 @@ benchmark, fault specialist, gate G1).
   would exceed the 20 Gi PVC); a TTL on the Rollout's gate/share Jobs; prune old `kingswalk-triage:<tag>` images; raise
   Postgres `max_wal_size`; compose services that crash on a cold start wait for their dependencies.
 
-**Next:** the cycle 4 end (unit 21 closes cycle 4), with the demo tour in its PR.
+**Next:** none planned; pick from Open.

@@ -65,8 +65,7 @@ def record(get: Get, name: str, title: str, kind: str, plant: str | None = None,
         for node in [*r["signals"], *(c["ref"] for c in d["citations"] if c["kind"] == "graph")]:
             g = graph[node] = graph.get(node) or ok(get, f"/graph/{node}")
             if g and not g["up"]["nodes"]:  # a sensor: the console traces its vessel too
-                vessel = next((n["id"] for n in g["down"]["nodes"] if n["hops"] == 1), None)
-                if vessel:
+                for vessel in (n["id"] for n in g["down"]["nodes"] if n["hops"] == 1):
                     graph[vessel] = graph.get(vessel) or ok(get, f"/graph/{vessel}")
     tags = [s["tag"] for s in ok(get, "/plant")["signals"]]
     for t in trends.values():

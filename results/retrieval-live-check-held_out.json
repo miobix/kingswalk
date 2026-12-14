@@ -1,0 +1,137 @@
+{
+ "split": "held_out",
+ "cases": 1700,
+ "equal": 1690,
+ "differ": [
+  {
+   "fault": 4,
+   "run": 424,
+   "batch": [
+    161,
+    [
+     "XMEAS(15)",
+     "XMEAS(12)",
+     "XMV(10)"
+    ]
+   ],
+   "live": null
+  },
+  {
+   "fault": 4,
+   "run": 426,
+   "batch": [
+    161,
+    [
+     "XMV(7)",
+     "XMEAS(15)",
+     "XMV(10)"
+    ]
+   ],
+   "live": null
+  },
+  {
+   "fault": 5,
+   "run": 424,
+   "batch": [
+    161,
+    [
+     "XMV(8)",
+     "XMV(11)",
+     "XMEAS(12)"
+    ]
+   ],
+   "live": null
+  },
+  {
+   "fault": 5,
+   "run": 426,
+   "batch": [
+    161,
+    [
+     "XMEAS(17)",
+     "XMEAS(12)",
+     "XMEAS(18)"
+    ]
+   ],
+   "live": null
+  },
+  {
+   "fault": 6,
+   "run": 424,
+   "batch": [
+    161,
+    [
+     "XMEAS(1)",
+     "XMV(3)",
+     "XMV(8)"
+    ]
+   ],
+   "live": null
+  },
+  {
+   "fault": 6,
+   "run": 426,
+   "batch": [
+    161,
+    [
+     "XMEAS(1)",
+     "XMV(3)",
+     "XMEAS(12)"
+    ]
+   ],
+   "live": null
+  },
+  {
+   "fault": 7,
+   "run": 424,
+   "batch": [
+    161,
+    [
+     "XMEAS(15)",
+     "XMV(7)",
+     "XMEAS(16)"
+    ]
+   ],
+   "live": null
+  },
+  {
+   "fault": 7,
+   "run": 426,
+   "batch": [
+    161,
+    [
+     "XMEAS(12)",
+     "XMEAS(16)",
+     "XMEAS(18)"
+    ]
+   ],
+   "live": null
+  },
+  {
+   "fault": 14,
+   "run": 424,
+   "batch": [
+    161,
+    [
+     "XMEAS(12)",
+     "XMEAS(15)",
+     "XMEAS(9)"
+    ]
+   ],
+   "live": null
+  },
+  {
+   "fault": 19,
+   "run": 426,
+   "batch": [
+    166,
+    [
+     "XMEAS(12)",
+     "XMV(8)",
+     "XMV(11)"
+    ]
+   ],
+   "live": null
+  }
+ ]
+}

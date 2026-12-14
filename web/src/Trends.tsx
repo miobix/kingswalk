@@ -85,7 +85,7 @@ function Compare({ trend, rows, plant, onset, raised }: {
   });
   const all = z.flatMap((r) => r.z);
   const top = Math.max(4, ...all) + 0.5, bottom = Math.min(-4, ...all) - 0.5;
-  const H = 360, T = 10, B = 36, L = 62, labelW = Math.min(230, w * 0.32), W = Math.max(w - L - labelW - 12, 100);
+  const H = 376, T = 10, B = 52, L = 62, labelW = Math.min(230, w * 0.32), W = Math.max(w - L - labelW - 12, 100);
   const s = trend.samples;
   const x = (sample: number) => L + ((sample - s[0]) / Math.max(s[s.length - 1] - s[0], 1)) * W;
   const y = (v: number) => T + ((top - v) / (top - bottom)) * (H - T - B);
@@ -117,7 +117,7 @@ function Compare({ trend, rows, plant, onset, raised }: {
           <path d={`M${L} ${T}V${H - B}H${L + W}`} className="frame" />
           {[3, -3].map((v) => <text key={v} x={L - 6} y={y(v) + 5} textAnchor="end" className="tick">{v > 0 ? `+${v}` : v}</text>)}
           <text transform={`translate(16 ${(T + H - B) / 2}) rotate(-90)`} textAnchor="middle" className="tick">{tr("standard deviations from normal")}</text>
-          <text x={x(onset)} y={H - B + 22} textAnchor="middle" className="tick">{tr("change began {since} ago", { since: sinceText(s[s.length - 1] - onset, tr) })}</text>
+          <text x={x(onset)} y={H - B + 40} textAnchor="middle" className="tick">{tr("change began {since} ago", { since: sinceText(s[s.length - 1] - onset, tr) })}</text>
           <text x={L + W} y={H - B + 22} textAnchor="end" className="tick strong-tick">{tr("latest data")}</text>
           {z.map((r) => (
             <polyline key={r.tag} className={out.includes(r) ? "zline strong" : "zline"}

@@ -38,6 +38,8 @@ def alarm_id(split: str, fault: int, run: int) -> str:
     return "case-" + hashlib.sha256(f"{split}/{fault}/{run}".encode()).hexdigest()[:12]
 
 
+AGENT_RUNS = {"held_out": 20}  # 340 of about 1,700 held-out cases: LLM time (DECISIONS 2026-12-14)
+
 def last_sample(case: dict) -> int:
     return case["onset"] + W - 1
 
@@ -45,6 +47,10 @@ def last_sample(case: dict) -> int:
 def read_cases(split: str, results: Path = retrieval.RESULTS) -> dict:
     raw = (results / f"retrieval-cases-{split}.json").read_bytes()
     built = json.loads(raw)
+    if split in AGENT_RUNS:  # the first N runs of each fault, fixed before the read
+        keep = {f: sorted(c["run"] for c in built["cases"] if c["fault"] == f)[:AGENT_RUNS[split]]
+                for f in {c["fault"] for c in built["cases"]}}
+        built["cases"] = [c for c in built["cases"] if c["run"] in keep[c["fault"]]]
     for c in built["cases"]:
         c["alarm_id"] = alarm_id(split, c["fault"], c["run"])
     return {**built, "_sha256": hashlib.sha256(raw).hexdigest()}
@@ -221,11 +227,12 @@ def decide(rows: dict[str, list[dict]]) -> dict:
     fault = g1.decide(y, pipe_fault, agent_fault)
     out: dict = {"fault_class_vs_pipeline": fault}
     for name, k in (("procedure@3", "proc3"), ("root_unit", "unit")):
-        for other in ("pipeline", "oneshot"):
+        for other in [o for o in ("pipeline", "oneshot") if o in rows]:
             b = paired_boot(col("agent", k, True), col(other, k, True))
             out[f"{name}_vs_{other}"] = {**b, "agent_better": b["lo"] > 0, "agent_worse": b["hi"] < 0}
-    b = paired_boot(col("agent", "top1"), col("oneshot", "top1"))
-    out["top1_vs_oneshot"] = {**b, "agent_better": b["lo"] > 0, "agent_worse": b["hi"] < 0}
+    if "oneshot" in rows:
+        b = paired_boot(col("agent", "top1"), col("oneshot", "top1"))
+        out["top1_vs_oneshot"] = {**b, "agent_better": b["lo"] > 0, "agent_worse": b["hi"] < 0}
     valid = [r["cites"] for r in rows["agent"] if r["cites"] is not None]
     out["agent_cites_validly"] = bool(valid) and float(np.mean(valid)) >= 0.95
     return out
@@ -247,7 +254,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
     for name in ("load", "run", "score"):
         s = sub.add_parser(name)
-        s.add_argument("--split", choices=["tune", "confirm", "confirm_b"], default="tune")
+        s.add_argument("--split", choices=["tune", "confirm", "confirm_b", "held_out"], default="tune")
         s.add_argument("--out", type=Path, default=retrieval.RESULTS)
         if name == "load":
             s.add_argument("--rieth", type=Path, default=Path("data/local/rieth"))
@@ -272,7 +279,9 @@ def main(argv: list[str] | None = None) -> None:
         print(f"{len(preds)} answers, sha256 {write_once(preds_path(a.out, a.split, a.arm, a.tag), data)[:12]}")
         return
     preds = {arm: [json.loads(x) for x in preds_path(a.out, a.split, arm, a.tag).read_text(encoding="utf-8").splitlines()]
-             for arm in ARMS}
+             for arm in ARMS if preds_path(a.out, a.split, arm, a.tag).exists()}
+    if not {"pipeline", "agent"} <= preds.keys():
+        raise SystemExit(f"score needs the pipeline and agent answers for tag {a.tag}")
     res = score(built, preds)
     digest = write_once(a.out / f"agent-score-{a.split}-{a.tag}.json", json.dumps(res, indent=1).encode() + b"\n")
     for arm, s in res["arms"].items():

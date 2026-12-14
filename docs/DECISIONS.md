@@ -1938,3 +1938,104 @@ their own).
   FEATURES screenshots) rides the cycle 4 end PR. An exception to "docs ride the current unit's PR", taken so the
   going-public record and README fixes reach main now.
 
+## 2026-12-14 Cycle 4 end: demo tour, two console fixes found by it
+- **Tour:** README and README.ko get "Tour of the demo" after "What happens to an alarm" (linked from the demo
+  paragraph): 6 screenshots of the built demo (start, an open alarm, classifier and agent, procedures, the deliberate
+  miss, the flood at 60x), English and Korean shots (`docs/img/demo-*.png`, 1.48 MB). Captions checked against the
+  recordings: the miss is plant AF2E, fault 1 (pick rule slot 10); 186 of the 198 flood alarms carry an explanation,
+  the 8 picks none. FEATURES (and .ko) show the diagram, procedures and answers in their sections.
+- **Fix: raw node id in the diagram legend.** For a sensor the console traced "its vessel" as the first node one hop
+  downstream; for level sensors with a controller that was the controller (`Lines feeding the cTRL8, which XMEAS(15)
+  measures`, nothing drawn). Now the hop-1 node that is a unit. The recorder records every hop-1 node, so a
+  re-recording covers either choice; current recordings already held the units (browser test: every alarm opens).
+  Guarded by the browser test (no `CTRL` in a legend); mutation: the old line fails it at the first alarm.
+- **Fix: trend axis labels overlapped** ("change began 27 min ago" over "latest data") when the alarm sits near the
+  end of the trend; "change began" now has its own line, in both trend views.
+- **The name** (README, both languages): Kingsport, Tennessee, from Downs and Vogel's affiliation (Eastman Chemical
+  Company, Kingsport, TN; Computers and Chemical Engineering 17(3), 1993, checked); EulerWalk named as the project this
+  continues, linked once public.
+
+## 2026-12-14 Cycle 4 end: held-out read, scope and settings fixed before reading (user)
+- **Which read:** cycle 4 changed no code that decides a fault label (detector, specialist and G1 unchanged in their
+  label paths since the cycle 3 close), so those held-out reads are not repeated. Read: what cycle 4 added, on
+  `held_out` (Rieth testing runs 401-500), once, from a committed tree, tag `h1`.
+- **Procedures, all held-out cases** (about 1,700; one per run of each observable fault with a post-onset alarm):
+  `retrieval cases`, `live-check` (every case equal, or stop), `score --lookup-only` and `score --trace`; compared with
+  `retrieval-lookup-confirm.json` and `retrieval-trace-confirm.json`.
+- **Agent eval, 340 cases:** the first 20 cases of each fault in run order (`agent_eval.AGENT_RUNS`), fixed now;
+  pipeline and agent arms (agent about 55 min on the GPU); the one-shot arm is skipped (baseline, about 4.5 h; "agent
+  beats one-shot" stands on `confirm_b`). `score` now accepts a tag without one-shot answers and leaves the one-shot
+  comparisons out. Same model, prompt, thinking budget, step cap and vLLM settings as the `confirm_b` read (`c1`);
+  compared with `agent-score-confirm_b-c1.json`, plus the repeated-answer-line check.
+- **Sealed is not read** (user): held-out is not burned, so sealed stays unread; recorded as unspent.
+- **Lock:** nothing changes because of it; a problem it shows becomes a fix measured on tune or confirm, logged as
+  seen on held-out.
+
+## 2026-12-14 Cycle 4 end: held-out read, result (tag h1)
+- **Run:** from commit 8085707, tree clean, one pass in 71 min. Cases: 1,700, 0 detector misses
+  (`retrieval-cases-held_out.json`, sha256 d3255641146d). Agent eval: 340 cases (runs 401-420), pipeline and agent arms,
+  340 answers each, no repeated answer line, every status `final`, 0 non-answers; answer files untracked
+  (`agent-held_out-pipeline-h1.jsonl` sha256 01187a217421, `agent-held_out-agent-h1.jsonl` 7ebbca3d742a). The agent
+  logged 6 rejected or failed tool calls (wrong argument names, alarm ids invented from signal names); each came back
+  to it as an error and every answer was still final. vLLM stopped after.
+- **Live-check deviation:** 1,690 of 1,700 equal, 10 differ; the pre-registration said "every case equal, or stop", and
+  the run script did not enforce the stop. The 10 are runs 424 and 426, 5 faults each (the faults share a run's
+  fault-free start): in 424 a detector alarm opens at sample 139, before the onset, and is still open at it, so the
+  live logic suppresses the repeat; in 426 the alarm opens exactly at the onset (160), which the live logic counts as
+  before the fault. Recorded, not fixed (lock). None is among the agent's 340 cases (runs 401-420); in the procedure
+  scores they move recall@3 by at most 10 of 1,200 cases (0.8 points). Seen on held-out: a fault arriving during an
+  open alarm gets no case of its own live.
+- **Procedures, recall@1 / @3 / @5, faults 1-14** (held-out n 1,200; confirm n 240):
+
+  | | confirm | held-out |
+  |---|---|---|
+  | Lookup | 0.096 / 0.400 / 0.400 | 0.102 / 0.442 / 0.442 |
+  | Most common floor | 0.333 / 0.333 / 0.333 | 0.333 / 0.333 / 0.333 |
+  | Ranked by movement, no graph | 0.604 / 0.721 / 0.779 | 0.634 / 0.730 / 0.779 |
+  | Trace (upstream only) | 0.600 / 0.733 / 0.788 | 0.624 / 0.736 / 0.795 |
+  | Root unit, trace / no graph | 0.433 / 0.467 | 0.461 / 0.482 |
+
+  Faults 16-20 (n 100 / 500): trace 0.52 / 0.65 / 0.70 against 0.528 / 0.634 / 0.712; root unit 0.50 against 0.452.
+  Same shape: movement ranking is the gain, the graph adds nothing shown.
+- **Agent eval** (`agent-score-held_out-h1.json`, against `agent-score-confirm_b-c1.json`):
+
+  | | pipeline confirm_b / held-out | agent confirm_b / held-out |
+  |---|---|---|
+  | top-1 | 0.909 / 0.906 | 0.882 / 0.894 |
+  | procedure@3 (1-14) | 0.762 / 0.725 | 0.746 / 0.717 |
+  | root unit (1-14) | 0.471 / 0.446 | 0.446 / 0.417 |
+  | non-answers | 0 / 0 | 4 / 0 |
+  | citing, all valid | - | 0.979 / 0.976 |
+  | seconds p50 / p95 | 0.05 / 0.06 both | 9.6 / 18.1 against 10.0 / 18.6 |
+
+  Rule: fault class 0 wins, 4 losses (p 0.125; confirm_b 9 losses, p 0.004), claim stays explanation; procedure@3
+  -0.8 points (95% -2.1 to 0.0, not shown worse; confirm_b -1.7, worse); root unit -2.9 (-7.9 to +2.1, no
+  difference shown); cites validly. The confirm claim holds in direction; on held-out the procedure gap is not
+  significant.
+- **Nothing changed because of it.** README headlines stay on confirm; FEATURES' held-out table carries the rows.
+
+## 2026-12-14 Cycle 4 end: hardening pass (compose and k3d)
+- **Log census, compose** (containers recreated at 11:12 today by the fresh-clone walk's restore; earlier logs are
+  gone, so "clean" covers only since then, plus vLLM's log back to 10 Dec): 0 tracebacks in every kingswalk service.
+  Repeats are counts lines (108-371 each), health checks, Redis saves and Kafka's test-topic churn. db's 1,422 ERROR
+  lines are `test_ingest.py`'s injected `bug` constraint. Kafka's 41 ERROR lines all fall in the minute of a broker
+  start (13 Dec 06:23, 14 Dec 11:12: duplicate registration, CDS archive). One idempotence-PID warning in
+  alarm-projection at start. vLLM: 3 `EngineDeadError` tracebacks (10, 10, 13 Dec), each right after "[shutdown]
+  MPClient: complete", the stop grace killing EngineCore as logged in the unit 19 pass; 6,989 chat calls, all 200.
+- **Log census, k3d** (after `up`): 0 tracebacks in running pods; errors are startup notes (gpu-exporter XID not
+  supported on WSL2, Grafana SQLite busy retries, Kafka start). Restarts (1-4 per pod) are all exit 255 "Unknown",
+  the node stopping with `down`. `retention-29952180`'s first pod failed to resolve `db` at cluster start and its
+  retry completed (the open cold-start item). `deploy/k3d.sh smoke`: ok.
+- **Growth:** compose db 2.87 GB, no stray databases; `eval` plant 187,085 rows (each `agent_eval load` adds its
+  split; listed in STATUS). `backups/k3d` 13 GB: 14 nightly dumps (newest-14 rotation holding; the newest is smaller,
+  the 7-day retention working) and 5 kept dumps, pruned by hand only. Old `kingswalk-triage:<tag>` images about 3 GB
+  (open item).
+- **Code** (cycle 4 end changes: `record.py`, `agent_eval.py`, `retrieval.py`, `Alarms.tsx`): results go through
+  `write_once`; the held-out cut is a fixed constant with a test. Found: the held-out read's pre-registered "every
+  case equal, or stop" was prose only. **Fixed:** `live-check` exits 1 after writing its file when any case differs
+  (test; mutation: dropping the exit fails it). It changes no number.
+- **Pins:** no image, action, lock or weight changed in cycle 4 end.
+- **Backup restore proved:** `backups/kingswalk-2026-12-14-cycle4.dump` (520 MB, sha256 69e68574bbc2, git-ignored),
+  restored into a scratch db: event_log 4,396,892 (eval 187,085), alarm 11,494, triage 34,626, node 92, edge 114, all
+  equal; scratch db dropped. Dumps stay on this machine.
+- **First run:** the fresh-clone walk earlier today ran every first-run path in the README.
