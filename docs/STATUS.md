@@ -51,4 +51,4 @@ benchmark, fault specialist, gate G1).
   would exceed the 20 Gi PVC); a TTL on the Rollout's gate/share Jobs; prune old `kingswalk-triage:<tag>` images; raise
   Postgres `max_wal_size`; compose services that crash on a cold start wait for their dependencies.
 
-**Next:** after the steps above and the screenshots, the cycle 4 end (unit 21 closes cycle 4).
+**Next:** after the demo tour, the cycle 4 end (unit 21 closes cycle 4).
