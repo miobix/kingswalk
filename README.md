@@ -1,38 +1,80 @@
 # KingsWalk
 
-A plant alarm pipeline with a triage agent, built on the Tennessee Eastman Process (the standard public
-chemical-plant simulation). Work in progress, built in units; `docs/STATUS.md` says where it stands.
+KingsWalk watches a chemical plant and handles its alarms the way an operator's alarm console would. It notices
+when the plant's signals leave normal operation and raises an alarm, names the fault most likely behind it, explains
+in plain words why the signals point there, and opens the response procedures to follow. The plant is the Tennessee
+Eastman process, the standard public simulation of a chemical plant used to test monitoring methods. Everything runs
+on one machine, the language model included; no paid model API is used.
+
+**Demo: [miobix.github.io/kingswalk](https://miobix.github.io/kingswalk/)**, in English or Korean. It is recorded
+from real runs and nothing in it is live: 8 hand-picked alarms from the benchmark data (one of them a case the system
+gets wrong) and a replay of 100 plants that alarm at once (198 alarms).
+
+Work in progress, built in units; `docs/STATUS.md` says where it stands.
+
+## What happens to an alarm
+1. **Detection.** The plant reports 52 signals every 3 minutes of plant time. A detector compares each new sample
+   with normal operation and raises a MEDIUM alarm when the plant has left it, or a HIGH alarm when a signal that can
+   shut the plant down is getting close to its limit.
+2. **Naming the fault.** A small trained classifier names which of the 17 detectable faults is happening, 30
+   minutes, 1 hour and 2 hours after the alarm. On runs kept back until the end it was right first time on 90.7% of
+   alarms at 30 minutes and 96.8% at 2 hours.
+3. **Explanation.** A local language model (Qwen3.5-4B, served by vLLM) explains why the signals fit the
+   classifier's answer. It does not pick the fault itself: it was much worse at that (see "Does a local LLM help?").
+4. **Procedures.** The console lists the alarm response procedures for the alarm's signals and for the signals
+   upstream of them that moved most, using a graph of the plant's pipes and control loops.
+5. **Agent, on demand.** An agent on the same local model looks things up itself (plant graph, procedures,
+   classifier, trends) and gives its own answer, citing what it used.
+
+The console shows all of this per alarm: the plant diagram with the alarm's signals, their trends, the classifier,
+the explanation, the agent and the procedures.
 
 **Scope:** KingsWalk runs far more services than the task needs. One process that reads the simulator, writes
 Postgres and calls the models would give the same answers (inside the cluster, live triage equals the batch run on
 every tune case). The streaming, serving, Kubernetes, release and monitoring parts were added on purpose, one per
 cycle, to practise building and running them, and each is measured as if it mattered.
 
-## Run
+## Run it
+**Needs:** Docker with Compose. For explanations and the agent, an NVIDIA GPU with 8 GB. For the tests and the
+benchmark tools, Python 3.14. Commands are written for Windows (PowerShell, and Git Bash for `deploy/k3d.sh`); on
+Linux or macOS use `.venv/bin/python` where they say `.venv\Scripts\python`.
+
+**Start the stack and raise an alarm:**
 ```
+git clone https://github.com/miobix/kingswalk
+cd kingswalk
 docker compose up --build --wait
-curl http://127.0.0.1:8020/health
+docker compose run --rm -T app python -m kingswalk.sim --seed 3 --samples 200 --fault 6:100 --plant-id first --kafka kafka:9092
 ```
-The API listens on 127.0.0.1:8020, Postgres on 127.0.0.1:5436 and Kafka on 127.0.0.1:19092 (localhost only, no auth).
+The last line runs one simulated plant, as fast as it can, that loses its A feed (fault 6) at sample 100. Within a
+few seconds the console at http://127.0.0.1:8020/ shows a MEDIUM alarm, then a HIGH alarm as the reactor pressure
+heads for its shutdown limit, each with the classifier's answer and its procedures. Without the language model the
+console says the explanation is off. `/about` describes the plant.
 
-The alarm console is at http://127.0.0.1:8020/: open alarms by plant unit, each alarm with the plant diagram, its
-signals' trends, the classifier's answer, the language model's explanation and the matching response procedures;
-`/about` describes the plant. The fault classifier is a trained model, not the language
-model: it answers again at 10, 20 and 40 samples after the alarm, and the console shows its latest answer (earlier
-ones are in the `triage` table and `/alarms/{id}`). While vLLM is up (`docker compose --profile gpu up -d --wait
-vllm`), "Ask the agent" runs the triage agent (below) on the open alarm and shows its answer beside the classifier's.
-Started with `KINGSWALK_INJECT=1` in the environment, the overview also starts a new simulated plant with a fault
-of your choice (at most two at once); its alarms are tagged Injected. To work on it, run `npm ci` then `npm run dev` in `web/` (http://127.0.0.1:5180,
-calling the API on 8020; `KINGSWALK_API` points it elsewhere).
+The API listens on 127.0.0.1:8020, Postgres on 127.0.0.1:5436 and Kafka on 127.0.0.1:19092 (localhost only, no
+auth). The classifier answers again at 10, 20 and 40 samples after the alarm; the console shows its latest answer
+(earlier ones are in the `triage` table and `/alarms/{id}`).
 
-Tests need the database up (`docker compose up -d --wait db`):
+**Explanations and the agent** (NVIDIA GPU): start vLLM with `docker compose --profile gpu up -d --wait vllm`
+(127.0.0.1:8021; the first start downloads the pinned model). "Ask the agent" in the console then runs the agent on
+the open alarm. For an explanation on every new alarm, set `KINGSWALK_LLM_URL=http://vllm:8000/v1/chat/completions`
+before `docker compose up` (see "Triage"). Stop vLLM after: it holds most of the GPU.
+
+**More plants:** started with `KINGSWALK_INJECT=1` in the environment, the console's overview can start a new
+simulated plant with a fault of your choice (at most two at once); its alarms are tagged Injected. To work on the
+console, run `npm ci` then `npm run dev` in `web/` (http://127.0.0.1:5180, calling the API on 8020;
+`KINGSWALK_API` points it elsewhere). The recorded demo builds with `npm run build:demo` (into `web/dist-demo/`).
+
+**Tests** need the database up (`docker compose up -d --wait db`):
 ```
 py -3.14 -m venv .venv
 .venv\Scripts\pip install --require-hashes -r requirements-dev.txt
 .venv\Scripts\python -m pytest tests -q
 ```
+The console's own tests: `npm test` in `web/`, and the browser test on the built demo with `npm run build:demo`, then
+`npx playwright install chromium` once and `npm run test:e2e`.
 
-The same stack also runs on local Kubernetes (k3d, one node; Git Bash on Windows), beside compose:
+**On local Kubernetes** (k3d, one node, beside compose):
 ```
 deploy/k3d.sh up        # about 2 minutes on a fresh cluster; API on 127.0.0.1:8030
 deploy/k3d.sh smoke     # a simulated fault run, detected, triaged and shown by the console's API inside the cluster
