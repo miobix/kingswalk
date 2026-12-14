@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { alarmPath, byUrgency, get, useFetch } from "./api";
 import type { Alarm, Citation, Detail, GraphNode, Plant, Procedure, Trend, Triage } from "./api";
 import { PlantDiagram, type Mark, type Shade, type Variant } from "./Diagram";
 import { useLang, useT, type T } from "./i18n";
 import { STATIC } from "./mode";
 import { Trends, type TrendRow } from "./Trends";
-import { UNITS, UNIT_NAME, UNIT_TAG, alarmLine, citedTags, explanationBlock, faultName, latest, listText, lower, splitByTags, unitsOf } from "./names";
+import { UNITS, UNIT_NAME, UNIT_TAG, alarmLine, citedTags, explanationBlock, faultName, latest, listText, lower, showAgent, splitByTags, trackOpen, unitsOf, type OpenTrack } from "./names";
 
 type Nav = (to: string) => void;
 const TREND_BEFORE = 30, TREND_AFTER = 60, MAX_TREND_SIGNALS = 8, TRACE_HOPS = 2;
@@ -20,6 +20,12 @@ export function AlarmsPage({ alarms, plant, selected, navigate, triageSeen }: {
   alarms: Alarm[]; plant: Plant; selected: string | null; navigate: Nav; triageSeen: Record<string, number>;
 }) {
   const t = useT();
+  const open = useRef<OpenTrack>({ id: null, listed: false });
+  useEffect(() => {
+    const { next, close } = trackOpen(open.current, selected, new Set(alarms.map((a) => a.public_id)));
+    open.current = next;
+    if (STATIC && close) navigate("/");
+  }, [alarms, selected]);
   const [unit, setUnit] = useState<string | null>(null);
   const sorted = useMemo(() => [...alarms].sort(byUrgency), [alarms]);
   const perUnit = useMemo(() => Object.fromEntries(UNITS.map((u) => {
@@ -387,6 +393,7 @@ function AgentOutput({ d, plant }: { d: Detail; plant: Plant }) {
     }
   }
 
+  if (!showAgent(d.triage, STATIC)) return null;
   const available = status.data?.available ?? false;
   const records = (row?.citations ?? []).filter((c) => c.kind === "procedure").map((c) => recordText(c.ref, tr));
   const unit = row?.citations?.find((c) => c.kind === "graph")?.ref;

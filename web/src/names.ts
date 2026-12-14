@@ -36,6 +36,19 @@ export function explanationBlock(t: Triage[]): "text" | "none" | "shed" | "off" 
   return latest(t, "shed") ? "shed" : "off";
 }
 
+/** The static demo has no agent to ask, so its Agent block shows only when the recording holds an agent answer. */
+export const showAgent = (t: Triage[], isStatic: boolean) => !isStatic || !!latest(t, "agent");
+
+export type OpenTrack = { id: string | null; listed: boolean };
+
+/** Follows the open alarm against the list: `close` when it was in the list and has left it (a replay restart), not
+ * when it was opened from a link to an alarm the list never held. */
+export function trackOpen(prev: OpenTrack, selected: string | null, ids: Set<string>): { next: OpenTrack; close: boolean } {
+  const listed = selected !== null && ids.has(selected);
+  const was = prev.id === selected && prev.listed;
+  return { next: { id: selected, listed: listed || was }, close: selected !== null && was && !listed };
+}
+
 const TAG = /XM(?:EAS|V)\(\d+\)/g;
 
 /** Signal tags in order of first mention: their position is the number shown in text, trends and diagram. */
