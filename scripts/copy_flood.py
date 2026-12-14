@@ -2,10 +2,13 @@
 database `kingswalk_demo` (created here, replacing any old one), with the plant graph loaded, for the recorder to read.
 Usage: PYTHONPATH=. python scripts/copy_flood.py TAG   (drop it afterwards: DROP DATABASE kingswalk_demo WITH (FORCE))."""
 
-import sys
-import psycopg
-from kingswalk import db, graph
 import json
+import sys
+
+import psycopg
+
+from kingswalk import db, graph
+
 TAG = sys.argv[1]
 SRC = "postgresql://kingswalk:kingswalk@127.0.0.1:5436/kingswalk"
 DST = "postgresql://kingswalk:kingswalk@127.0.0.1:5436/kingswalk_demo"
