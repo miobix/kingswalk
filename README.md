@@ -171,7 +171,7 @@ Rieth et al. (2017) simulation runs (public domain dedication). Full citations i
 ## The name
 Named after Kingsport, Tennessee: Downs and Vogel of Eastman Chemical Company, Kingsport, published the Tennessee
 Eastman process in 1993 (its chemicals left unnamed, A to H). *Walk* for the walk along the plant graph each alarm
-gets, and after EulerWalk, the project KingsWalk continues: EulerWalk stopped for lack of usable data, so KingsWalk
+gets, and after [EulerWalk](https://github.com/miobix/eulerwalk), the project KingsWalk continues: EulerWalk stopped for lack of usable data, so KingsWalk
 started from public data, the Tennessee Eastman benchmark, and built the idea around it.
 
 ## Licence

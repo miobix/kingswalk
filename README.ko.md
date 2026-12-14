@@ -174,7 +174,7 @@ Tennessee Eastman 공정(Downs and Vogel, 1993), Braatz 연구실의 폐루프 �
 ## 이름
 테네시주 킹스포트(Kingsport)에서 따왔습니다. 킹스포트에 있는 Eastman Chemical Company의 Downs와 Vogel이 1993년에
 Tennessee Eastman 공정을 발표했습니다(화학 물질은 A부터 H까지 이름 없이 표기). *Walk*는 각 경보마다 플랜트 그래프를
-따라 걷는 과정을 뜻하며, KingsWalk가 이어받은 프로젝트 EulerWalk에서도 왔습니다. EulerWalk는 쓸 만한 데이터가 없어
+따라 걷는 과정을 뜻하며, KingsWalk가 이어받은 프로젝트 [EulerWalk](https://github.com/miobix/eulerwalk)에서도 왔습니다. EulerWalk는 쓸 만한 데이터가 없어
 멈췄고, 그래서 KingsWalk는 공개 데이터인 Tennessee Eastman 벤치마크에서 출발해 그 위에 아이디어를 세웠습니다.
 
 ## 라이선스

@@ -10,7 +10,7 @@ publishes the tested demo from main. README and `docs/FEATURES.md`, each with a 
 Fresh-clone walk of the README done (2026-12-14): every step worked; timings added.
 
 Demo tour in README and README.ko (6 captioned screenshots, `docs/img/demo-*`), 3 of them in FEATURES; the name and
-EulerWalk paragraph added. **To do:** link EulerWalk in both READMEs once that repo is public (it is private now).
+EulerWalk paragraph added, linked (EulerWalk is public and links back).
 Cycle 4 end, still to do in this PR: held-out read, the one-time sealed read, hardening pass, doc roll-up.
 
 Built: unit 20 (the alarm console at 127.0.0.1:8020/: alarms by priority, the plant P&ID with the alarm's signals,
