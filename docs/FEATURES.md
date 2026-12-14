@@ -251,8 +251,15 @@ final:
 | Classifier, 30 minutes after the alarm | 92.1% | 90.7% |
 | LLM given the classifier's answer | 68.5% | 69.6% (fixed 1 mistake, overrode 360 right answers) |
 | LLM alone | 14.1% | 16.6% |
+| Right procedure in the first 3, faults 1-14 (the agent's ranking) | 0.733 | 0.736 |
+| Agent: fault right / right procedure in the first 3 | 88.2% / 74.6% | 89.4% / 71.7% |
+| The same without an LLM | 90.9% / 76.2% | 90.6% / 72.5% |
 
-Rerun with `--split held_out` (detect) or `--half held_out` (specialist, g1).
+Rerun with `--split held_out` (detect, retrieval, agent_eval) or `--half held_out` (specialist, g1). Procedures were
+scored on all held-out cases (1,200 for faults 1-14), the agent on 340 (the first 20 runs of each fault). On
+held-out the agent's procedures trail the no-LLM ranking by 0.8 points, inside the noise (95% interval -2.1 to 0); its
+fault answer differs from the classifier's on 4 alarms, all wrong. 10 of the 1,700 cases (2 runs whose detector
+alarm was already open at the fault onset) would not come up the same way live.
 
 The same held-out runs were later streamed through the whole system at once, 2,100 plants at 100 times real time
 with the LLM explaining. The classifier's live answers equal its offline answers on all 1,690 cases (90.7%, 94.0%

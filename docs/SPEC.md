@@ -876,3 +876,13 @@
   the `dist-demo` it has just tested (`actions/upload-pages-artifact`), and the `pages` job (`needs` all six other
   jobs; `pages: write`, `id-token: write`; environment `github-pages`) deploys it with `actions/deploy-pages`. No
   separate build; relative paths and hash routes, so no Pages configuration step and no 404 page.
+
+## 25. Cycle 4 close: held-out read
+- **The read** (scope fixed before reading, DECISIONS 2026-12-14): `retrieval cases|live-check|score --split
+  held_out` (all 1,700 cases; `--lookup-only` and `--trace`) and `agent_eval load|run|score --split held_out --tag h1`
+  (340 cases, `agent_eval.AGENT_RUNS`: the first 20 per fault; pipeline and agent arms; `score` leaves the one-shot
+  comparisons out when its answers are absent). Read once from a committed tree; nothing changed because of it.
+  Sealed not read.
+- **Result:** procedures, faults 1-14, recall@3 trace 0.736 (confirm 0.733), lookup 0.442 (0.400); agent top-1 0.894,
+  procedure@3 0.717, root unit 0.417 against the pipeline's 0.906, 0.725, 0.446; citing all valid 0.976; p50 10.0 s.
+  Live-check 1,690 of 1,700 equal (runs 424 and 426: an alarm open at the fault onset).

@@ -1971,3 +1971,45 @@ their own).
 - **Lock:** nothing changes because of it; a problem it shows becomes a fix measured on tune or confirm, logged as
   seen on held-out.
 
+## 2026-12-14 Cycle 4 end: held-out read, result (tag h1)
+- **Run:** from commit 8085707, tree clean, one pass in 71 min. Cases: 1,700, 0 detector misses
+  (`retrieval-cases-held_out.json`, sha256 d3255641146d). Agent eval: 340 cases (runs 401-420), pipeline and agent arms,
+  340 answers each, no repeated answer line, every status `final`, 0 non-answers; answer files untracked
+  (`agent-held_out-pipeline-h1.jsonl` sha256 01187a217421, `agent-held_out-agent-h1.jsonl` 7ebbca3d742a). The agent
+  logged 6 rejected or failed tool calls (wrong argument names, alarm ids invented from signal names); each came back
+  to it as an error and every answer was still final. vLLM stopped after.
+- **Live-check deviation:** 1,690 of 1,700 equal, 10 differ; the pre-registration said "every case equal, or stop", and
+  the run script did not enforce the stop. The 10 are runs 424 and 426, 5 faults each (the faults share a run's
+  fault-free start): in 424 a detector alarm opens at sample 139, before the onset, and is still open at it, so the
+  live logic suppresses the repeat; in 426 the alarm opens exactly at the onset (160), which the live logic counts as
+  before the fault. Recorded, not fixed (lock). None is among the agent's 340 cases (runs 401-420); in the procedure
+  scores they move recall@3 by at most 10 of 1,200 cases (0.8 points). Seen on held-out: a fault arriving during an
+  open alarm gets no case of its own live.
+- **Procedures, recall@1 / @3 / @5, faults 1-14** (held-out n 1,200; confirm n 240):
+
+  | | confirm | held-out |
+  |---|---|---|
+  | Lookup | 0.096 / 0.400 / 0.400 | 0.102 / 0.442 / 0.442 |
+  | Most common floor | 0.333 / 0.333 / 0.333 | 0.333 / 0.333 / 0.333 |
+  | Ranked by movement, no graph | 0.604 / 0.721 / 0.779 | 0.634 / 0.730 / 0.779 |
+  | Trace (upstream only) | 0.600 / 0.733 / 0.788 | 0.624 / 0.736 / 0.795 |
+  | Root unit, trace / no graph | 0.433 / 0.467 | 0.461 / 0.482 |
+
+  Faults 16-20 (n 100 / 500): trace 0.52 / 0.65 / 0.70 against 0.528 / 0.634 / 0.712; root unit 0.50 against 0.452.
+  Same shape: movement ranking is the gain, the graph adds nothing shown.
+- **Agent eval** (`agent-score-held_out-h1.json`, against `agent-score-confirm_b-c1.json`):
+
+  | | pipeline confirm_b / held-out | agent confirm_b / held-out |
+  |---|---|---|
+  | top-1 | 0.909 / 0.906 | 0.882 / 0.894 |
+  | procedure@3 (1-14) | 0.762 / 0.725 | 0.746 / 0.717 |
+  | root unit (1-14) | 0.471 / 0.446 | 0.446 / 0.417 |
+  | non-answers | 0 / 0 | 4 / 0 |
+  | citing, all valid | - | 0.979 / 0.976 |
+  | seconds p50 / p95 | 0.05 / 0.06 both | 9.6 / 18.1 against 10.0 / 18.6 |
+
+  Rule: fault class 0 wins, 4 losses (p 0.125; confirm_b 9 losses, p 0.004), claim stays explanation; procedure@3
+  -0.8 points (95% -2.1 to 0.0, not shown worse; confirm_b -1.7, worse); root unit -2.9 (-7.9 to +2.1, no
+  difference shown); cites validly. The confirm claim holds in direction; on held-out the procedure gap is not
+  significant.
+- **Nothing changed because of it.** README headlines stay on confirm; FEATURES' held-out table carries the rows.
