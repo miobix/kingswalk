@@ -48,7 +48,8 @@ cd kingswalk
 docker compose up --build --wait
 docker compose run --rm -T app python -m kingswalk.sim --seed 3 --samples 200 --fault 6:100 --plant-id first --kafka kafka:9092
 ```
-마지막 줄은 샘플 100에서 A 원료 공급이 끊기는(결함 6) 시뮬레이션 플랜트 하나를 최대 속도로 돌립니다. 몇 초 안에
+처음 `up`은 기본 이미지(디스크 기준 약 2.8 GB)를 내려받고 앱 이미지를 빌드합니다. 이미지가 이미 있는 상태에서 테스트
+머신의 빌드는 48초, 시작은 27초 걸렸습니다. 마지막 줄은 샘플 100에서 A 원료 공급이 끊기는(결함 6) 시뮬레이션 플랜트 하나를 최대 속도로 돌립니다. 몇 초 안에
 http://127.0.0.1:8020/ 의 콘솔에 MEDIUM 경보가 뜨고, 이어서 반응기 압력이 정지 한계로 향하면서 HIGH 경보가 뜹니다.
 각 경보에는 분류기의 답과 절차가 함께 나옵니다. 언어 모델이 없으면 콘솔은 설명이 꺼져 있다고 표시합니다.
 `/about`에서 플랜트 소개를 볼 수 있습니다. 직접 실행하는 콘솔은 영어로만 나오며, 한국어 화면은
@@ -75,8 +76,11 @@ py -3.14 -m venv .venv
 .venv\Scripts\pip install --require-hashes -r requirements-dev.txt
 .venv\Scripts\python -m pytest tests -q
 ```
+Linux나 macOS에서는 `python3.14 -m venv .venv`로 venv를 만듭니다. 전체 테스트는 약 6분 걸리며, 시뮬레이터 테스트
+6개는 `gfortran`이 없으면 건너뜁니다(CI에서는 실행됨).
 콘솔 자체 테스트: `web/`에서 `npm test`. 빌드된 데모에 대한 브라우저 테스트는 `npm run build:demo` 후, 처음 한 번
-`npx playwright install chromium`을 실행하고 `npm run test:e2e`.
+`npx playwright install chromium`을 실행하고 `npm run test:e2e`(`DEMO_URL=https://miobix.github.io/kingswalk/`를
+주면 배포된 데모를 테스트).
 
 **로컬 Kubernetes에서** (k3d, 노드 1개, compose와 나란히):
 ```

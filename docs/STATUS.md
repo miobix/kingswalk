@@ -1,19 +1,18 @@
 # STATUS (living state: rewrite in place, prune finished steps)
 
-**Phase:** unit 21 on branch `unit-21-demo`, PR #26 open (ready for review). Unit 20 merged (PR #25, 2026-12-13).
+**Phase:** unit 21 merged (PR #26, 2026-12-14); repo public; demo live at https://miobix.github.io/kingswalk/;
+`main` protected (ruleset `main`). PR for `unit-21-public` open: live-test support, the going-public record, README fixes from the fresh-clone walk.
 
 Unit 21 (recorded demo): the 8 hand-picked cases and the 100-plant flood recorded to static JSON
 (`kingswalk.record`, `web/public-demo/demo/`); the console builds as a static page that reads them (`npm run
-build:demo`: view picker, flood replay clock, read-only, Korean labels and about page), checked in a browser in CI
-(`demo-browser`). README (what it does, demo link, run steps, short results table) and `docs/FEATURES.md` (detailed
-results), each with a Korean version. CI's `pages` job publishes the tested demo from main.
-Left after the merge, in order: pre-flip check (new commits, PR texts #1-26, CI logs); repo public and
-Pages source set (user); branch protection ruleset on main; first Pages deploy (rerun the failed `pages` job), browser
-test against the live URL, Korean anchor links clicked on github.com; fresh-clone check of the README.
+build:demo`), checked in a browser in CI (`demo-browser`) and against the live site (`DEMO_URL`). CI's `pages` job
+publishes the tested demo from main. README and `docs/FEATURES.md`, each with a Korean version.
+Fresh-clone walk of the README done (2026-12-14): every step worked; timings added.
 
-**To do (next, after the unit's PR):** screenshots of the demo in the README and in `docs/FEATURES.md` (and the Korean
-pages): an open alarm (diagram, trends, classifier, explanation, procedures), the flood replay, the agent's answer. The
-text alone is hard to follow; each picture goes where the text describes that part.
+**To do (in the cycle 4 end PR):** a "Tour of the demo" section in the README (and `README.ko.md`), just before
+the demo link is followed: about 5 captioned screenshots for a first-time visitor (where to start, an open alarm with
+diagram and trends, classifier against explanation, procedures, the flood replay and its clock, which pick is the
+deliberate miss). Screenshots also where `docs/FEATURES.md` describes those parts.
 
 Built: unit 20 (the alarm console at 127.0.0.1:8020/: alarms by priority, the plant P&ID with the alarm's signals,
 trends, classifier, explanation and an on-demand agent, response procedures, an about page; plant diagrams drawn from
@@ -51,4 +50,4 @@ benchmark, fault specialist, gate G1).
   would exceed the 20 Gi PVC); a TTL on the Rollout's gate/share Jobs; prune old `kingswalk-triage:<tag>` images; raise
   Postgres `max_wal_size`; compose services that crash on a cold start wait for their dependencies.
 
-**Next:** after the steps above and the screenshots, the cycle 4 end (unit 21 closes cycle 4).
+**Next:** the cycle 4 end (unit 21 closes cycle 4), with the demo tour in its PR.

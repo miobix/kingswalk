@@ -1889,3 +1889,52 @@ their own).
 - **README and features page get screenshots of the demo** (user: text alone is hard to follow), as the first step
   after this unit's PR; listed in STATUS.
 
+## 2026-12-14 Unit 21: going public (after PR #26)
+- **Pre-flip check passed** before the repo went public: all remote refs fetched (21 old unit and cycle branches plus
+  main, no tags; 183 commits), every added and removed line searched as in the history audit: nothing beyond that
+  entry's own pattern names; every author the noreply address. PR titles, bodies, comments and reviews #1-26 (50 KB):
+  technical only. CI logs of all 69 runs (62 MB, the one cancelled run's `buf` job fetched separately): 0 matches.
+  No issues, releases, wiki, secrets or variables; the one artifact was the demo build.
+- **Pages:** the merge run's `pages` job failed as planned (`Failed to create deployment (status: 404)`). After the
+  flip the Pages API still answered 404 (the source setting had not saved), so the site was created by API
+  (`build_type=workflow`, HTTPS enforced); the job rerun deployed the merge run's tested build. Live files 200, the
+  live `flood.json` byte-identical to the committed one.
+- **Live browser test:** the tests now open `./#/...` (relative), since `/#/` resolves to the domain root and the
+  site lives under `/kingswalk/`; `DEMO_URL` points the same tests at a deployed copy (no local server then). Local
+  and live: 5 of 5. The Korean anchor links checked against github.com's own anchors: 9 of 9 resolve.
+- **Branch protection: ruleset `main` (id 29467640),** on the default branch: changes through a pull request (0
+  approvals; merge, squash or rebase), the six CI checks required from GitHub Actions only (`test`, `alerts`, `buf`,
+  `compose`, `demo-browser`, `k3d`; `pages` is not, it runs only on main), not strict, no force push, no deletion, no
+  bypass. Reason: the owner merges every change through a green PR already; the ruleset makes that a setting. Proof:
+  an empty commit pushed straight to main was refused (`GH013 ... Changes must be made through a pull request. 6 of 6
+  required status checks are expected.`), main unchanged at 55a121d. Renaming or adding a CI job means updating the
+  ruleset in the same PR.
+
+## 2026-12-14 Unit 21: no how-to-use doc; a demo tour in the README (user)
+- **Problem:** a visitor with no context reads the README, opens the demo, cannot tell what it shows, and leaves.
+- **Decided:** no separate how-to-use document. The README gets a "Tour of the demo" section with about 5 captioned
+  screenshots (where to start, an open alarm, classifier against explanation, procedures, the flood replay and its
+  clock, the deliberate miss), read before the visitor follows the demo link; `README.ko.md` the same.
+- **Against a separate doc:** it sits in the repo, away from both the README the visitor reads first and the page
+  they open; it would repeat the README and FEATURES, and in two languages it is two more docs to keep in step.
+- **Not decided:** a short "what you're looking at" box inside the demo itself, for visitors who open the demo
+  without reading the README.
+
+## 2026-12-14 Unit 21: fresh-clone walk of the README
+- Public repo cloned into a scratch folder (main at 55a121d), run under its own compose project with the developer's
+  stack stopped. Every README step worked as written: `up --build --wait` all ten services healthy (build with no
+  layer cache 48 s, start 27 s; base images already on the machine, about 2.8 GB on disk); the quickstart sim 6 s, both
+  alarms in the API by 7 s and in the console as described (HIGH on `XMEAS(7)`, classifier IDV 6, "language model was
+  off", procedures, no console errors); new venv + hashed install 123 s; pytest 260 passed, 6 skipped, 6 min; `npm ci`,
+  `npm test` 22 passed, `build:demo`, browser test 5 of 5.
+- Missing for a stranger, added to README and README.ko: what the first start downloads and how long it took, that the
+  suite takes about 6 minutes and why 6 tests skip locally (no `gfortran`; CI's `test` job ran 266 with none skipped),
+  and the venv command on Linux or macOS (`py` is Windows only).
+- Not measured: a download of the base images on an empty machine (they were cached here), and the Playwright
+  browser download (cached too).
+
+## 2026-12-14 Unit 21: the demo tour ships with the cycle 4 end PR (user)
+- The unit's last PR (`unit-21-public`) opens without the README demo tour; the tour (README and README.ko section,
+  FEATURES screenshots) rides the cycle 4 end PR. An exception to "docs ride the current unit's PR", taken so the
+  going-public record and README fixes reach main now.
+
